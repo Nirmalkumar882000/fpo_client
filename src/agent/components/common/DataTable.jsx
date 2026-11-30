@@ -1,0 +1,136 @@
+import React, { useState, useMemo } from 'react';
+import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
+
+export const DataTable = ({
+  columns,
+  data,
+  searchPlaceholder = 'Search records...',
+  filterKey,
+  filterOptions = [],
+  itemsPerPage = 10
+}) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterValue, setFilterValue] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const filteredData = useMemo(() => {
+    return data.filter(item => {
+      // Search filter
+      const matchesSearch = searchTerm === '' || Object.values(item).some(val =>
+        String(val).toLowerCase().includes(searchTerm.toLowerCase())
+      );
+
+      // Category / Status filter
+      const matchesFilter = filterValue === 'ALL' || !filterKey || item[filterKey] === filterValue;
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [data, searchTerm, filterKey, filterValue]);
+
+  const totalPages = Math.ceil(filteredData.length / itemsPerPage) || 1;
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredData.slice(start, start + itemsPerPage);
+  }, [filteredData, currentPage, itemsPerPage]);
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Top Filter Bar */}
+      <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <input
+            type="text"
+            placeholder={searchPlaceholder}
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full pl-9 pr-4 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
+          />
+        </div>
+
+        {filterOptions.length > 0 && (
+          <div className="flex items-center space-x-2 w-full sm:w-auto">
+            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Filter:</span>
+            <select
+              value={filterValue}
+              onChange={(e) => {
+                setFilterValue(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="ALL">All Statuses</option>
+              {filterOptions.map((opt, i) => (
+                <option key={i} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Table Content */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm text-slate-700">
+          <thead className="bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <tr>
+              {columns.map((col, idx) => (
+                <th key={idx} className={`px-5 py-3.5 ${col.className || ''}`}>
+                  {col.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {paginatedData.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-5 py-12 text-center text-slate-400">
+                  <p className="text-base font-semibold text-slate-600">No records found</p>
+                  <p className="text-xs mt-1">Try adjusting your search or filter criteria.</p>
+                </td>
+              </tr>
+            ) : (
+              paginatedData.map((row, rowIdx) => (
+                <tr key={row.id || rowIdx} className="hover:bg-slate-50/80 transition">
+                  {columns.map((col, colIdx) => (
+                    <td key={colIdx} className={`px-5 py-3.5 ${col.className || ''}`}>
+                      {col.render ? col.render(row) : row[col.accessor]}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination Footer */}
+      <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span>
+          Showing {filteredData.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to{' '}
+          {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length} entries
+        </span>
+
+        <div className="flex items-center space-x-1">
+          <button
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span className="px-2 font-medium">Page {currentPage} of {totalPages}</span>
+          <button
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

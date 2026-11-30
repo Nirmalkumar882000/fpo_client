@@ -1,0 +1,308 @@
+import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, FileSpreadsheet, Save, Info, AlertCircle } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+
+export const CreateOffer = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const preselectedSupplierId = searchParams.get('supplierId');
+
+  const { suppliers, fpo, createOffer } = useApp();
+
+  const [formData, setFormData] = useState({
+    supplierId: preselectedSupplierId || (suppliers[0]?.id || ''),
+    productName: 'Palmyra Palm Jaggery',
+    variety: 'Udangudi Karupatti Block',
+    category: 'Palmyra Products',
+    scenario: 'Scenario A', // Scenario A (Commission) vs Scenario B (Procurement)
+    quantity: 500,
+    unit: 'KG',
+    expectedQuality: 'Grade A Natural Unrefined Sun-dried',
+    harvestDate: new Date().toISOString().split('T')[0],
+    farmLocation: 'Palmyra Groves, Udangudi, Thoothukudi',
+    supplierExpectedPrice: 200,
+    negotiatedPrice: 200,
+    salesPrice: 250,
+    description: 'Traditional GI certified Udangudi palm jaggery direct from climber family.',
+    images: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80'
+  });
+
+  const selectedSupplier = suppliers.find(s => s.id === formData.supplierId);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const newOffer = createOffer({
+      supplierId: formData.supplierId,
+      supplierName: selectedSupplier ? selectedSupplier.name : 'Unknown Supplier',
+      productName: formData.productName,
+      variety: formData.variety,
+      category: formData.category,
+      scenario: formData.scenario,
+      quantity: Number(formData.quantity),
+      unit: formData.unit,
+      expectedQuality: formData.expectedQuality,
+      harvestDate: formData.harvestDate,
+      farmLocation: formData.farmLocation || selectedSupplier?.farmLocation,
+      supplierExpectedPrice: Number(formData.supplierExpectedPrice),
+      negotiatedPrice: Number(formData.negotiatedPrice),
+      agreedPrice: Number(formData.negotiatedPrice),
+      salesPrice: Number(formData.salesPrice),
+      commissionOrMargin: Number(formData.salesPrice) - Number(formData.negotiatedPrice),
+      giEligible: selectedSupplier?.giEligibility || false,
+      images: [formData.images],
+      status: 'Submitted'
+    });
+
+    navigate('/agent/offers');
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      {/* Header */}
+      <div>
+        <button
+          onClick={() => navigate('/agent/offers')}
+          className="text-xs font-semibold text-slate-500 hover:text-emerald-700 flex items-center space-x-1.5 mb-2 transition"
+        >
+          <ArrowLeft size={14} />
+          <span>Back to Offers</span>
+        </button>
+
+        <div className="flex items-center space-x-2">
+          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Create Supplier Offer (F02)</h1>
+          <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+            Flow F02
+          </span>
+        </div>
+        <p className="text-xs text-slate-500 mt-1">
+          Record supplier produce availability and select Scenario A (Commission) or Scenario B (FPO Direct Purchase).
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Scenario Selection Card (F02 / Decision D02) */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
+            <Info size={16} className="text-emerald-700" />
+            <span>Step 1: Select Business Trading Scenario (Decision D02)</span>
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label
+              className={`p-4 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between ${
+                formData.scenario === 'Scenario A'
+                  ? 'border-emerald-600 bg-emerald-50/50'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-bold text-emerald-950 text-sm">Scenario A – Commission Model</span>
+                  <input
+                    type="radio"
+                    name="scenario"
+                    value="Scenario A"
+                    checked={formData.scenario === 'Scenario A'}
+                    onChange={() => setFormData({ ...formData, scenario: 'Scenario A' })}
+                    className="text-emerald-600 focus:ring-emerald-500"
+                  />
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Fixed price with commission. Goods remain stored at the <strong>Supplier Site</strong>. FPO conducts on-farm QC before sale and earns a commission.
+                </p>
+              </div>
+              <span className="text-[11px] font-semibold text-emerald-800 mt-3 inline-block">
+                Listing Identity: Supplier Name
+              </span>
+            </label>
+
+            <label
+              className={`p-4 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between ${
+                formData.scenario === 'Scenario B'
+                  ? 'border-sky-600 bg-sky-50/50'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-bold text-sky-950 text-sm">Scenario B – Direct Procurement</span>
+                  <input
+                    type="radio"
+                    name="scenario"
+                    value="Scenario B"
+                    checked={formData.scenario === 'Scenario B'}
+                    onChange={() => setFormData({ ...formData, scenario: 'Scenario B' })}
+                    className="text-sky-600 focus:ring-sky-500"
+                  />
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Fixed price without commission. <strong>FPO buys and owns goods</strong>, transporting them to the FPO central warehouse and selling with a profit margin.
+                </p>
+              </div>
+              <span className="text-[11px] font-semibold text-sky-800 mt-3 inline-block">
+                Listing Identity: FPO Name
+              </span>
+            </label>
+          </div>
+        </div>
+
+        {/* Produce & Supplier Details */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+            Step 2: Produce & Supplier Details
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Select Supplier</label>
+              <select
+                value={formData.supplierId}
+                onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                {suppliers.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.village}) {s.giEligibility ? '• [GI Certified]' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                {fpo?.productCategories?.map((cat, i) => (
+                  <option key={i} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Product Name</label>
+              <input
+                type="text"
+                required
+                value={formData.productName}
+                onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="e.g. Palmyra Palm Jaggery"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Variety / Sub-type</label>
+              <input
+                type="text"
+                required
+                value={formData.variety}
+                onChange={(e) => setFormData({ ...formData, variety: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="e.g. Traditional Cast Block"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Available Quantity</label>
+              <input
+                type="number"
+                required
+                value={formData.quantity}
+                onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Unit of Measure</label>
+              <select
+                value={formData.unit}
+                onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="KG">KG</option>
+                <option value="Quintal">Quintal</option>
+                <option value="Piece">Piece</option>
+                <option value="Box">Box</option>
+                <option value="Dozen">Dozen</option>
+                <option value="Bottle (500ml)">Bottle (500ml)</option>
+                <option value="Litre">Litre</option>
+                <option value="Set">Set</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Supplier Expected Price (₹)</label>
+              <input
+                type="number"
+                required
+                value={formData.supplierExpectedPrice}
+                onChange={(e) => setFormData({
+                  ...formData,
+                  supplierExpectedPrice: Number(e.target.value),
+                  negotiatedPrice: Number(e.target.value),
+                  salesPrice: Math.round(Number(e.target.value) * 1.25)
+                })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Harvest / Production Date</label>
+              <input
+                type="date"
+                required
+                value={formData.harvestDate}
+                onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Quality Specifications Expected</label>
+              <input
+                type="text"
+                value={formData.expectedQuality}
+                onChange={(e) => setFormData({ ...formData, expectedQuality: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="e.g. Moisture < 10%, clean aromatic block, no additives"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Product Photo URL</label>
+              <input
+                type="text"
+                value={formData.images}
+                onChange={(e) => setFormData({ ...formData, images: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Submit */}
+        <div className="flex justify-end space-x-3">
+          <button
+            type="button"
+            onClick={() => navigate('/agent/offers')}
+            className="px-5 py-2.5 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-2"
+          >
+            <Save size={16} />
+            <span>Submit Offer & Proceed to Price Agreement (F03)</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
