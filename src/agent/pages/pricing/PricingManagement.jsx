@@ -41,12 +41,15 @@ export const PricingManagement = () => {
     e.preventDefault();
     if (!selectedProduct) return;
 
-    const basePrice = selectedProduct.scenario === 'Scenario A'
-      ? selectedProduct.supplierPrice
-      : selectedProduct.purchasePrice;
+    const isScenarioA = selectedProduct.scenario === 'Scenario A' || selectedProduct.scenario === 'A';
+    const basePrice = Number(
+      isScenarioA
+        ? (selectedProduct.supplierPrice ?? selectedProduct.agreedSupplierPrice ?? 0)
+        : (selectedProduct.purchasePrice ?? selectedProduct.agreedSupplierPrice ?? 0)
+    );
 
     // Hard Decision Check D08: Scenario A sales price must be strictly above agreed supplier price
-    if (selectedProduct.scenario === 'Scenario A' && Number(salesPrice) <= basePrice) {
+    if (isScenarioA && Number(salesPrice) <= basePrice) {
       setErrorMessage(`Decision D08 Rule: In Scenario A, sales price (₹${salesPrice}) must be greater than agreed supplier price (₹${basePrice}). Publishing is blocked.`);
       return;
     }
@@ -100,11 +103,15 @@ export const PricingManagement = () => {
       header: 'Base Cost',
       accessor: 'supplierPrice',
       render: (row) => {
-        const isScenarioA = row.scenario === 'Scenario A';
-        const base = isScenarioA ? row.supplierPrice : row.purchasePrice;
+        const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
+        const base = Number(
+          isScenarioA
+            ? (row.supplierPrice ?? row.agreedSupplierPrice ?? 0)
+            : (row.purchasePrice ?? row.agreedSupplierPrice ?? 0)
+        );
         return (
           <div className="text-xs">
-            <span className="font-semibold text-slate-700">₹{base}/{row.unit}</span>
+            <span className="font-semibold text-slate-700">₹{base.toLocaleString('en-IN')}/{row.unit}</span>
             <p className="text-[10px] text-slate-400">
               {isScenarioA ? 'Agreed Supplier Price' : 'FPO Purchase Price'}
             </p>
@@ -117,7 +124,7 @@ export const PricingManagement = () => {
       accessor: 'salesPrice',
       render: (row) => (
         <span className="text-sm font-bold text-emerald-900">
-          ₹{row.salesPrice}/{row.unit}
+          ₹{Number(row.salesPrice ?? row.price ?? 0).toLocaleString('en-IN')}/{row.unit}
         </span>
       )
     },
@@ -125,14 +132,21 @@ export const PricingManagement = () => {
       header: 'FPO Commission / Margin',
       accessor: 'commissionOrMargin',
       render: (row) => {
-        const isScenarioA = row.scenario === 'Scenario A';
-        const base = isScenarioA ? row.supplierPrice : row.purchasePrice;
-        const diff = row.salesPrice - base;
-        const percent = Math.round((diff / base) * 100);
+        const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
+        const base = Number(
+          isScenarioA
+            ? (row.supplierPrice ?? row.agreedSupplierPrice ?? 0)
+            : (row.purchasePrice ?? row.agreedSupplierPrice ?? 0)
+        );
+        const sell = Number(row.salesPrice ?? row.price ?? 0);
+        const diff = sell - base;
+        const percent = base > 0 ? Math.round((diff / base) * 100) : 0;
 
         return (
           <div className="text-xs">
-            <span className="font-bold text-emerald-700">₹{diff}/{row.unit}</span>
+            <span className={`font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              ₹{diff.toLocaleString('en-IN')}/{row.unit}
+            </span>
             <span className="text-[10px] text-slate-400 block font-semibold">({percent}% on cost)</span>
           </div>
         );

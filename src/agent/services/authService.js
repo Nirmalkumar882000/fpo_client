@@ -1,13 +1,26 @@
 import { storageService, STORAGE_KEYS } from './storageService';
+import { initialUsers } from '../data/initialData';
 
 export const authService = {
   login(email, password) {
-    const users = storageService.getData(STORAGE_KEYS.USERS) || [];
-    const matched = users.find(
-      u => u.email.toLowerCase() === email.toLowerCase() && u.password === password
-    );
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanPass = password || '';
+    const storedUsers = storageService.getData(STORAGE_KEYS.USERS);
+    const candidateUsers = Array.isArray(storedUsers) && storedUsers.length > 0 ? storedUsers : initialUsers;
+
+    // Match against stored staff list first, falling back to canonical initialUsers if local users were overwritten
+    const matched =
+      candidateUsers.find(
+        u => u.email?.toLowerCase() === cleanEmail && u.password === cleanPass
+      ) ||
+      initialUsers.find(
+        u => u.email?.toLowerCase() === cleanEmail && u.password === cleanPass
+      );
 
     if (matched) {
+      if (!Array.isArray(storedUsers) || !storedUsers.some(u => u.email?.toLowerCase() === cleanEmail)) {
+        storageService.setData(STORAGE_KEYS.USERS, initialUsers);
+      }
       const authState = {
         user: matched,
         isAuthenticated: true,

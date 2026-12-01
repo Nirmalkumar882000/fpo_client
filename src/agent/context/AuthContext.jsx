@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 import { storageService, STORAGE_KEYS } from '../services/storageService';
+import { initialUsers } from '../data/initialData';
 
 const AuthContext = createContext(null);
 
@@ -36,7 +37,9 @@ export const AuthProvider = ({ children }) => {
 
   const switchDemoRole = (roleEmail) => {
     const users = storageService.getData(STORAGE_KEYS.USERS) || [];
-    const matched = users.find(u => u.email.toLowerCase() === roleEmail.toLowerCase());
+    const matched =
+      users.find(u => u.email?.toLowerCase() === roleEmail.toLowerCase()) ||
+      initialUsers.find(u => u.email?.toLowerCase() === roleEmail.toLowerCase());
     if (matched) {
       const authState = {
         user: matched,

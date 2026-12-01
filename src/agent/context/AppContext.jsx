@@ -675,10 +675,15 @@ export const AppProvider = ({ children }) => {
     const product = products.find(p => p.id === productId);
     if (!product) return;
 
-    const basePrice = product.scenario === 'Scenario A' ? product.supplierPrice : product.purchasePrice;
-    
+    const isScenarioA = product.scenario === 'Scenario A' || product.scenario === 'A';
+    const basePrice = Number(
+      isScenarioA
+        ? (product.supplierPrice ?? product.agreedSupplierPrice ?? 0)
+        : (product.purchasePrice ?? product.agreedSupplierPrice ?? 0)
+    );
+
     // D08 validation for Scenario A
-    if (product.scenario === 'Scenario A' && salesPrice <= basePrice) {
+    if (isScenarioA && Number(salesPrice) <= basePrice) {
       showToast(`Error: Scenario A sales price (₹${salesPrice}) must be greater than agreed supplier price (₹${basePrice})!`, 'error');
       return false;
     }

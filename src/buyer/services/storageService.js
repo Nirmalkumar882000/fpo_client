@@ -7,7 +7,7 @@ import { initialProducts } from '../../shared/data/initialData';
 
 export const BUYER_STORAGE_KEYS = {
   AUTH: 'vb_platform_auth_buyer',
-  USERS: 'vb_platform_users',
+  USERS: 'vb_platform_buyer_users',
   PRODUCTS: 'vb_platform_products',
   CART: 'vb_platform_cart',
   ORDERS: 'vb_platform_orders',

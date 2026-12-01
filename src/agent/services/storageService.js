@@ -16,7 +16,7 @@ import { initialProducts } from '../../shared/data/initialData';
 
 export const STORAGE_KEYS = {
   AUTH: 'vb_platform_auth_agent',
-  USERS: 'vb_platform_users',
+  USERS: 'vb_platform_agent_users',
   FPO: 'vb_platform_fpo',
   SUPPLIERS: 'vb_platform_suppliers',
   CLIENTS: 'vb_platform_clients',
@@ -47,6 +47,8 @@ class StorageService {
 
     if (!localStorage.getItem(STORAGE_KEYS.FPO)) {
       this.resetDemoData();
+    } else if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(initialUsers));
     }
   }
 
@@ -121,9 +123,89 @@ class StorageService {
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(initialComplaints));
       localStorage.setItem(STORAGE_KEYS.LEDGERS, JSON.stringify(initialLedgers));
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialOpenDecisionsSettings));
-      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify([]));
-      localStorage.setItem(STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([]));
-      localStorage.setItem(STORAGE_KEYS.WHOLESALE_RFQS, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify([
+        {
+          id: 'MSG-DEMO-01',
+          timestamp: new Date().toISOString(),
+          channel: 'Notify Me Request (C12)',
+          recipientRole: 'FPO Agent',
+          recipientName: 'Aarogya Natural Stores',
+          recipientPhone: '+91 98432 55410',
+          message: 'Buyer Restock Ask (REQ-4102): Aarogya Natural Stores asked "Notify Me" for 30 Box of "Handwoven Palmyra Leaf Storage Baskets (Set of 3)" via WhatsApp Web.',
+          flowTag: 'C12 Buyer Notify Me',
+          entityId: 'REQ-4102',
+          productId: 'PROD-B03',
+          route: '/agent/inventory?tab=requests',
+          buyerRoute: '/buyer/product/PROD-B03',
+          isReadByAgent: false,
+          isReadByBuyer: true,
+          status: 'Received'
+        },
+        {
+          id: 'MSG-DEMO-02',
+          timestamp: new Date().toISOString(),
+          channel: 'Wholesale RFQ',
+          recipientRole: 'FPO Agent',
+          recipientName: 'Annapoorna Heritage Foods',
+          recipientPhone: '+91 98421 99120',
+          message: 'New Wholesale Bulk RFQ (RFQ-8012): Annapoorna Heritage Foods submitted 2 bulk line items (Est. ₹45,200).',
+          flowTag: 'Wholesale B2B RFQ',
+          entityId: 'RFQ-8012',
+          route: '/agent/wholesale',
+          buyerRoute: '/buyer/wholesale',
+          isReadByAgent: false,
+          isReadByBuyer: true,
+          status: 'Received'
+        }
+      ]));
+      localStorage.setItem(STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([
+        {
+          id: 'REQ-4102',
+          productId: 'PROD-B03',
+          productName: 'Handwoven Palmyra Leaf Storage Baskets (Set of 3)',
+          category: 'Palmyra Products',
+          scenario: 'Scenario B',
+          unit: 'Box',
+          unitPrice: 350,
+          supplierId: 'SUP-001',
+          supplierName: 'Velaan Bay Central Warehouse',
+          clientId: 'CLI-001',
+          buyerName: 'K. Saravanan',
+          buyerBusinessName: 'Aarogya Natural Stores',
+          buyerPhone: '+91 98432 55410',
+          buyerEmail: 'saravanan@aarogyanaturals.in',
+          requestedQuantity: 30,
+          preferredChannel: 'WhatsApp Web',
+          notes: 'Need 30 gift boxes for Pongal organic hamper.',
+          status: 'Pending',
+          requestedAt: new Date().toISOString()
+        }
+      ]));
+      localStorage.setItem(STORAGE_KEYS.WHOLESALE_RFQS, JSON.stringify([
+        {
+          id: 'RFQ-8012',
+          clientId: 'CLI-003',
+          buyerName: 'M. Rajendran',
+          buyerBusinessName: 'Annapoorna Heritage Foods',
+          buyerPhone: '+91 98421 99120',
+          buyerEmail: 'procurement@annapoornaheritage.com',
+          buyerGstNumber: '33AABCA9918K1ZX',
+          poNumber: 'PO-2026-8012',
+          deliveryMode: 'Courier Delivery',
+          deliveryCharges: 350,
+          estimatedSubtotal: 44850,
+          gstRate: 0,
+          gstAmount: 0,
+          estimatedGrandTotal: 45200,
+          notes: 'Bulk order for Udangudi Karupatti & Erode Finger Turmeric.',
+          status: 'Pending Agent Review',
+          createdAt: new Date().toISOString(),
+          items: [
+            { productId: 'PROD-A01', productName: 'Traditional Udangudi Karupatti (Palm Jaggery)', scenario: 'Scenario A', sellerName: 'C. Shanmugasundaram', unit: 'KG', quantity: 100, baseUnitPrice: 380, unitPrice: 334, targetUnitPrice: 330, slabBadge: '12% Bulk Off' },
+            { productId: 'PROD-B02', productName: 'Curcumin Rich Erode Finger Turmeric', scenario: 'Scenario B', sellerName: 'Velaan Bay Central Warehouse', unit: 'KG', quantity: 60, baseUnitPrice: 195, unitPrice: 179, targetUnitPrice: 175, slabBadge: '8% Wholesale' }
+          ]
+        }
+      ]));
       
       // Default logged in user: Admin
       localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify({

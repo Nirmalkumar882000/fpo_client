@@ -207,19 +207,6 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
               <span>LIVE</span>
             </span>
           </div>
-
-          {/* Quick Dual-Portal Switcher Shortcut */}
-          <Link
-            to="/buyer/shop"
-            className="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/70 border border-emerald-700/40 hover:border-emerald-500/60 text-[11px] font-bold text-emerald-200 flex items-center justify-between transition-all group/store"
-            title="Open Buyer Produce Marketplace"
-          >
-            <span className="flex items-center space-x-1.5">
-              <span>🛒</span>
-              <span className="text-emerald-100 group-hover/store:text-white">Buyer Marketplace</span>
-            </span>
-            <ExternalLink size={12} className="text-emerald-400 group-hover/store:translate-x-0.5 transition-transform" />
-          </Link>
         </div>
       ) : (
         <div className="my-3 flex flex-col items-center space-y-2">

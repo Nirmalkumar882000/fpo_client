@@ -143,10 +143,18 @@ export const unifiedStorageService = {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.WISHLIST, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.BUYER_AUTH)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.BUYER_AUTH, demoBuyerUser);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.BUYER_AUTH, {
+        user: demoBuyerUser,
+        isAuthenticated: true,
+        loginTime: new Date().toISOString()
+      });
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.AGENT_AUTH)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.AGENT_AUTH, demoStaffUsers[0]);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.AGENT_AUTH, {
+        user: demoStaffUsers[0],
+        isAuthenticated: true,
+        loginTime: new Date().toISOString()
+      });
     }
   },
 
@@ -157,6 +165,8 @@ export const unifiedStorageService = {
     localStorage.removeItem('vb_platform_deliveries');
     localStorage.removeItem('vb_platform_ledgers');
     localStorage.removeItem('vb_platform_users');
+    localStorage.removeItem('vb_platform_agent_users');
+    localStorage.removeItem('vb_platform_buyer_users');
     unifiedStorageService.initialize();
     window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME, { detail: { key: 'ALL' } }));
     window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key: 'ALL' } }));
