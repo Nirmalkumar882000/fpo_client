@@ -96,8 +96,19 @@ export const AccountsLedger = () => {
           ? entry.buyerPaymentCompleted
           : ['Paid', 'Verified', 'COD'].includes(payStatus);
 
+      const produceSubtotal = Number(entry.produceSubtotal || matchedOrder?.itemsSubtotal || matchedOrder?.subtotal || (sellRate * qty));
+      const transportCharges = Number(entry.transportCharges ?? matchedOrder?.deliveryCharges ?? matchedOrder?.deliveryFee ?? 0);
+      const gstAmount = Number(entry.gstAmount ?? matchedOrder?.gstAmount ?? 0);
+      const gstRate = Number(entry.gstRate ?? matchedOrder?.gstRate ?? 0);
+      const gatewayFee = Number(entry.gatewayFee ?? matchedOrder?.gatewayFee ?? 0);
+
       scenarioARowsMap.set(entry.orderId || entry.id, {
         ...entry,
+        produceSubtotal,
+        transportCharges,
+        gstAmount,
+        gstRate,
+        gatewayFee,
         buyerPaymentStatus: payStatus,
         buyerPaymentCompleted: buyerPaid,
         orderTotal,
@@ -121,6 +132,12 @@ export const AccountsLedger = () => {
       const payStatus = order.paymentStatus || 'Paid';
       const buyerPaid = ['Paid', 'Verified', 'COD'].includes(payStatus);
 
+      const produceSubtotal = Number(item.subtotal || sellRate * qty);
+      const transportCharges = Number(order.deliveryCharges ?? order.deliveryFee ?? 0);
+      const gstAmount = Number(order.gstAmount ?? 0);
+      const gstRate = Number(order.gstRate ?? 0);
+      const gatewayFee = Number(order.gatewayFee ?? 0);
+
       scenarioARowsMap.set(order.id, {
         id: `SL-${order.id}`,
         date: (order.date || '').split('T')[0],
@@ -132,6 +149,11 @@ export const AccountsLedger = () => {
         quantity: qty,
         unit: item.unit || prod.unit || 'KG',
         description: `${qty} ${item.unit || 'KG'} ${item.productName || prod.name} (${order.buyer?.name || order.buyerName})`,
+        produceSubtotal,
+        transportCharges,
+        gstAmount,
+        gstRate,
+        gatewayFee,
         buyerPaymentStatus: payStatus,
         buyerPaymentCompleted: buyerPaid,
         orderTotal,
@@ -230,6 +252,11 @@ export const AccountsLedger = () => {
   ) + scenarioAEntries
     .filter(e => e.isVirtualOrderRow && e.buyerPaymentCompleted)
     .reduce((acc, curr) => acc + (Number(curr.commissionObtained) || 0), 0);
+
+  const totalTransportAll = scenarioAEntries.reduce((s, r) => s + Number(r.transportCharges || 0), 0) +
+    rawCommissionEntries.filter(c => !scenarioAEntries.some(a => a.orderId === c.orderId)).reduce((s, c) => s + Number(c.transportCharges || 0), 0);
+  const totalGstAll = scenarioAEntries.reduce((s, r) => s + Number(r.gstAmount || 0), 0) +
+    rawCommissionEntries.filter(c => !scenarioAEntries.some(a => a.orderId === c.orderId)).reduce((s, c) => s + Number(c.gstAmount || 0), 0);
 
   const openPaymentAdviceComms = (entry) => {
     const sup = suppliers.find(s => s.id === entry.supplierId || s.name === entry.supplierName);
@@ -343,12 +370,23 @@ export const AccountsLedger = () => {
       )
     },
     {
-      header: 'Order Total (₹)',
+      header: 'Order Total & Charges (Transport/GST)',
       accessor: 'orderTotal',
       render: (row) => (
-        <span className="font-mono font-bold text-slate-900 text-xs">
-          ₹{Number(row.orderTotal || 0).toLocaleString('en-IN')}
-        </span>
+        <div className="text-xs space-y-0.5">
+          <span className="font-mono font-bold text-slate-900 block">
+            ₹{Number(row.orderTotal || 0).toLocaleString('en-IN')}
+          </span>
+          <span className="text-[10px] text-slate-500 block">
+            Produce ₹{Number(row.produceSubtotal || row.orderTotal || 0).toLocaleString('en-IN')}
+          </span>
+          <span className="text-[10px] text-sky-800 font-semibold block">
+            Transport: ₹{Number(row.transportCharges || 0).toLocaleString('en-IN')} • GST: ₹{Number(row.gstAmount || 0).toLocaleString('en-IN')}
+          </span>
+          {Number(row.gatewayFee) > 0 && (
+            <span className="text-[10px] text-slate-500 block">Gateway: ₹{Number(row.gatewayFee).toLocaleString('en-IN')}</span>
+          )}
+        </div>
       )
     },
     {
@@ -526,13 +564,23 @@ export const AccountsLedger = () => {
       )
     },
     {
-      header: 'Gross Sales Value',
+      header: 'Gross Sales & Charges',
       accessor: 'salesAmount',
-      render: (row) => (
-        <span className="font-semibold text-slate-800 text-xs">
-          ₹{Number(row.salesAmount || 0).toLocaleString()}
-        </span>
-      )
+      render: (row) => {
+        const linkedOrd = orders.find(o => o.id === row.orderId);
+        const transport = Number(row.transportCharges ?? linkedOrd?.deliveryCharges ?? linkedOrd?.deliveryFee ?? 0);
+        const gst = Number(row.gstAmount ?? linkedOrd?.gstAmount ?? 0);
+        return (
+          <div className="text-xs space-y-0.5">
+            <span className="font-bold text-slate-900 font-mono block">
+              ₹{Number(row.salesAmount || 0).toLocaleString('en-IN')}
+            </span>
+            <span className="text-[10px] text-sky-800 font-semibold block">
+              Transport: ₹{transport.toLocaleString('en-IN')} • GST: ₹{gst.toLocaleString('en-IN')}
+            </span>
+          </div>
+        );
+      }
     },
     {
       header: 'Supplier Base Share',
@@ -622,7 +670,7 @@ export const AccountsLedger = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold uppercase text-slate-400">Outstanding Supplier Payables</span>
@@ -642,6 +690,21 @@ export const AccountsLedger = () => {
           </div>
           <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-lg">
             %
+          </div>
+        </div>
+
+        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-xs font-bold uppercase text-slate-400">Delivery & GST Collected</span>
+            <p className="text-2xl font-bold text-sky-900 mt-1">
+              ₹{(totalTransportAll + totalGstAll).toLocaleString()}
+            </p>
+            <p className="text-[11px] text-sky-700 mt-0.5">
+              Transport: ₹{totalTransportAll.toLocaleString()} • GST: ₹{totalGstAll.toLocaleString()}
+            </p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold text-xs">
+            GST
           </div>
         </div>
 

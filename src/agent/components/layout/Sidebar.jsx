@@ -110,8 +110,8 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
       items: [
         { to: '/agent/delivery', label: 'Dispatch & Challans', icon: Truck, flow: 'F12 • F23' },
         { to: '/agent/invoices', label: 'Tax Invoices & Billing', icon: FileText, flow: 'F13 • F23' },
-        { to: '/agent/accounts', label: 'Accounts & Ledgers', icon: CreditCard, flow: 'F14 • F24' },
-        { to: '/agent/supplier-payments', label: 'Supplier Settlements', icon: Percent, flow: 'Payouts' },
+        { to: '/agent/accounts', label: 'Accounts & Ledgers (F14)', icon: CreditCard, flow: 'Scen A' },
+        { to: '/agent/supplier-payments', label: 'Scenario B Settlements (F24)', icon: Percent, flow: 'Cost/Cycle' },
         {
           to: '/agent/complaints',
           label: 'Quality Complaints',

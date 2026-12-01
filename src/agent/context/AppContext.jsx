@@ -1412,6 +1412,12 @@ export const AppProvider = ({ children }) => {
       const cycleDays = Number(supObj?.paymentCycleDays ?? 7);
       const dueDateObj = new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000);
 
+      const transportCharges = Number(order.deliveryCharges ?? order.deliveryFee ?? 0);
+      const gstAmount = Number(order.gstAmount ?? 0);
+      const gstRate = Number(order.gstRate ?? 0);
+      const gatewayFee = Number(order.gatewayFee ?? 0);
+      const produceSubtotal = Number(order.itemsSubtotal ?? order.subtotal ?? (sellRate * qty));
+
       if (order.scenario === 'Scenario A') {
         currentLedgers.supplierLedger.unshift({
           id: `SL-${Date.now()}`,
@@ -1425,6 +1431,11 @@ export const AppProvider = ({ children }) => {
           unit: item.unit,
           baseCostPrice: baseCostRate,
           sellingPrice: sellRate,
+          produceSubtotal,
+          transportCharges,
+          gstRate,
+          gstAmount,
+          gatewayFee,
           buyerPaymentStatus: order.paymentStatus || 'Paid',
           buyerPaymentCompleted: buyerPaidDone,
           orderTotal: orderTotal,
@@ -1443,6 +1454,11 @@ export const AppProvider = ({ children }) => {
           date: new Date().toISOString().split('T')[0],
           orderId: order.id,
           scenario: 'Scenario A',
+          produceSubtotal,
+          transportCharges,
+          gstRate,
+          gstAmount,
+          gatewayFee,
           salesAmount: orderTotal,
           supplierPayable: payable,
           commissionEarned: comm,
@@ -1450,12 +1466,17 @@ export const AppProvider = ({ children }) => {
           status: buyerPaidDone ? 'Realized' : 'Pending Buyer Payment'
         });
       } else {
-        // Scenario B: Record selling price vs base cost & supplier cycle check
+        // Scenario B: Record selling price vs base cost + transport & GST charges
         currentLedgers.fpoCommissionLedger.unshift({
           id: `FCL-${Date.now()}`,
           date: new Date().toISOString().split('T')[0],
           orderId: order.id,
           scenario: 'Scenario B',
+          produceSubtotal,
+          transportCharges,
+          gstRate,
+          gstAmount,
+          gatewayFee,
           salesAmount: orderTotal,
           supplierPayable: payable,
           commissionEarned: comm,

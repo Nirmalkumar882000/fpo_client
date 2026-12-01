@@ -68,7 +68,12 @@ export const calculateOrderGstSummary = ({
   const gstAmount = Math.round(weightedGstTotal);
   const cgst = Number((gstAmount / 2).toFixed(2));
   const sgst = Number((gstAmount / 2).toFixed(2));
-  const effectiveRate = netItemsSubtotal > 0 ? Number(((gstAmount / netItemsSubtotal) * 100).toFixed(1)) : 0;
+  const effectiveRate =
+    gstOverride !== null && gstOverride !== undefined && gstOverride !== 'auto'
+      ? Number(gstOverride) || 0
+      : netItemsSubtotal > 0 && gstAmount > 0
+        ? Math.round((gstAmount / netItemsSubtotal) * 100)
+        : 0;
   const delivery = Number(deliveryCharges || 0);
   const grandTotal = netItemsSubtotal + delivery + gstAmount;
 
