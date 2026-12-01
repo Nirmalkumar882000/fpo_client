@@ -190,11 +190,6 @@ export const ProductCard = ({ product, onQuickView }) => {
           ) : (
             <span className="text-[10px] text-slate-400 block mt-0.5">FPO Farm Direct</span>
           )}
-          {isWholesale && !isOutOfStock && (
-            <span className="inline-block mt-1 px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded text-[9px] font-bold">
-              Wholesale: 25+ (-5%) • 50+ (-8%)
-            </span>
-          )}
         </div>
 
         {isOutOfStock ? (

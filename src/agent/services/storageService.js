@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   SETTINGS: 'vb_platform_settings',
   NOTIFICATIONS: 'vb_platform_notifications',
   STOCK_REQUESTS: 'vb_platform_stock_requests',
+  WHOLESALE_RFQS: 'vb_platform_wholesale_rfqs',
   LAST_SYNC: 'vb_platform_last_sync'
 };
 
@@ -122,6 +123,7 @@ class StorageService {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialOpenDecisionsSettings));
       localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEYS.WHOLESALE_RFQS, JSON.stringify([]));
       
       // Default logged in user: Admin
       localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify({

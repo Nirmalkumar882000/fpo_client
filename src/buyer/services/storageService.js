@@ -17,6 +17,7 @@ export const BUYER_STORAGE_KEYS = {
   COMPLAINTS: 'vb_platform_complaints',
   WISHLIST: 'vb_platform_wishlist',
   STOCK_REQUESTS: 'vb_platform_stock_requests',
+  WHOLESALE_RFQS: 'vb_platform_wholesale_rfqs',
   NOTIFICATIONS: 'vb_platform_notifications',
   SETTINGS: 'vb_platform_settings',
   LAST_CATALOGUE_IMPORT: 'vb_platform_last_catalogue_import'
@@ -95,6 +96,7 @@ class BuyerStorageService {
       localStorage.setItem(BUYER_STORAGE_KEYS.COMPLAINTS, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.INVOICES, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([]));
+      localStorage.setItem(BUYER_STORAGE_KEYS.WHOLESALE_RFQS, JSON.stringify([]));
 
       // Default auth
       localStorage.setItem(BUYER_STORAGE_KEYS.AUTH, JSON.stringify({

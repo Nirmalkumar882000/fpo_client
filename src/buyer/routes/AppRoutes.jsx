@@ -19,6 +19,7 @@ import { Invoices } from '../pages/invoices/Invoices';
 import { Complaints } from '../pages/complaints/Complaints';
 import { Profile } from '../pages/profile/Profile';
 import { Wishlist } from '../pages/profile/Wishlist';
+import { WholesaleOrders } from '../pages/wholesale/WholesaleOrders';
 import { SyncPage } from '../pages/sync/SyncPage';
 import { Login } from '../pages/auth/Login';
 import { Register } from '../pages/auth/Register';
@@ -60,6 +61,7 @@ export const AppRoutes = () => {
         <Route path="product/:id" element={<ProductDetail />} />
         <Route path="cart" element={<Cart />} />
         <Route path="wishlist" element={<Wishlist />} />
+        <Route path="wholesale" element={<WholesaleOrders />} />
         <Route path="sync" element={<SyncPage />} />
 
         {/* Protected Checkout & Transaction Flow */}

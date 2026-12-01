@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, BellRing, CheckCircle2, MessageSquare, Smartphone, PackagePlus } from 'lucide-react';
 import { useBuyer } from '../../context/BuyerContext';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
@@ -49,9 +50,9 @@ export const NotifyMeModal = ({ product, isOpen, onClose, onSubmitted }) => {
     if (onSubmitted) onSubmitted(created);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-amber-50 to-emerald-50 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
@@ -226,6 +227,7 @@ export const NotifyMeModal = ({ product, isOpen, onClose, onSubmitted }) => {
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

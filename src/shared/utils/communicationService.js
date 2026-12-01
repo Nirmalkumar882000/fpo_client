@@ -290,3 +290,21 @@ export const buildWholesaleCreditSettlementMessage = ({ order, settledAmount, pa
     `Your B2B Credit Limit has been restored accordingly. Thank you!`
   ].filter(Boolean).join('\n');
 };
+
+// Wholesale RFQ Approved / Formal Rate Quote to Buyer
+export const buildWholesaleQuoteApprovedMessage = ({ rfq, fpoName = 'Velaan Bay FPO' }) => {
+  const lines = (rfq?.items || [])
+    .map((item, idx) => `${idx + 1}. ${item.productName} - ${item.quantity} ${item.unit} @ Rs.${item.quotedUnitPrice || item.unitPrice}/${item.unit}`)
+    .join('\n');
+
+  return [
+    `[${fpoName} - WHOLESALE B2B RATE QUOTE APPROVED (${rfq?.id})]`,
+    `Dear ${rfq?.buyerBusinessName || rfq?.buyerName || 'Wholesale Partner'},`,
+    `Your wholesale bulk request (${rfq?.id}${rfq?.poNumber ? ` | PO: ${rfq.poNumber}` : ''}) has been APPROVED:`,
+    lines,
+    `Quoted Total (incl. delivery & GST): Rs.${Number(rfq?.quotedGrandTotal || rfq?.estimatedGrandTotal || 0).toLocaleString('en-IN')}`,
+    rfq?.validUntil ? `Quote Valid Until: ${rfq.validUntil}` : '',
+    rfq?.agentRemarks ? `Agent Remarks: ${rfq.agentRemarks}` : '',
+    `Open Buyer Portal -> Wholesale B2B Desk to accept this quote & confirm delivery!`
+  ].filter(Boolean).join('\n');
+};

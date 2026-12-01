@@ -14,7 +14,10 @@ import {
   ArrowRightLeft,
   LogOut,
   Building2,
-  CheckCircle2
+  CheckCircle2,
+  Bell,
+  BellRing,
+  FileSpreadsheet
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
@@ -24,13 +27,48 @@ export const Header = () => {
   const navigate = useNavigate();
   const { totalItemCount } = useCart();
   const { user, logout, isAuthenticated } = useBuyerAuth();
-  const { wishlist, categories, fpo, clients = [], activeClient, switchClient } = useBuyer();
+  const {
+    wishlist,
+    categories,
+    fpo,
+    clients = [],
+    activeClient,
+    switchClient,
+    stockRequests = [],
+    wholesaleRfqs = [],
+    notifications = [],
+    markBuyerNotificationsRead
+  } = useBuyer();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isClientMenuOpen, setIsClientMenuOpen] = useState(false);
+  const [isNotifMenuOpen, setIsNotifMenuOpen] = useState(false);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+
+  const myStockAlerts = stockRequests.filter(r => !activeClient?.id || r.clientId === activeClient.id);
+  const readyStockAlerts = myStockAlerts.filter(r => r.status === 'Restocked & Notified' || r.status === 'ETA Shared');
+  const approvedQuotes = wholesaleRfqs.filter(
+    r => (!activeClient?.id || r.clientId === activeClient.id) && r.status === 'Quote Approved'
+  );
+  const buyerLogs = notifications.filter(
+    n => n.recipientRole === 'Buyer' || Boolean(n.buyerRoute)
+  );
+  const unreadBuyerLogs = buyerLogs.filter(n => n.isReadByBuyer === false).length;
+  const buyerNotifCount = readyStockAlerts.length + approvedQuotes.length + unreadBuyerLogs;
+
+  const resolveBuyerRoute = (n) => {
+    if (n?.buyerRoute) return n.buyerRoute;
+    const flow = `${n?.flowTag || ''} ${n?.message || ''}`.toLowerCase();
+    if (flow.includes('c12') || flow.includes('restock') || flow.includes('notify')) {
+      return n?.productId ? `/buyer/product/${n.productId}` : '/buyer/profile';
+    }
+    if (flow.includes('rfq') || flow.includes('wholesale')) return '/buyer/wholesale';
+    if (flow.includes('complaint') || flow.includes('f15')) return '/buyer/complaints';
+    if (flow.includes('order') || flow.includes('dc') || flow.includes('challan')) return '/buyer/orders';
+    return '/buyer/orders';
+  };
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -98,6 +136,7 @@ export const Header = () => {
               onClick={() => {
                 setIsClientMenuOpen(!isClientMenuOpen);
                 setIsUserMenuOpen(false);
+                setIsNotifMenuOpen(false);
               }}
               className="flex items-center space-x-2 px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl text-xs transition"
               title="Switch B2B Wholesale / Retail Client Account"
@@ -141,6 +180,148 @@ export const Header = () => {
               </div>
             )}
           </div>
+          {/* Buyer Notifications Bell */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setIsNotifMenuOpen(!isNotifMenuOpen);
+                setIsClientMenuOpen(false);
+                setIsUserMenuOpen(false);
+              }}
+              className="p-2 text-slate-600 hover:text-emerald-700 hover:bg-slate-50 rounded-xl relative transition"
+              title="Restock Alerts, Wholesale Quotes & Order Notifications"
+            >
+              <Bell size={20} />
+              {buyerNotifCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-amber-500 text-slate-950 rounded-full text-[10px] font-extrabold flex items-center justify-center">
+                  {buyerNotifCount}
+                </span>
+              )}
+            </button>
+
+            {isNotifMenuOpen && (
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50">
+                <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-extrabold text-slate-900 block">Buyer Alerts & Notifications</span>
+                    <span className="text-[10px] text-slate-400">Click any notification to view details</span>
+                  </div>
+                  {unreadBuyerLogs > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => markBuyerNotificationsRead(null)}
+                      className="text-[10px] font-bold text-emerald-700 hover:underline"
+                    >
+                      Mark Read
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
+                  {readyStockAlerts.map(req => (
+                    <button
+                      key={`ready-${req.id}`}
+                      type="button"
+                      onClick={() => {
+                        setIsNotifMenuOpen(false);
+                        navigate(`/buyer/product/${req.productId}`);
+                      }}
+                      className="w-full text-left p-3 bg-emerald-50/70 hover:bg-emerald-100/70 transition flex items-start space-x-2.5"
+                    >
+                      <BellRing size={15} className="text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          {req.status === 'Restocked & Notified' ? 'Back in Stock!' : 'Harvest ETA Shared'}: {req.productName}
+                        </p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          Request {req.id} ({req.requestedQuantity} {req.unit})
+                          {req.etaDate ? ` • ETA: ${req.etaDate}` : ' • Fresh stock now available'}
+                        </p>
+                        <span className="text-[10px] text-emerald-800 font-bold mt-1 inline-block">
+                          Open Product Page →
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+
+                  {approvedQuotes.map(rfq => (
+                    <button
+                      key={`quote-${rfq.id}`}
+                      type="button"
+                      onClick={() => {
+                        setIsNotifMenuOpen(false);
+                        navigate('/buyer/wholesale');
+                      }}
+                      className="w-full text-left p-3 bg-indigo-50/70 hover:bg-indigo-100/70 transition flex items-start space-x-2.5"
+                    >
+                      <FileSpreadsheet size={15} className="text-indigo-700 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold text-slate-900">Wholesale Quote Approved ({rfq.id})</p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          Quoted Total: ₹{Number(rfq.quotedGrandTotal || rfq.estimatedGrandTotal || 0).toLocaleString('en-IN')}
+                        </p>
+                        <span className="text-[10px] text-indigo-800 font-bold mt-1 inline-block">
+                          Accept Quote & Order →
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+
+                  {myStockAlerts
+                    .filter(r => r.status === 'Pending')
+                    .map(req => (
+                      <button
+                        key={`pend-${req.id}`}
+                        type="button"
+                        onClick={() => {
+                          setIsNotifMenuOpen(false);
+                          navigate('/buyer/profile');
+                        }}
+                        className="w-full text-left p-3 hover:bg-slate-50 transition flex items-start space-x-2.5"
+                      >
+                        <BellRing size={14} className="text-amber-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-semibold text-slate-800">Notify Me Active: {req.productName}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Waiting on Agent restock for {req.requestedQuantity} {req.unit} ({req.id})
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+
+                  {buyerLogs.slice(0, 6).map(n => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        markBuyerNotificationsRead(n.id);
+                        setIsNotifMenuOpen(false);
+                        navigate(resolveBuyerRoute(n));
+                      }}
+                      className={`w-full text-left p-3 hover:bg-slate-50 transition block ${
+                        n.isReadByBuyer === false ? 'bg-amber-50/40' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-800 truncate">{n.flowTag || n.channel}</span>
+                        <span className="text-[10px] text-slate-400">{new Date(n.timestamp).toLocaleTimeString()}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{n.message}</p>
+                      <span className="text-[10px] text-emerald-700 font-bold mt-1 inline-block">View →</span>
+                    </button>
+                  ))}
+
+                  {myStockAlerts.length === 0 && approvedQuotes.length === 0 && buyerLogs.length === 0 && (
+                    <div className="p-4 text-center text-slate-400 text-xs">
+                      No new notifications yet. Click "Notify Me" on out-of-stock items or track orders here.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Wishlist */}
           <Link
             to="/buyer/wishlist"
@@ -176,7 +357,11 @@ export const Header = () => {
           <div className="relative">
             {isAuthenticated ? (
               <button
-                onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                onClick={() => {
+                  setIsUserMenuOpen(!isUserMenuOpen);
+                  setIsNotifMenuOpen(false);
+                  setIsClientMenuOpen(false);
+                }}
                 className="flex items-center space-x-2 p-1.5 rounded-xl hover:bg-slate-50 border border-slate-200 transition"
               >
                 <div className="w-7 h-7 rounded-full bg-emerald-800 text-white flex items-center justify-center font-bold text-xs">
@@ -285,9 +470,13 @@ export const Header = () => {
             </Link>
           </div>
 
-          <div className="text-[11px] text-emerald-800 font-semibold shrink-0">
-            Certified FPO Traceability
-          </div>
+          <Link
+            to="/buyer/wholesale"
+            className="text-[11px] text-emerald-900 bg-emerald-100/80 hover:bg-emerald-200 px-3 py-1 rounded-full font-extrabold shrink-0 flex items-center space-x-1 transition"
+          >
+            <Building2 size={12} />
+            <span>Wholesale B2B Orders</span>
+          </Link>
         </div>
       </nav>
 
@@ -308,6 +497,9 @@ export const Header = () => {
           <div className="space-y-1 pt-2 text-xs font-semibold text-slate-700">
             <Link to="/buyer/shop" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
               Browse All Produce
+            </Link>
+            <Link to="/buyer/wholesale" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 text-emerald-800 font-bold">
+              🏢 Wholesale B2B Bulk & Quotes
             </Link>
             <Link to="/buyer/categories" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
               All Categories

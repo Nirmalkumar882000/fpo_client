@@ -116,6 +116,7 @@ export const AppProvider = ({ children }) => {
   const [settings, setSettings] = useState(() => storageService.getData(STORAGE_KEYS.SETTINGS) || {});
   const [notifications, setNotifications] = useState(() => storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
   const [stockRequests, setStockRequests] = useState(() => storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
+  const [wholesaleRfqs, setWholesaleRfqs] = useState(() => storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
 
   // Toast notification state
   const [toasts, setToasts] = useState([]);
@@ -151,6 +152,7 @@ export const AppProvider = ({ children }) => {
     setSettings(storageService.getData(STORAGE_KEYS.SETTINGS) || {});
     setNotifications(storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
     setStockRequests(storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
+    setWholesaleRfqs(storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
   };
 
   // Log outgoing or simulated SMS / WhatsApp Web / In-App communications
@@ -161,7 +163,9 @@ export const AppProvider = ({ children }) => {
     recipientPhone = '',
     message = '',
     flowTag = 'General',
-    entityId = ''
+    entityId = '',
+    route = '',
+    buyerRoute = ''
   }) => {
     const entry = {
       id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
@@ -173,6 +177,10 @@ export const AppProvider = ({ children }) => {
       message,
       flowTag,
       entityId,
+      route,
+      buyerRoute,
+      isReadByAgent: true,
+      isReadByBuyer: recipientRole !== 'Buyer',
       status: 'Dispatched'
     };
     const current = storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || [];
@@ -180,6 +188,15 @@ export const AppProvider = ({ children }) => {
     storageService.setData(STORAGE_KEYS.NOTIFICATIONS, updated);
     setNotifications(updated);
     return entry;
+  };
+
+  const markAgentNotificationsRead = (id = null) => {
+    const current = storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || [];
+    const updated = current.map(n =>
+      !id || n.id === id ? { ...n, isReadByAgent: true } : n
+    );
+    storageService.setData(STORAGE_KEYS.NOTIFICATIONS, updated);
+    setNotifications(updated);
   };
 
   useEffect(() => {
@@ -661,6 +678,212 @@ export const AppProvider = ({ children }) => {
 
     reloadAll();
     showToast(`Catalogue updated for ${product.name}.`);
+    return true;
+  };
+
+  // Full Product Catalogue CRUD (Add with Image Upload, Update, Delete)
+  const addProduct = (productData) => {
+    const scenario = productData.scenario === 'Scenario B' ? 'Scenario B' : 'Scenario A';
+    const baseCost = Number(productData.baseCost ?? productData.supplierPrice ?? productData.purchasePrice ?? 0);
+    const salesPrice = Number(productData.salesPrice ?? productData.price ?? 0);
+
+    if (scenario === 'Scenario A' && baseCost > 0 && salesPrice <= baseCost) {
+      showToast(`Scenario A validation: Selling Price (₹${salesPrice}) must exceed Agreed Supplier Price (₹${baseCost}).`, 'error');
+      return null;
+    }
+
+    const sup = suppliers.find(s => s.id === productData.supplierId) || suppliers[0];
+    const prodId = `PROD-${Date.now().toString().slice(-6)}`;
+    const availQty = Math.max(0, Number(productData.availableQuantity) || 0);
+    const uploadedImg = productData.imageUrl || productData.images?.[0] || '';
+    const sellerDisplay =
+      scenario === 'Scenario A'
+        ? (productData.sellerName || sup?.name || 'Member Farmer')
+        : (fpo?.shortTitle || fpo?.name || 'Velaan Bay Central Warehouse');
+
+    const newProduct = {
+      id: prodId,
+      name: productData.name.trim(),
+      category: productData.category || 'Palmyra Products',
+      variety: productData.variety?.trim() || 'Standard GI Grade',
+      scenario,
+      supplierId: productData.supplierId || sup?.id || 'SUP-001',
+      supplierName: sup?.name || productData.sellerName || 'Registered Farmer',
+      sellerName: sellerDisplay,
+      supplierLocation: scenario === 'Scenario A'
+        ? (productData.pickupAddress || sup?.farmLocation || `${sup?.village || ''}, ${sup?.district || 'Tamil Nadu'}`)
+        : (fpo?.address || 'Central Warehouse, Udumalpet'),
+      pickupAddress: productData.pickupAddress || (scenario === 'Scenario A' ? sup?.farmLocation : fpo?.address) || 'Udumalpet Central Hub',
+      unit: productData.unit || 'KG',
+      supplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
+      agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
+      purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
+      salesPrice,
+      price: salesPrice,
+      mrp: Number(productData.mrp) > salesPrice ? Number(productData.mrp) : Math.round(salesPrice * 1.2),
+      commissionOrMargin: salesPrice - baseCost,
+      availableQuantity: availQty,
+      totalStock: availQty,
+      totalQuantity: availQty,
+      lockedQuantity: 0,
+      soldQuantity: 0,
+      minOrderQty: Number(productData.minOrderQty) || 1,
+      fpoTag: productData.fpoTag !== false,
+      giTag: Boolean(productData.giTag),
+      giCertificate: productData.giTag ? (productData.giCertificate || 'GI-AUTH-TN-2026') : '',
+      giDetails: productData.giTag ? (productData.giCertificate || 'Registered Tamil Nadu GI Produce') : '',
+      status: productData.status || 'Published',
+      isCustomImage: Boolean(uploadedImg),
+      image: uploadedImg,
+      images: uploadedImg ? [uploadedImg] : [],
+      description: productData.description?.trim() || 'Freshly procured direct agricultural produce from Velaan Bay member farmers.',
+      qcGrade: productData.qcGrade || 'Grade A',
+      shelfLife: productData.shelfLife || '6 Months',
+      harvestDate: new Date().toISOString().split('T')[0],
+      rating: 4.9,
+      reviewsCount: 1,
+      createdAt: new Date().toISOString()
+    };
+
+    storageService.addRecord(STORAGE_KEYS.PRODUCTS, newProduct);
+
+    // Sync corresponding Inventory record
+    const invRecord = {
+      id: `INV-${prodId}`,
+      productId: prodId,
+      productName: newProduct.name,
+      scenario,
+      supplierId: newProduct.supplierId,
+      supplierName: newProduct.supplierName,
+      location: newProduct.pickupAddress,
+      fpoWarehouse: fpo?.address || 'Central Warehouse, Udumalpet',
+      agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
+      purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
+      totalStock: availQty,
+      availableQuantity: availQty,
+      lockedQuantity: 0,
+      soldQuantity: 0,
+      unit: newProduct.unit,
+      stockStatus: availQty > 0 ? 'In Stock' : 'Out of Stock',
+      ownership: scenario === 'Scenario A' ? 'Supplier' : 'FPO',
+      supplierStockLockStatus: scenario === 'Scenario A' ? 'Confirmed Locked (F05)' : 'Warehouse Verified (F19)',
+      lastUpdated: new Date().toISOString().split('T')[0]
+    };
+    storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
+
+    logCommunication({
+      channel: 'Catalogue Added',
+      recipientRole: 'Buyer',
+      recipientName: 'Buyer Marketplace',
+      message: `New produce added: "${newProduct.name}" (${availQty} ${newProduct.unit} @ ₹${salesPrice}/${newProduct.unit}).`,
+      flowTag: 'New Product Published',
+      entityId: prodId,
+      route: '/agent/catalogue',
+      buyerRoute: `/buyer/product/${prodId}`
+    });
+
+    reloadAll();
+    showToast(`Added "${newProduct.name}" to Catalogue & Buyer Portal!`);
+    return newProduct;
+  };
+
+  const updateProduct = (productId, updates) => {
+    const existing = products.find(p => p.id === productId);
+    if (!existing) return false;
+
+    const scenario = updates.scenario || existing.scenario;
+    const baseCost = Number(updates.baseCost ?? existing.supplierPrice ?? existing.agreedSupplierPrice ?? existing.purchasePrice ?? 0);
+    const salesPrice = Number(updates.salesPrice ?? updates.price ?? existing.salesPrice ?? existing.price ?? 0);
+
+    if (scenario === 'Scenario A' && baseCost > 0 && salesPrice <= baseCost) {
+      showToast(`Scenario A validation: Selling Price (₹${salesPrice}) must exceed Agreed Supplier Price (₹${baseCost}).`, 'error');
+      return false;
+    }
+
+    const sup = suppliers.find(s => s.id === (updates.supplierId || existing.supplierId));
+    const newAvail = Math.max(0, Number(updates.availableQuantity ?? existing.availableQuantity ?? 0));
+    const locked = Number(existing.lockedQuantity) || 0;
+    const sold = Number(existing.soldQuantity) || 0;
+    const newTotal = Math.max(newAvail + locked + sold, newAvail);
+
+    const nextImg = updates.imageUrl !== undefined ? updates.imageUrl : (updates.image ?? existing.images?.[0] ?? existing.image ?? '');
+    const sellerDisplay =
+      scenario === 'Scenario A'
+        ? (updates.sellerName || sup?.name || existing.sellerName)
+        : (fpo?.shortTitle || fpo?.name || 'Velaan Bay Central Warehouse');
+
+    const payload = {
+      ...existing,
+      name: (updates.name ?? existing.name).trim(),
+      category: updates.category ?? existing.category,
+      variety: updates.variety ?? existing.variety,
+      scenario,
+      supplierId: updates.supplierId ?? existing.supplierId,
+      supplierName: sup?.name ?? existing.supplierName,
+      sellerName: sellerDisplay,
+      pickupAddress: updates.pickupAddress ?? existing.pickupAddress,
+      unit: updates.unit ?? existing.unit,
+      supplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
+      agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
+      purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
+      salesPrice,
+      price: salesPrice,
+      mrp: Number(updates.mrp) > salesPrice ? Number(updates.mrp) : Math.round(salesPrice * 1.2),
+      commissionOrMargin: salesPrice - baseCost,
+      availableQuantity: newAvail,
+      totalStock: newTotal,
+      totalQuantity: newTotal,
+      fpoTag: updates.fpoTag !== undefined ? updates.fpoTag : existing.fpoTag,
+      giTag: updates.giTag !== undefined ? updates.giTag : existing.giTag,
+      giCertificate: (updates.giTag ?? existing.giTag) ? (updates.giCertificate ?? existing.giCertificate ?? 'GI-AUTH-TN') : '',
+      status: updates.status ?? existing.status,
+      isCustomImage: nextImg ? (updates.isCustomImage !== undefined ? updates.isCustomImage : existing.isCustomImage || nextImg.startsWith('data:image/')) : false,
+      image: nextImg,
+      images: nextImg ? [nextImg] : [],
+      description: updates.description ?? existing.description,
+      updatedAt: new Date().toISOString()
+    };
+
+    storageService.updateRecord(STORAGE_KEYS.PRODUCTS, productId, payload);
+
+    // Sync matching Inventory record
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const updatedInv = currentInv.map(inv => {
+      if (inv.productId !== productId) return inv;
+      return {
+        ...inv,
+        productName: payload.name,
+        scenario,
+        unit: payload.unit,
+        availableQuantity: newAvail,
+        totalStock: newTotal,
+        agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : inv.agreedSupplierPrice,
+        purchasePrice: scenario === 'Scenario B' ? baseCost : inv.purchasePrice,
+        stockStatus: newAvail > 0 ? 'In Stock' : 'Out of Stock',
+        lastUpdated: new Date().toISOString().split('T')[0]
+      };
+    });
+    storageService.setData(STORAGE_KEYS.INVENTORY, updatedInv);
+
+    reloadAll();
+    showToast(`Updated product "${payload.name}" cleanly.`);
+    return true;
+  };
+
+  const deleteProduct = (productId) => {
+    const existing = products.find(p => p.id === productId);
+    if (!existing) return false;
+
+    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    const filteredProducts = currentProducts.filter(p => p.id !== productId);
+    storageService.setData(STORAGE_KEYS.PRODUCTS, filteredProducts);
+
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const filteredInv = currentInv.filter(inv => inv.productId !== productId);
+    storageService.setData(STORAGE_KEYS.INVENTORY, filteredInv);
+
+    reloadAll();
+    showToast(`Deleted "${existing.name}" from Catalogue & Inventory.`, 'warning');
     return true;
   };
 
@@ -1413,9 +1636,11 @@ export const AppProvider = ({ children }) => {
       recipientRole: 'Buyer',
       recipientName: targetReq.buyerBusinessName || targetReq.buyerName,
       recipientPhone: targetReq.buyerPhone,
-      message: `Back in Stock! ${targetReq.productName} restocked with +${addQty} ${targetReq.unit}.`,
+      message: `Back in Stock! "${targetReq.productName}" restocked with +${addQty} ${targetReq.unit}. Click to order now!`,
       flowTag: 'C12 Restock Alert',
-      entityId: requestId
+      entityId: requestId,
+      route: '/agent/inventory?tab=requests',
+      buyerRoute: `/buyer/product/${targetReq.productId}`
     });
 
     reloadAll();
@@ -1506,6 +1731,129 @@ export const AppProvider = ({ children }) => {
     return updatedOrders.find(o => o.id === orderId);
   };
 
+  // Agent Reviews & Approves a Buyer Wholesale RFQ with Custom Quoted Rates
+  const approveWholesaleRfq = (rfqId, { quotedItems, agentRemarks = '', validUntil = '', deliveryCharges = 0 }) => {
+    const reqs = storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || [];
+    const target = reqs.find(r => r.id === rfqId);
+    if (!target) return null;
+
+    const updatedItems = (quotedItems || target.items || []).map(item => {
+      const rate = Number(item.quotedUnitPrice ?? item.unitPrice ?? item.price ?? 0);
+      const qty = Number(item.quantity) || 1;
+      return {
+        ...item,
+        quotedUnitPrice: rate,
+        quotedSubtotal: rate * qty
+      };
+    });
+
+    const quotedSubtotal = updatedItems.reduce((sum, i) => sum + i.quotedSubtotal, 0);
+    const gstCalc = calculateOrderGstSummary({
+      items: updatedItems.map(i => ({ ...i, name: i.productName, unitPrice: i.quotedUnitPrice })),
+      deliveryCharges: Number(deliveryCharges ?? target.deliveryCharges ?? 0),
+      discountAmount: 0
+    });
+
+    let updatedTarget = null;
+    const nextList = reqs.map(r => {
+      if (r.id !== rfqId) return r;
+      updatedTarget = {
+        ...r,
+        items: updatedItems,
+        deliveryCharges: Number(deliveryCharges ?? r.deliveryCharges ?? 0),
+        quotedSubtotal,
+        gstRate: gstCalc.gstRate,
+        gstAmount: gstCalc.gstAmount,
+        cgst: gstCalc.cgst,
+        sgst: gstCalc.sgst,
+        quotedGrandTotal: gstCalc.grandTotal,
+        agentRemarks,
+        validUntil,
+        status: 'Quote Approved',
+        approvedAt: new Date().toISOString()
+      };
+      return updatedTarget;
+    });
+
+    storageService.setData(STORAGE_KEYS.WHOLESALE_RFQS, nextList);
+    logCommunication({
+      channel: 'Wholesale Quote Alert',
+      recipientRole: 'Buyer',
+      recipientName: target.buyerBusinessName || target.buyerName,
+      recipientPhone: target.buyerPhone,
+      message: `Approved Wholesale Quote for ${rfqId}: Grand Total ₹${gstCalc.grandTotal.toLocaleString('en-IN')}. Click to accept & place order!`,
+      flowTag: 'Wholesale RFQ Approved',
+      entityId: rfqId,
+      route: '/agent/wholesale',
+      buyerRoute: '/buyer/wholesale'
+    });
+    reloadAll();
+    showToast(`Wholesale RFQ ${rfqId} quoted at ₹${gstCalc.grandTotal.toLocaleString('en-IN')} & approved!`);
+    return updatedTarget;
+  };
+
+  // Agent Directly Converts an Approved RFQ into Confirmed Wholesale Order (locks stock & updates credit)
+  const convertRfqToOrder = (rfqId, paymentMode = 'Wholesale Credit (Net 30)') => {
+    const reqs = storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || [];
+    const rfq = reqs.find(r => r.id === rfqId);
+    if (!rfq) return null;
+
+    const orderItems = (rfq.items || []).map(item => {
+      const rate = Number(item.quotedUnitPrice ?? item.unitPrice ?? item.price ?? 0);
+      const qty = Number(item.quantity) || 1;
+      return {
+        productId: item.productId,
+        productName: item.productName,
+        supplierId: item.supplierId || '',
+        supplierName: item.sellerName || 'Velaan Bay FPO Central',
+        unitPrice: rate,
+        quantity: qty,
+        unit: item.unit || 'KG',
+        wholesaleSlabBadge: item.quotedUnitPrice ? 'Agent Quoted Rate' : item.slabBadge,
+        subtotal: rate * qty
+      };
+    });
+
+    const isCredit = paymentMode === 'Wholesale Credit (Net 30)';
+    const created = createManualOrder({
+      buyer: {
+        clientId: rfq.clientId,
+        name: `${rfq.buyerName}${rfq.buyerBusinessName ? ` (${rfq.buyerBusinessName})` : ''}`,
+        phone: rfq.buyerPhone,
+        email: rfq.buyerEmail,
+        address: rfq.deliveryAddress || '',
+        gstNumber: rfq.buyerGstNumber || '',
+        district: rfq.district || 'Coimbatore',
+        pincode: rfq.pincode || '641012'
+      },
+      orderCategory: 'Wholesale B2B',
+      poNumber: rfq.poNumber || `PO-${rfq.id}`,
+      buyerGstNumber: rfq.buyerGstNumber || '',
+      wholesaleDiscountAmount: Number(rfq.wholesaleDiscountAmount) || 0,
+      scenario: orderItems[0]?.scenario || 'Scenario A',
+      items: orderItems,
+      itemsSubtotal: Number(rfq.quotedSubtotal || rfq.estimatedSubtotal || 0),
+      deliveryMode: rfq.deliveryMode || 'FPO Delivery',
+      deliveryCharges: Number(rfq.deliveryCharges || 0),
+      gstRate: Number(rfq.gstRate || 0),
+      gstAmount: Number(rfq.gstAmount || 0),
+      cgst: Number(rfq.cgst || 0),
+      sgst: Number(rfq.sgst || 0),
+      grandTotal: Number(rfq.quotedGrandTotal || rfq.estimatedGrandTotal || 0),
+      paymentMode,
+      paymentStatus: isCredit ? 'Credit Approved - Due Net 30' : 'Paid'
+    });
+
+    if (!created) return null;
+
+    const updatedRfqs = reqs.map(r =>
+      r.id === rfqId ? { ...r, status: 'Converted to Order', convertedOrderId: created.id, convertedAt: new Date().toISOString() } : r
+    );
+    storageService.setData(STORAGE_KEYS.WHOLESALE_RFQS, updatedRfqs);
+    reloadAll();
+    return created;
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1528,6 +1876,9 @@ export const AppProvider = ({ children }) => {
         inventory,
         confirmSupplierStockLock,
         products,
+        addProduct,
+        updateProduct,
+        deleteProduct,
         updateProductPricing,
         orders,
         createManualOrder,
@@ -1547,9 +1898,13 @@ export const AppProvider = ({ children }) => {
         updateSettings,
         notifications,
         logCommunication,
+        markAgentNotificationsRead,
         stockRequests,
         fulfillStockRequestAndRestock,
         updateStockRequestStatus,
+        wholesaleRfqs,
+        approveWholesaleRfq,
+        convertRfqToOrder,
         settleWholesaleCreditOrder,
         toasts,
         showToast,

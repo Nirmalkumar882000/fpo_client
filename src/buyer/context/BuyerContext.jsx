@@ -31,6 +31,7 @@ export const BuyerProvider = ({ children }) => {
   const [complaints, setComplaints] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.COMPLAINTS) || []);
   const [addresses, setAddresses] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.ADDRESSES) || []);
   const [stockRequests, setStockRequests] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.STOCK_REQUESTS) || []);
+  const [wholesaleRfqs, setWholesaleRfqs] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.WHOLESALE_RFQS) || []);
   const [notifications, setNotifications] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
   const [lastImportInfo, setLastImportInfo] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
 
@@ -45,6 +46,7 @@ export const BuyerProvider = ({ children }) => {
     setComplaints(buyerStorageService.getData(BUYER_STORAGE_KEYS.COMPLAINTS) || []);
     setAddresses(buyerStorageService.getData(BUYER_STORAGE_KEYS.ADDRESSES) || []);
     setStockRequests(buyerStorageService.getData(BUYER_STORAGE_KEYS.STOCK_REQUESTS) || []);
+    setWholesaleRfqs(buyerStorageService.getData(BUYER_STORAGE_KEYS.WHOLESALE_RFQS) || []);
     setNotifications(buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
     setLastImportInfo(buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
   };
@@ -243,6 +245,26 @@ export const BuyerProvider = ({ children }) => {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, currentProducts);
     buyerStorageService.addRecord(BUYER_STORAGE_KEYS.ORDERS, newOrder);
 
+    // Notify Agent Portal Bell about new Buyer Order
+    const currentNotifs = buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || [];
+    const orderNotif = {
+      id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: new Date().toISOString(),
+      channel: resolvedOrderCategory === 'Wholesale B2B' ? 'Wholesale Order' : 'Buyer Order',
+      recipientRole: 'FPO Agent',
+      recipientName: buyerName,
+      recipientPhone: buyerMobile,
+      message: `New ${resolvedOrderCategory} Order (${orderId}) placed for ₹${Number(totalAmount).toLocaleString('en-IN')} (${newOrder.paymentMode}).`,
+      flowTag: resolvedOrderCategory === 'Wholesale B2B' ? 'Wholesale Order Placed' : 'New Buyer Order',
+      entityId: orderId,
+      route: `/agent/orders/${orderId}`,
+      buyerRoute: `/buyer/orders/${orderId}`,
+      isReadByAgent: false,
+      isReadByBuyer: false,
+      status: 'Received'
+    };
+    buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, [orderNotif, ...currentNotifs].slice(0, 100));
+
     // Sync client stats & wholesale credit balance
     const storedClients = unifiedStorageService.get('vb_platform_clients') || initialClients;
     const targetClientId = newOrder.buyer?.clientId || activeClient?.id;
@@ -339,19 +361,133 @@ export const BuyerProvider = ({ children }) => {
     const notifEntry = {
       id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       timestamp: new Date().toISOString(),
-      channel: 'In-App Alert (C12)',
+      channel: 'Notify Me Request (C12)',
       recipientRole: 'FPO Agent',
-      recipientName: 'Inventory & Procurement Desk',
+      recipientName: newReq.buyerBusinessName || newReq.buyerName,
       recipientPhone: newReq.buyerPhone,
-      message: `Buyer Restock Request (${reqId}): ${newReq.buyerBusinessName || newReq.buyerName} asked to notify for ${newReq.requestedQuantity} ${newReq.unit} of "${newReq.productName}" via ${preferredChannel}.`,
+      message: `Buyer Restock Ask (${reqId}): ${newReq.buyerBusinessName || newReq.buyerName} asked "Notify Me" for ${newReq.requestedQuantity} ${newReq.unit} of "${newReq.productName}" via ${preferredChannel}.`,
       flowTag: 'C12 Buyer Notify Me',
       entityId: reqId,
+      productId: product.id,
+      route: '/agent/inventory?tab=requests',
+      buyerRoute: `/buyer/product/${product.id}`,
+      isReadByAgent: false,
+      isReadByBuyer: false,
       status: 'Received'
     };
     buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, [notifEntry, ...currentNotifs].slice(0, 100));
 
     reloadBuyerData();
     return newReq;
+  };
+
+  // Wholesale B2B RFQ Submission (Buyer -> Agent Approval)
+  const submitWholesaleRfq = (rfqData) => {
+    const rfqId = `RFQ-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newRfq = {
+      ...rfqData,
+      id: rfqId,
+      clientId: activeClient?.id || 'CLI-001',
+      buyerName: rfqData.buyerName || activeClient?.name || 'Registered Buyer',
+      buyerBusinessName: rfqData.buyerBusinessName || activeClient?.businessName || '',
+      buyerPhone: rfqData.buyerPhone || activeClient?.phone || '+91 98432 55410',
+      buyerEmail: rfqData.buyerEmail || activeClient?.email || '',
+      buyerGstNumber: rfqData.buyerGstNumber || activeClient?.gstNumber || '',
+      status: 'Pending Agent Review',
+      createdAt: new Date().toISOString()
+    };
+
+    buyerStorageService.addRecord(BUYER_STORAGE_KEYS.WHOLESALE_RFQS, newRfq);
+
+    const currentNotifs = buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || [];
+    const notifEntry = {
+      id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: new Date().toISOString(),
+      channel: 'Wholesale RFQ',
+      recipientRole: 'FPO Agent',
+      recipientName: newRfq.buyerBusinessName || newRfq.buyerName,
+      recipientPhone: newRfq.buyerPhone,
+      message: `New Wholesale Bulk RFQ (${rfqId}): ${newRfq.buyerBusinessName || newRfq.buyerName} submitted ${newRfq.items?.length || 1} bulk line items (Est. ₹${Number(newRfq.estimatedGrandTotal || 0).toLocaleString('en-IN')}).`,
+      flowTag: 'Wholesale B2B RFQ',
+      entityId: rfqId,
+      route: '/agent/wholesale',
+      buyerRoute: '/buyer/wholesale',
+      isReadByAgent: false,
+      isReadByBuyer: false,
+      status: 'Received'
+    };
+    buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, [notifEntry, ...currentNotifs].slice(0, 100));
+
+    reloadBuyerData();
+    return newRfq;
+  };
+
+  // Buyer Accepts an Agent-Approved Wholesale Quote -> Converts straight to Wholesale B2B Order
+  const acceptWholesaleRfqToOrder = (rfqId, paymentMode = 'Wholesale Credit (Net 30)') => {
+    const allRfqs = buyerStorageService.getData(BUYER_STORAGE_KEYS.WHOLESALE_RFQS) || [];
+    const rfq = allRfqs.find(r => r.id === rfqId);
+    if (!rfq) return null;
+
+    const orderItems = (rfq.items || []).map(item => {
+      const rate = Number(item.quotedUnitPrice || item.unitPrice || item.price || 0);
+      const qty = Number(item.quantity) || 1;
+      return {
+        productId: item.productId,
+        productName: item.productName,
+        name: item.productName,
+        scenario: item.scenario || 'Scenario A',
+        sellerName: item.sellerName || 'Velaan Bay Farmers Collective',
+        supplierName: item.sellerName || 'Velaan Bay Farmers Collective',
+        unitPrice: rate,
+        price: rate,
+        quantity: qty,
+        unit: item.unit || 'KG',
+        subtotal: rate * qty,
+        total: rate * qty,
+        wholesaleSlabBadge: item.quotedUnitPrice ? 'Agent Quoted Rate' : item.slabBadge
+      };
+    });
+
+    const createdOrder = createOrder({
+      buyer: {
+        clientId: rfq.clientId,
+        name: `${rfq.buyerName} (${rfq.buyerBusinessName})`,
+        phone: rfq.buyerPhone,
+        email: rfq.buyerEmail,
+        address: rfq.deliveryAddress || activeClient?.billingAddress || '',
+        gstNumber: rfq.buyerGstNumber,
+        district: rfq.district || activeClient?.district || 'Coimbatore',
+        pincode: rfq.pincode || activeClient?.pincode || '641012'
+      },
+      orderCategory: 'Wholesale B2B',
+      poNumber: rfq.poNumber || `PO-${rfq.id}`,
+      buyerGstNumber: rfq.buyerGstNumber,
+      wholesaleDiscountAmount: Number(rfq.wholesaleDiscountAmount) || 0,
+      scenario: orderItems[0]?.scenario || 'Scenario A',
+      items: orderItems,
+      itemsSubtotal: Number(rfq.quotedSubtotal || rfq.estimatedSubtotal || 0),
+      deliveryMode: rfq.deliveryMode || 'FPO Delivery',
+      deliveryCharges: Number(rfq.deliveryCharges || 0),
+      gstRate: Number(rfq.gstRate || 0),
+      gstAmount: Number(rfq.gstAmount || 0),
+      cgst: Number(rfq.cgst || 0),
+      sgst: Number(rfq.sgst || 0),
+      grandTotal: Number(rfq.quotedGrandTotal || rfq.estimatedGrandTotal || 0),
+      deliveryAddress: rfq.deliveryAddress || activeClient?.billingAddress || '',
+      paymentMode,
+      paymentStatus: paymentMode === 'Wholesale Credit (Net 30)'
+        ? 'Credit Approved - Due Net 30'
+        : paymentMode.includes('UPI')
+          ? 'Payment Submitted - To Verify'
+          : 'Paid'
+    });
+
+    const updatedRfqs = allRfqs.map(r =>
+      r.id === rfqId ? { ...r, status: 'Converted to Order', convertedOrderId: createdOrder.id, convertedAt: new Date().toISOString() } : r
+    );
+    buyerStorageService.setData(BUYER_STORAGE_KEYS.WHOLESALE_RFQS, updatedRfqs);
+    reloadBuyerData();
+    return createdOrder;
   };
 
   const submitComplaint = (complaintData) => {
@@ -378,6 +514,15 @@ export const BuyerProvider = ({ children }) => {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.ADDRESSES, current);
     reloadBuyerData();
     return newAddr;
+  };
+
+  const markBuyerNotificationsRead = (id = null) => {
+    const current = buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || [];
+    const updated = current.map(n =>
+      !id || n.id === id ? { ...n, isReadByBuyer: true } : n
+    );
+    buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, updated);
+    setNotifications(updated);
   };
 
   // Cross-portal functions
@@ -419,8 +564,12 @@ export const BuyerProvider = ({ children }) => {
         addresses,
         saveAddress,
         stockRequests,
+        wholesaleRfqs,
         notifications,
+        markBuyerNotificationsRead,
         requestStockNotification,
+        submitWholesaleRfq,
+        acceptWholesaleRfqToOrder,
         createOrder,
         importAgentCatalogue,
         importCatalogue: importAgentCatalogue,

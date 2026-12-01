@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Warehouse,
   Lock,
@@ -18,6 +19,7 @@ import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
 import { buildStockLockRequestMessage, buildRestockNotifyBuyerMessage } from '../../../shared/utils/communicationService';
 
 export const InventoryManagement = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     inventory,
     products = [],
@@ -29,7 +31,18 @@ export const InventoryManagement = () => {
     updateStockRequestStatus
   } = useApp();
   const pendingRequestsCount = stockRequests.filter(r => r.status === 'Pending' || r.status === 'ETA Shared').length;
-  const [activeTab, setActiveTab] = useState('Scenario A');
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(tabParam === 'requests' ? 'Stock Requests' : 'Scenario A');
+
+  useEffect(() => {
+    if (tabParam === 'requests') {
+      setActiveTab('Stock Requests');
+    } else if (tabParam === 'scenario-b') {
+      setActiveTab('Scenario B');
+    } else if (tabParam === 'scenario-a') {
+      setActiveTab('Scenario A');
+    }
+  }, [tabParam]);
 
   // F05 Decision 03 Modal (How supplier confirms to lock stock for FPO)
   const [selectedInv, setSelectedInv] = useState(null);

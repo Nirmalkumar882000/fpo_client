@@ -60,8 +60,14 @@ export const resolveProduceImage = (productOrName, category = '') => {
     currentImg = productOrName.images?.[0] || productOrName.image || '';
   }
 
-  // If existing image is present and not forbidden, keep it
-  if (currentImg && !FORBIDDEN_IMAGE_PATTERNS.some(p => currentImg.includes(p))) {
+  // Keep custom uploaded data-URLs, explicit custom images, or already verified Wikimedia produce URLs
+  if (
+    currentImg &&
+    (currentImg.startsWith('data:image/') ||
+      currentImg.includes('commons.wikimedia.org') ||
+      (typeof productOrName === 'object' && productOrName?.isCustomImage)) &&
+    !FORBIDDEN_IMAGE_PATTERNS.some(p => currentImg.includes(p))
+  ) {
     return currentImg;
   }
 
@@ -148,7 +154,12 @@ export const sanitizeProduceCatalog = (productsList = []) => {
     if (!prod) return prod;
 
     const correctImage = resolveProduceImage(prod);
-    const hasForbiddenImage = (prod.images?.[0] || prod.image || '').split(',').some(img =>
+    const currentImg = prod.images?.[0] || prod.image || '';
+    const isVerifiedOrUpload =
+      currentImg.startsWith('data:image/') ||
+      currentImg.includes('commons.wikimedia.org') ||
+      Boolean(prod.isCustomImage);
+    const hasForbiddenImage = !isVerifiedOrUpload || currentImg.split(',').some(img =>
       FORBIDDEN_IMAGE_PATTERNS.some(pattern => img.includes(pattern))
     );
 

@@ -96,6 +96,7 @@ export const MasterRoutes = () => {
         <Route path="/product/*" element={<RedirectToBuyer />} />
         <Route path="/cart" element={<RedirectToBuyer />} />
         <Route path="/wishlist" element={<RedirectToBuyer />} />
+        <Route path="/wholesale" element={<RedirectToBuyer />} />
         <Route path="/sync" element={<RedirectToBuyer />} />
         <Route path="/checkout" element={<RedirectToBuyer />} />
         <Route path="/payment" element={<RedirectToBuyer />} />
