@@ -11,22 +11,51 @@ import {
   IndianRupee,
   Clock,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  MessageSquare,
+  Building2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { buildWholesaleOrderConfirmationMessage, buildWholesaleCreditSettlementMessage } from '../../../shared/utils/communicationService';
 
 export const OrdersList = () => {
-  const { orders, confirmOrder, verifyPayment, cancelOrder, generateDeliveryChallan, markOrderDelivered } = useApp();
+  const { orders, fpo, confirmOrder, verifyPayment, cancelOrder, generateDeliveryChallan, markOrderDelivered, settleWholesaleCreditOrder } = useApp();
   const navigate = useNavigate();
 
+  const [channelFilter, setChannelFilter] = useState('All'); // 'All' | 'Wholesale B2B' | 'Retail' | 'Credit Due'
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [isDcModalOpen, setIsDcModalOpen] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState('TN-38-BZ-4102');
   const [driverName, setDriverName] = useState('S. Murugan (FPO Field Team)');
   const [driverPhone, setDriverPhone] = useState('+91 96299 55667');
   const [deliveryMethod, setDeliveryMethod] = useState('FPO Delivery Vehicle');
+
+  // Wholesale Credit Settlement modal & Comms Modal
+  const [settleModalOrder, setSettleModalOrder] = useState(null);
+  const [settleRef, setSettleRef] = useState('');
+  const [settleMethod, setSettleMethod] = useState('NEFT / RTGS Bank Transfer');
+  const [commsConfig, setCommsConfig] = useState({
+    isOpen: false,
+    title: '',
+    subtitle: '',
+    recipientName: '',
+    recipientPhone: '',
+    defaultMessage: '',
+    flowTag: 'Wholesale Order',
+    entityId: ''
+  });
+
+  const filteredByChannelOrders = orders.filter(o => {
+    const isWs = o.orderCategory === 'Wholesale B2B' || (o.orderType || '').toLowerCase().includes('wholesale') || Boolean(o.poNumber);
+    const isCreditDue = o.paymentStatus === 'Credit Approved - Due Net 30';
+    if (channelFilter === 'Wholesale B2B') return isWs;
+    if (channelFilter === 'Retail') return !isWs;
+    if (channelFilter === 'Credit Due') return isCreditDue;
+    return true;
+  });
 
   const handleOpenDcModal = (order) => {
     setSelectedOrder(order);
@@ -50,14 +79,27 @@ export const OrdersList = () => {
     {
       header: 'Order ID & Date',
       accessor: 'id',
-      render: (row) => (
-        <div>
-          <span className="font-mono font-bold text-slate-900">{row.id}</span>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            {new Date(row.date).toLocaleDateString()}
-          </p>
-        </div>
-      )
+      render: (row) => {
+        const isWs = row.orderCategory === 'Wholesale B2B' || (row.orderType || '').toLowerCase().includes('wholesale') || Boolean(row.poNumber);
+        return (
+          <div>
+            <div className="flex items-center space-x-1.5">
+              <span className="font-mono font-bold text-slate-900">{row.id}</span>
+              {isWs && (
+                <span className="px-1.5 py-0.2 bg-indigo-100 text-indigo-800 rounded text-[9px] font-extrabold uppercase">
+                  Wholesale
+                </span>
+              )}
+            </div>
+            {row.poNumber && (
+              <span className="block text-[10px] font-mono text-indigo-700 font-semibold">PO: {row.poNumber}</span>
+            )}
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              {new Date(row.date).toLocaleDateString()}
+            </p>
+          </div>
+        );
+      }
     },
     {
       header: 'Buyer Information',
@@ -104,12 +146,20 @@ export const OrdersList = () => {
         let badge = 'bg-slate-100 text-slate-700';
         if (row.paymentStatus === 'Paid') badge = 'bg-emerald-50 text-emerald-800 border border-emerald-200';
         if (row.paymentStatus === 'Payment Submitted - To Verify') badge = 'bg-amber-50 text-amber-800 border border-amber-200';
+        if (row.paymentStatus === 'Credit Approved - Due Net 30') badge = 'bg-indigo-50 text-indigo-800 border border-indigo-200';
         if (row.paymentStatus === 'COD') badge = 'bg-blue-50 text-blue-800 border border-blue-200';
 
         return (
-          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${badge}`}>
-            {row.paymentStatus}
-          </span>
+          <div>
+            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${badge}`}>
+              {row.paymentStatus}
+            </span>
+            {row.creditDueDate && row.paymentStatus === 'Credit Approved - Due Net 30' && (
+              <span className="block text-[10px] text-indigo-700 font-semibold mt-0.5">
+                Due: {new Date(row.creditDueDate).toLocaleDateString('en-IN')}
+              </span>
+            )}
+          </div>
         );
       }
     },
@@ -185,6 +235,43 @@ export const OrdersList = () => {
             </button>
           )}
 
+          {/* Settle Net-30 Wholesale Credit Due */}
+          {row.paymentStatus === 'Credit Approved - Due Net 30' && (
+            <button
+              onClick={() => {
+                setSettleModalOrder(row);
+                setSettleRef(`NEFT-${Math.floor(1000000 + Math.random() * 9000000)}`);
+              }}
+              className="px-2 py-1 bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs rounded-lg transition"
+              title="Record Net-30 Wholesale Credit Payment"
+            >
+              Settle Credit
+            </button>
+          )}
+
+          {/* Share Order / Proforma Confirmation via SMS or WhatsApp Web */}
+          <button
+            onClick={() =>
+              setCommsConfig({
+                isOpen: true,
+                title: `Send Order & GST Confirmation (${row.id})`,
+                subtitle: `Buyer: ${row.buyer?.name} • ${row.orderCategory || 'Standard Order'}`,
+                recipientName: row.buyer?.name || 'Buyer',
+                recipientPhone: row.buyer?.phone || '+91 98432 55410',
+                defaultMessage: buildWholesaleOrderConfirmationMessage({
+                  order: row,
+                  fpoName: fpo?.shortTitle || fpo?.name
+                }),
+                flowTag: 'Wholesale Order Confirmation',
+                entityId: row.id
+              })
+            }
+            className="p-1.5 text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition"
+            title="Send Order / Proforma SMS or WhatsApp Web"
+          >
+            <MessageSquare size={15} />
+          </button>
+
           {/* Cancel & Release Stock (D12) */}
           {row.orderStatus !== 'Delivered' && row.orderStatus !== 'Cancelled' && (
             <button
@@ -229,10 +316,42 @@ export const OrdersList = () => {
         </button>
       </div>
 
+      {/* Trade Channel Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'All', label: `All Orders (${orders.length})` },
+          {
+            key: 'Wholesale B2B',
+            label: `Wholesale B2B (${orders.filter(o => o.orderCategory === 'Wholesale B2B' || (o.orderType || '').toLowerCase().includes('wholesale') || Boolean(o.poNumber)).length})`
+          },
+          {
+            key: 'Retail',
+            label: `Retail / Direct (${orders.filter(o => !(o.orderCategory === 'Wholesale B2B' || (o.orderType || '').toLowerCase().includes('wholesale') || Boolean(o.poNumber))).length})`
+          },
+          {
+            key: 'Credit Due',
+            label: `Net-30 Credit Due (${orders.filter(o => o.paymentStatus === 'Credit Approved - Due Net 30').length})`
+          }
+        ].map(tab => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setChannelFilter(tab.key)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+              channelFilter === tab.key
+                ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Orders Table */}
       <DataTable
         columns={columns}
-        data={orders}
+        data={filteredByChannelOrders}
         searchPlaceholder="Search order ID, buyer, produce, status..."
         filterKey="orderStatus"
         filterOptions={['Pending', 'Confirmed', 'Payment Verified', 'DC Generated', 'Delivered', 'Cancelled']}
@@ -321,6 +440,97 @@ export const OrdersList = () => {
           </div>
         </form>
       </Modal>
+
+      {/* Settle Net-30 Wholesale Credit Modal */}
+      <Modal
+        isOpen={Boolean(settleModalOrder)}
+        onClose={() => setSettleModalOrder(null)}
+        title={`Settle Wholesale Credit (Net 30) - ${settleModalOrder?.id}`}
+        subtitle={`Buyer: ${settleModalOrder?.buyer?.name} • Amount Due: ₹${settleModalOrder?.grandTotal?.toLocaleString('en-IN')}`}
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!settleModalOrder) return;
+            const settled = settleWholesaleCreditOrder(settleModalOrder.id, {
+              settledAmount: settleModalOrder.grandTotal,
+              paymentRef: settleRef,
+              paymentMethod: settleMethod
+            });
+            const settledOrder = settled || settleModalOrder;
+            setSettleModalOrder(null);
+            setCommsConfig({
+              isOpen: true,
+              title: `Send Credit Settlement Receipt (${settledOrder.id})`,
+              subtitle: `Buyer: ${settledOrder.buyer?.name}`,
+              recipientName: settledOrder.buyer?.name || 'Wholesale Partner',
+              recipientPhone: settledOrder.buyer?.phone || '+91 98432 55410',
+              defaultMessage: buildWholesaleCreditSettlementMessage({
+                order: settledOrder,
+                settledAmount: settledOrder.grandTotal,
+                paymentRef: settleRef,
+                fpoName: fpo?.shortTitle || fpo?.name
+              }),
+              flowTag: 'Wholesale Credit Settlement',
+              entityId: settledOrder.id
+            });
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl space-y-1">
+            <p className="font-bold text-indigo-950">
+              Net-30 Due Clearance: ₹{settleModalOrder?.grandTotal?.toLocaleString('en-IN')}
+            </p>
+            <p className="text-indigo-800">
+              Recording this receipt marks the order <strong>Paid</strong> and immediately restores the buyer's B2B credit limit.
+            </p>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Settlement Channel</label>
+            <select
+              value={settleMethod}
+              onChange={(e) => setSettleMethod(e.target.value)}
+              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+            >
+              <option value="NEFT / RTGS Bank Transfer">NEFT / RTGS Bank Transfer</option>
+              <option value="Cheque / DD Cleared">Corporate Cheque / DD Cleared</option>
+              <option value="Corporate UPI">Corporate UPI Transfer</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Bank UTR / Settlement Reference *</label>
+            <input
+              type="text"
+              required
+              value={settleRef}
+              onChange={(e) => setSettleRef(e.target.value)}
+              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
+            />
+          </div>
+          <div className="flex justify-end space-x-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setSettleModalOrder(null)} className="px-4 py-2 text-slate-600 rounded-xl">
+              Cancel
+            </button>
+            <button type="submit" className="px-5 py-2 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl">
+              Record Payment & Send Receipt
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <CommsDispatchModal
+        isOpen={commsConfig.isOpen}
+        onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
+        title={commsConfig.title}
+        subtitle={commsConfig.subtitle}
+        recipientName={commsConfig.recipientName}
+        recipientPhone={commsConfig.recipientPhone}
+        recipientRole="Buyer"
+        defaultMessage={commsConfig.defaultMessage}
+        flowTag={commsConfig.flowTag}
+        entityId={commsConfig.entityId}
+      />
     </div>
   );
 };

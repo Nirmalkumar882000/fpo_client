@@ -16,12 +16,19 @@ import {
   X
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useBuyer } from '../../context/BuyerContext';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
 
 export const Cart = () => {
   const navigate = useNavigate();
+  const { activeClient } = useBuyer();
+  const { products = [] } = useBuyer();
   const {
     cartItems,
+    enrichedCartItems = [],
+    isWholesaleAccount,
+    baseSubtotal,
+    wholesaleSavings = 0,
     updateQuantity,
     removeFromCart,
     clearCart,
@@ -32,7 +39,8 @@ export const Cart = () => {
     applyCoupon,
     removeCoupon,
     availableCoupons,
-    totalItemCount
+    totalItemCount,
+    showToast
   } = useCart();
 
   const [couponInput, setCouponInput] = useState('');
@@ -86,8 +94,16 @@ export const Cart = () => {
         {/* Left Column: Cart Produce Items List */}
         <div className="lg:col-span-2 space-y-4">
           {cartItems.map(({ product, quantity }) => {
+            const liveProd = products.find(p => p.id === product.id) || product;
+            const liveAvailableQty =
+              liveProd.availableQuantity !== null && liveProd.availableQuantity !== undefined && !isNaN(liveProd.availableQuantity)
+                ? Math.max(0, Number(liveProd.availableQuantity))
+                : 0;
+            const atMaxStock = quantity >= liveAvailableQty;
             const displayImage = resolveProduceImage(product);
-            const unitPrice = Number(product.price ?? product.salesPrice ?? 100);
+            const enriched = enrichedCartItems.find(e => e.product?.id === product.id)?.pricing;
+            const baseUnitPrice = Number(liveProd.price ?? liveProd.salesPrice ?? product.price ?? product.salesPrice ?? 100);
+            const unitPrice = enriched?.effectiveUnitPrice ?? baseUnitPrice;
             const lineTotal = unitPrice * quantity;
 
             return (
@@ -112,9 +128,28 @@ export const Cart = () => {
                     <h3 className="font-bold text-slate-900 text-sm leading-snug">
                       {product.name}
                     </h3>
-                    <p className="text-xs text-slate-500 font-mono">
-                      ₹{unitPrice.toLocaleString()}/{product.unit || 'KG'}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs text-slate-500 font-mono">
+                        ₹{unitPrice.toLocaleString()}/{product.unit || 'KG'}
+                        {enriched?.isWholesaleApplied && (
+                          <span className="ml-1.5 line-through text-slate-400">₹{baseUnitPrice}</span>
+                        )}
+                      </p>
+                      {enriched?.isWholesaleApplied && (
+                        <span className="px-2 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-full text-[10px] font-bold">
+                          {enriched.slabBadge}
+                        </span>
+                      )}
+                      {isWholesaleAccount && enriched?.nextSlab && liveAvailableQty >= enriched.nextSlab.minQty && (
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(product.id, enriched.nextSlab.minQty)}
+                          className="text-[10px] font-bold text-indigo-700 hover:text-indigo-900 underline"
+                        >
+                          Order {enriched.nextSlab.minQty}+ for {enriched.nextSlab.discountPercent}% off
+                        </button>
+                      )}
+                    </div>
                     <p className="text-[11px] text-slate-400">
                       Seller: {product.scenario === 'Scenario A' ? (product.sellerName || 'Member Farmer') : 'Velaan Bay FPO Central'}
                     </p>
@@ -122,38 +157,56 @@ export const Cart = () => {
                 </div>
 
                 {/* Quantity Controls & Line Total */}
-                <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto space-x-6">
-                  <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50">
+                <div className="flex flex-col items-end gap-1.5 w-full sm:w-auto">
+                  <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto space-x-6">
+                    <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(product.id, quantity - 1)}
+                        className="p-1.5 text-slate-500 hover:text-slate-800"
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span className="w-8 text-center text-xs font-bold text-slate-900">{quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (atMaxStock) {
+                            showToast(`Only ${liveAvailableQty} ${product.unit || 'KG'} available in stock!`, 'warning');
+                            return;
+                          }
+                          updateQuantity(product.id, quantity + 1);
+                        }}
+                        aria-disabled={atMaxStock}
+                        className={`p-1.5 transition ${
+                          atMaxStock ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                        title={atMaxStock ? `Maximum available quantity reached (${liveAvailableQty})` : 'Increase quantity'}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="font-bold text-slate-900 text-sm block font-mono">
+                        ₹{lineTotal.toLocaleString()}
+                      </span>
+                      <span className="text-[10px] text-slate-400">{quantity} {product.unit || 'KG'}</span>
+                    </div>
+
                     <button
-                      onClick={() => updateQuantity(product.id, quantity - 1)}
-                      className="p-1.5 text-slate-500 hover:text-slate-800"
+                      onClick={() => removeFromCart(product.id)}
+                      className="p-2 text-slate-400 hover:text-rose-600 transition"
+                      title="Remove item"
                     >
-                      <Minus size={14} />
-                    </button>
-                    <span className="w-8 text-center text-xs font-bold text-slate-900">{quantity}</span>
-                    <button
-                      onClick={() => updateQuantity(product.id, quantity + 1)}
-                      disabled={quantity >= (product.availableQuantity || 999)}
-                      className="p-1.5 text-slate-500 hover:text-slate-800 disabled:opacity-30"
-                    >
-                      <Plus size={14} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
-
-                  <div className="text-right">
-                    <span className="font-bold text-slate-900 text-sm block font-mono">
-                      ₹{lineTotal.toLocaleString()}
-                    </span>
-                    <span className="text-[10px] text-slate-400">{quantity} {product.unit || 'KG'}</span>
-                  </div>
-
-                  <button
-                    onClick={() => removeFromCart(product.id)}
-                    className="p-2 text-slate-400 hover:text-rose-600 transition"
-                    title="Remove item"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <span className={`text-[10px] font-semibold ${atMaxStock ? 'text-amber-700' : 'text-slate-400'}`}>
+                    {atMaxStock
+                      ? `Max available stock reached (${liveAvailableQty} ${product.unit || 'KG'})`
+                      : `Available stock: ${liveAvailableQty} ${product.unit || 'KG'}`}
+                  </span>
                 </div>
               </div>
             );
@@ -242,9 +295,18 @@ export const Cart = () => {
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between text-slate-600">
-                <span>Items Subtotal ({totalItemCount} units):</span>
-                <span className="font-semibold text-slate-800 font-mono">₹{subtotal.toLocaleString()}</span>
+                <span>{wholesaleSavings > 0 ? 'Base Catalogue Value:' : `Items Subtotal (${totalItemCount} units):`}</span>
+                <span className="font-semibold text-slate-800 font-mono">
+                  ₹{(wholesaleSavings > 0 ? baseSubtotal : subtotal).toLocaleString()}
+                </span>
               </div>
+
+              {wholesaleSavings > 0 && (
+                <div className="flex justify-between text-indigo-800 font-semibold bg-indigo-50 p-2 rounded-xl border border-indigo-100">
+                  <span>Wholesale B2B Volume Rebate ({activeClient?.businessName || 'B2B'}):</span>
+                  <span className="font-mono">-₹{wholesaleSavings.toLocaleString()}</span>
+                </div>
+              )}
 
               {discountAmount > 0 && (
                 <div className="flex justify-between text-rose-600 font-semibold bg-rose-50 p-2 rounded-xl">

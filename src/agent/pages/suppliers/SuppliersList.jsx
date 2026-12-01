@@ -172,14 +172,21 @@ export const SuppliersList = () => {
       )
     },
     {
-      header: 'Status',
+      header: 'Status & Governance',
       accessor: 'status',
       render: (row) => (
-        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-          row.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-        }`}>
-          {row.status}
-        </span>
+        <div className="space-y-1">
+          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-block ${
+            row.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+          }`}>
+            {row.status}
+          </span>
+          {row.tagStatus?.includes('Suspended') && (
+            <span className="block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+              ⚠ {row.tagStatus}
+            </span>
+          )}
+        </div>
       )
     },
     {

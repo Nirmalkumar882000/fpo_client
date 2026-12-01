@@ -11,12 +11,14 @@ import {
 import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
 import { useBuyer } from '../../context/BuyerContext';
+import { calculateOrderGstSummary } from '../../../shared/utils/gstCalculator';
+import { isWholesaleClient } from '../../../shared/utils/wholesaleEngine';
 
 export const Checkout = () => {
   const navigate = useNavigate();
-  const { cartItems, subtotal, finalSubtotal, discountAmount = 0, appliedCoupon } = useCart();
+  const { cartItems, enrichedCartItems = [], isWholesaleAccount, wholesaleSavings = 0, subtotal, finalSubtotal, discountAmount = 0, appliedCoupon } = useCart();
   const { user } = useBuyerAuth();
-  const { addresses, saveAddress } = useBuyer();
+  const { addresses, saveAddress, activeClient } = useBuyer();
 
   // If cart empty, redirect
   if (cartItems.length === 0) {
@@ -28,53 +30,86 @@ export const Checkout = () => {
   const primaryScenario = cartItems[0]?.product?.scenario || 'Scenario A';
 
   const defaultAddr = user?.addresses?.[0] || {
-    name: user?.name || 'Senthil Kumar',
-    phone: user?.phone || '+91 98433 12901',
-    address: '42, South Veli Street, Madurai',
-    district: 'Madurai',
-    pincode: '625001'
+    name: activeClient?.name || user?.name || 'Senthil Kumar',
+    phone: activeClient?.phone || user?.phone || '+91 98433 12901',
+    address: activeClient?.billingAddress || '42, South Veli Street, Madurai',
+    district: activeClient?.district || 'Madurai',
+    pincode: activeClient?.pincode || '625001'
   };
 
   const [deliveryInfo, setDeliveryInfo] = useState({
-    name: defaultAddr.name,
-    phone: defaultAddr.phone,
-    email: user?.email || 'buyer@velaanbay.com',
-    address: defaultAddr.address,
-    district: defaultAddr.district || 'Madurai',
-    pincode: defaultAddr.pincode || '625001'
+    name: activeClient?.businessName ? `${activeClient.name} (${activeClient.businessName})` : defaultAddr.name,
+    phone: activeClient?.phone || defaultAddr.phone,
+    email: activeClient?.email || user?.email || 'buyer@velaanbay.com',
+    address: activeClient?.billingAddress || defaultAddr.address,
+    district: activeClient?.district || defaultAddr.district || 'Madurai',
+    pincode: activeClient?.pincode || defaultAddr.pincode || '625001'
   });
+
+  const isWholesaleOrder = isWholesaleAccount || isWholesaleClient(activeClient) || wholesaleSavings > 0;
+  const [orderCategory, setOrderCategory] = useState(isWholesaleOrder ? 'Wholesale B2B' : 'Retail / Direct');
+  const [poNumber, setPoNumber] = useState(isWholesaleOrder ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : '');
+  const [buyerGstNumber, setBuyerGstNumber] = useState(activeClient?.gstNumber || user?.gstNumber || '');
 
   // Delivery Option (Flow F08 & Decision D10)
   const [deliveryOption, setDeliveryOption] = useState('FPO Delivery');
 
   // Decision D10: Buyer pickup from supplier site has ZERO delivery charges
-  const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : 350;
+  const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : (deliveryOption === 'Supplier Direct Delivery' ? 400 : 350);
   const netSubtotal = finalSubtotal !== undefined ? finalSubtotal : subtotal;
-  const grandTotal = netSubtotal + deliveryCharge;
+
+  // Flow F08 Step 5: Order total = items (with wholesale slab pricing if applicable) + delivery charge + GST
+  const gstSummary = calculateOrderGstSummary({
+    items: cartItems.map(item => {
+      const enriched = enrichedCartItems.find(e => e.product?.id === item.product.id)?.pricing;
+      const effectivePrice = enriched?.effectiveUnitPrice ?? Number(item.product.salesPrice || item.product.price || 100);
+      return {
+        ...item.product,
+        quantity: item.quantity,
+        unitPrice: effectivePrice
+      };
+    }),
+    deliveryCharges: deliveryCharge,
+    discountAmount
+  });
+  const grandTotal = gstSummary.grandTotal;
 
   const handleProceedToPayment = (e) => {
     e.preventDefault();
 
     // Store draft checkout state in sessionStorage for Payment step
     const checkoutDraft = {
-      buyer: deliveryInfo,
+      buyer: {
+        ...deliveryInfo,
+        clientId: activeClient?.id || user?.id,
+        gstNumber: buyerGstNumber
+      },
+      orderCategory,
+      poNumber: orderCategory === 'Wholesale B2B' ? poNumber : '',
+      buyerGstNumber,
+      wholesaleDiscountAmount: wholesaleSavings,
       items: cartItems.map(item => {
-        const itemPrice = Number(item.product.salesPrice || item.product.price || 100);
+        const enriched = enrichedCartItems.find(e => e.product?.id === item.product.id)?.pricing;
+        const itemPrice = enriched?.effectiveUnitPrice ?? Number(item.product.salesPrice || item.product.price || 100);
         const itemQty = Number(item.quantity) || 1;
         const itemSubtotal = itemPrice * itemQty;
         return {
           productId: item.product.id,
           productName: item.product.name,
           name: item.product.name,
+          category: item.product.category,
           scenario: item.product.scenario || primaryScenario,
           sellerName: item.product.sellerName || 'Velaan Bay Farmers Collective',
           supplierName: item.product.sellerName || item.product.supplierName || 'Velaan Bay Farmers Collective',
+          supplierId: item.product.supplierId || '',
+          pickupAddress: item.product.pickupAddress || '',
           unitPrice: itemPrice,
           price: itemPrice,
           quantity: itemQty,
           unit: item.product.unit || 'KG',
           subtotal: itemSubtotal,
           total: itemSubtotal,
+          wholesaleSlabBadge: enriched?.slabBadge || null,
           image: item.product.images?.[0] || ''
         };
       }),
@@ -85,6 +120,10 @@ export const Checkout = () => {
       finalSubtotal: netSubtotal,
       deliveryMode: deliveryOption,
       deliveryCharges: deliveryCharge,
+      gstRate: gstSummary.gstRate,
+      gstAmount: gstSummary.gstAmount,
+      cgst: gstSummary.cgst,
+      sgst: gstSummary.sgst,
       grandTotal
     };
 
@@ -165,6 +204,40 @@ export const Checkout = () => {
                   onChange={(e) => setDeliveryInfo({ ...deliveryInfo, pincode: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Order Type / Trade Channel</label>
+                <select
+                  value={orderCategory}
+                  onChange={(e) => setOrderCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="Wholesale B2B">Wholesale B2B Order (GST Tax Invoice & Net-30 Credit Eligible)</option>
+                  <option value="Retail / Direct">Standard Retail / Direct Order</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  {orderCategory === 'Wholesale B2B' ? 'Buyer GSTIN & PO Reference' : 'GSTIN (Optional)'}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="GSTIN"
+                    value={buyerGstNumber}
+                    onChange={(e) => setBuyerGstNumber(e.target.value.toUpperCase())}
+                    className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                  <input
+                    type="text"
+                    placeholder="PO Number"
+                    value={poNumber}
+                    onChange={(e) => setPoNumber(e.target.value)}
+                    className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -279,26 +352,40 @@ export const Checkout = () => {
           </h2>
 
           <div className="space-y-3 max-h-60 overflow-y-auto divide-y divide-slate-100">
-            {cartItems.map(({ product, quantity }) => (
-              <div key={product.id} className="pt-2 text-xs flex justify-between">
-                <div>
-                  <p className="font-bold text-slate-900">{product.name}</p>
-                  <p className="text-[10px] text-slate-400">
-                    {quantity} {product.unit} × ₹{product.price}
-                  </p>
+            {cartItems.map(({ product, quantity }) => {
+              const enriched = enrichedCartItems.find(e => e.product?.id === product.id)?.pricing;
+              const unitRate = enriched?.effectiveUnitPrice ?? Number(product.salesPrice || product.price || 100);
+              return (
+                <div key={product.id} className="pt-2 text-xs flex justify-between">
+                  <div>
+                    <p className="font-bold text-slate-900">{product.name}</p>
+                    <p className="text-[10px] text-slate-400">
+                      {quantity} {product.unit} × ₹{unitRate}
+                      {enriched?.isWholesaleApplied && (
+                        <span className="ml-1 text-indigo-700 font-bold">({enriched.slabBadge})</span>
+                      )}
+                    </p>
+                  </div>
+                  <span className="font-bold text-slate-800">
+                    ₹{(unitRate * quantity).toLocaleString()}
+                  </span>
                 </div>
-                <span className="font-bold text-slate-800">
-                  ₹{(product.price * quantity).toLocaleString()}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="pt-4 border-t border-slate-200 space-y-2 text-xs">
             <div className="flex justify-between text-slate-600">
-              <span>Items Subtotal:</span>
+              <span>Items Subtotal ({orderCategory}):</span>
               <span className="font-semibold text-slate-800">₹{subtotal.toLocaleString()}</span>
             </div>
+
+            {wholesaleSavings > 0 && (
+              <div className="flex justify-between text-indigo-800 font-semibold bg-indigo-50 p-1.5 rounded-lg">
+                <span>Wholesale Volume Savings Included:</span>
+                <span className="font-mono">-₹{wholesaleSavings.toLocaleString()}</span>
+              </div>
+            )}
 
             {discountAmount > 0 && (
               <div className="flex justify-between text-rose-600 font-semibold bg-rose-50 p-1.5 rounded-lg">
@@ -313,6 +400,17 @@ export const Checkout = () => {
                 {deliveryCharge === 0 ? '₹0 (Free Pickup)' : `₹${deliveryCharge}`}
               </span>
             </div>
+
+            <div className="flex justify-between text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">
+              <span>
+                Applicable GST (F08 Step 5)
+                {gstSummary.gstRate > 0 ? ` (${gstSummary.gstRate}% = CGST ₹${gstSummary.cgst} + SGST ₹${gstSummary.sgst})` : ' (0% Agri Exempt)'}:
+              </span>
+              <span className="font-semibold text-slate-800 font-mono">
+                ₹{gstSummary.gstAmount.toLocaleString()}
+              </span>
+            </div>
+
             <div className="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
               <span>Grand Total:</span>
               <span className="text-emerald-950 font-mono text-lg">₹{grandTotal.toLocaleString()}</span>

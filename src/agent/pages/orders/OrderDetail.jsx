@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
+import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
+import { buildDeliveryChallanMessage } from '../../../shared/utils/communicationService';
 
 export const OrderDetail = () => {
   const { id } = useParams();
@@ -37,8 +39,10 @@ export const OrderDetail = () => {
     cancelOrder,
     confirmOrder,
     generateDeliveryChallan,
+    shareDeliveryChallan,
     markOrderDelivered,
     products,
+    suppliers = [],
     deliveries,
     invoices,
     complaints,
@@ -55,6 +59,54 @@ export const OrderDetail = () => {
   const [isDcModalOpen, setIsDcModalOpen] = useState(false);
   const [isDcPrintModalOpen, setIsDcPrintModalOpen] = useState(false);
   const [isInvoicePrintModalOpen, setIsInvoicePrintModalOpen] = useState(false);
+
+  // Comms modal for SMS / WhatsApp DC Sharing
+  const [commsConfig, setCommsConfig] = useState({
+    isOpen: false,
+    title: '',
+    subtitle: '',
+    recipientName: '',
+    recipientPhone: '',
+    recipientRole: 'Buyer',
+    defaultMessage: '',
+    dcId: '',
+    entityId: ''
+  });
+
+  const openShareDcModal = (targetRole, dcObj = deliveryChallan) => {
+    if (!order) return;
+    const item = order.items?.[0] || {};
+    const matchedSupplier = suppliers.find(
+      s => s.id === item.supplierId || s.name === item.supplierName || s.name === item.sellerName
+    );
+    const isSupplier = targetRole === 'supplier';
+    const recipientName = isSupplier
+      ? (matchedSupplier?.name || item.supplierName || item.sellerName || 'Supplier')
+      : (order.buyer?.name || order.customerName || 'Buyer');
+    const recipientPhone = isSupplier
+      ? (matchedSupplier?.mobile || '+91 94431 82740')
+      : (order.buyer?.phone || order.customerMobile || '+91 98433 12901');
+
+    setCommsConfig({
+      isOpen: true,
+      title: isSupplier
+        ? 'F12: Share Delivery Challan with Supplier (SMS / WhatsApp)'
+        : 'F12: Send Delivery Challan to Buyer (SMS / WhatsApp)',
+      subtitle: `${dcObj?.challanNumber || order.id} • Delivery Mode: ${dcObj?.deliveryMethod || order.deliveryMode}`,
+      recipientName,
+      recipientPhone,
+      recipientRole: isSupplier ? 'Supplier' : 'Buyer',
+      defaultMessage: buildDeliveryChallanMessage({
+        dc: dcObj,
+        order,
+        targetRole,
+        supplier: matchedSupplier,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      dcId: dcObj?.id || order.deliveryChallanId,
+      entityId: dcObj?.challanNumber || order.id
+    });
+  };
 
   // Delivery Challan Form State
   const [dcForm, setDcForm] = useState({
@@ -95,7 +147,7 @@ export const OrderDetail = () => {
 
   const handleIssueDcSubmit = (e) => {
     e.preventDefault();
-    generateDeliveryChallan(order.id, {
+    const res = generateDeliveryChallan(order.id, {
       vehicleNumber: dcForm.vehicleNumber,
       driverName: dcForm.driverName,
       driverPhone: dcForm.driverPhone,
@@ -103,6 +155,12 @@ export const OrderDetail = () => {
       notes: dcForm.notes
     });
     setIsDcModalOpen(false);
+    // Automatically prompt DC share according to delivery mode!
+    if (res?.dc) {
+      const m = (dcForm.deliveryMethod || '').toLowerCase();
+      const target = m.includes('supplier') && !m.includes('pickup') ? 'supplier' : 'buyer';
+      openShareDcModal(target, res.dc);
+    }
   };
 
   const handlePrint = () => {
@@ -273,24 +331,52 @@ export const OrderDetail = () => {
         </div>
       </div>
 
-      {/* Quality Complaints Alert Banner (Flow F15 / F25) */}
+      {/* Quality Complaints Alert & Recorded Actions (Flow F15 / F25 Step 6) */}
       {linkedComplaints.length > 0 && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between text-xs text-rose-900">
-          <div className="flex items-center space-x-2.5">
-            <AlertTriangle size={18} className="text-rose-600 shrink-0" />
-            <div>
-              <span className="font-bold">Active Quality Complaint Raised ({linkedComplaints.length})</span>
-              <p className="text-[11px] text-rose-700 mt-0.5">
-                Buyer lodged quality dispute: {linkedComplaints[0].issueType} - {linkedComplaints[0].description}
-              </p>
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl space-y-3 text-xs text-rose-900">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center space-x-2.5">
+              <AlertTriangle size={18} className="text-rose-600 shrink-0" />
+              <div>
+                <span className="font-bold">
+                  Quality Complaint Governance Record ({linkedComplaints.length})
+                </span>
+                <p className="text-[11px] text-rose-700 mt-0.5">
+                  {linkedComplaints[0].category} — {linkedComplaints[0].description}
+                </p>
+              </div>
             </div>
+            <button
+              onClick={() => navigate('/agent/complaints')}
+              className="px-3 py-1.5 bg-rose-700 text-white font-bold rounded-xl hover:bg-rose-800 transition shrink-0"
+            >
+              Open Complaints Center (F15/F25) →
+            </button>
           </div>
-          <button
-            onClick={() => navigate('/agent/complaints')}
-            className="px-3 py-1.5 bg-rose-700 text-white font-bold rounded-xl hover:bg-rose-800 transition"
-          >
-            Investigate Complaint (F15/F25) →
-          </button>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2 border-t border-rose-200/70">
+            {linkedComplaints.map(comp => (
+              <div key={comp.id} className="p-3 bg-white rounded-xl border border-rose-200 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-bold text-slate-900">{comp.id}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                    {comp.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Tag Governance Action: <strong className="text-rose-800">{comp.tagActionTaken || 'Under Investigation'}</strong>
+                </p>
+                {comp.outcome && comp.outcome !== 'Pending' && (
+                  <p className="text-[11px] text-emerald-800 font-semibold">
+                    Buyer Outcome: {comp.outcome}
+                  </p>
+                )}
+                {comp.investigationNotes && (
+                  <p className="text-[10px] text-slate-500">Notes: {comp.investigationNotes}</p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -386,6 +472,14 @@ export const OrderDetail = () => {
                 </span>
                 <span className="font-semibold text-slate-800">
                   {order.deliveryCharges === 0 ? '₹0 (Free Buyer Pickup)' : `₹${order.deliveryCharges || 0}`}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>
+                  Applicable GST ({order.gstRate || 0}%{order.gstAmount > 0 ? ` • CGST ₹${order.cgst || (order.gstAmount / 2).toFixed(2)} + SGST ₹${order.sgst || (order.gstAmount / 2).toFixed(2)}` : ' Agri Produce'}):
+                </span>
+                <span className="font-semibold text-slate-800">
+                  ₹{(order.gstAmount || 0).toLocaleString()}
                 </span>
               </div>
               {order.gatewayFee > 0 && (
@@ -654,13 +748,61 @@ export const OrderDetail = () => {
             </div>
 
             {order.deliveryChallanId && (
-              <button
-                onClick={() => setIsDcPrintModalOpen(true)}
-                className="w-full py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs rounded-xl transition flex items-center justify-center space-x-1.5"
-              >
-                <Printer size={13} />
-                <span>View / Print Delivery Challan</span>
-              </button>
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <button
+                  onClick={() => setIsDcPrintModalOpen(true)}
+                  className="w-full py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs rounded-xl transition flex items-center justify-center space-x-1.5"
+                >
+                  <Printer size={13} />
+                  <span>View / Print Delivery Challan</span>
+                </button>
+
+                {/* Delivery Mode-aware DC Share buttons (SMS / WhatsApp Web) */}
+                {(order.deliveryMode || '').toLowerCase().includes('supplier') && !(order.deliveryMode || '').toLowerCase().includes('pickup') ? (
+                  <button
+                    onClick={() => openShareDcModal('supplier')}
+                    className="w-full py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-xl transition flex items-center justify-center space-x-1.5 shadow-2xs"
+                  >
+                    <MessageSquare size={13} />
+                    <span>Share DC with Supplier (SMS / WhatsApp Web)</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => openShareDcModal('buyer')}
+                    className="w-full py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-xl transition flex items-center justify-center space-x-1.5 shadow-2xs"
+                  >
+                    <MessageSquare size={13} />
+                    <span>
+                      {(order.deliveryMode || '').toLowerCase().includes('pickup')
+                        ? 'Send Pickup DC to Buyer (SMS / WhatsApp Web)'
+                        : 'Send DC to Buyer (SMS / WhatsApp Web)'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() =>
+                    openShareDcModal(
+                      (order.deliveryMode || '').toLowerCase().includes('supplier') &&
+                        !(order.deliveryMode || '').toLowerCase().includes('pickup')
+                        ? 'buyer'
+                        : 'supplier'
+                    )
+                  }
+                  className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] rounded-xl transition"
+                >
+                  {(order.deliveryMode || '').toLowerCase().includes('supplier') &&
+                  !(order.deliveryMode || '').toLowerCase().includes('pickup')
+                    ? 'Also Send DC Copy to Buyer (SMS / WhatsApp)'
+                    : 'Also Share Handover DC with Supplier (SMS / WhatsApp)'}
+                </button>
+
+                {deliveryChallan?.shareHistory?.length > 0 && (
+                  <p className="text-[10px] text-emerald-700 font-semibold text-center">
+                    ✓ Last shared to {deliveryChallan.shareHistory[0].recipientRole} via {deliveryChallan.shareHistory[0].channel}
+                  </p>
+                )}
+              </div>
             )}
           </div>
 
@@ -690,7 +832,17 @@ export const OrderDetail = () => {
               </div>
               <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
                 <span className="text-slate-600">C11 Quality Risk</span>
-                <span className="font-bold text-emerald-700">✓ No Tag Removed</span>
+                <span className={`font-bold ${
+                  linkedComplaints.some(c => c.isValid && c.scenario === 'Scenario A')
+                    ? 'text-rose-700'
+                    : 'text-emerald-700'
+                }`}>
+                  {linkedComplaints.some(c => c.isValid && c.scenario === 'Scenario A')
+                    ? '⚠ Tag Penalty Recorded'
+                    : linkedComplaints.length > 0
+                    ? '● Complaint Logged'
+                    : '✓ No Tag Removed'}
+                </span>
               </div>
             </div>
           </div>
@@ -871,7 +1023,25 @@ export const OrderDetail = () => {
             </div>
           </div>
 
-          <div className="flex justify-end space-x-2 pt-4">
+          <div className="flex flex-wrap justify-between items-center gap-2 pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openShareDcModal('buyer')}
+                className="px-3.5 py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
+              >
+                <MessageSquare size={13} />
+                <span>Send to Buyer (SMS / WhatsApp Web)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openShareDcModal('supplier')}
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
+              >
+                <Send size={13} />
+                <span>Share with Supplier (SMS / WhatsApp Web)</span>
+              </button>
+            </div>
             <button
               onClick={handlePrint}
               className="px-5 py-2 bg-purple-700 hover:bg-purple-800 text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
@@ -976,6 +1146,10 @@ export const OrderDetail = () => {
                 <span>Delivery Charge:</span>
                 <span className="font-semibold text-slate-800">₹{order.deliveryCharges || 0}</span>
               </div>
+              <div className="flex justify-between text-slate-600">
+                <span>GST ({order.gstRate || taxInvoice?.gstRate || 0}%):</span>
+                <span className="font-semibold text-slate-800">₹{(order.gstAmount || taxInvoice?.gstAmount || 0).toLocaleString()}</span>
+              </div>
               <div className="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
                 <span>Total Invoice Value:</span>
                 <span className="text-emerald-950 font-mono">
@@ -996,6 +1170,30 @@ export const OrderDetail = () => {
           </div>
         </div>
       </Modal>
+
+      <CommsDispatchModal
+        isOpen={commsConfig.isOpen}
+        onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
+        title={commsConfig.title}
+        subtitle={commsConfig.subtitle}
+        recipientName={commsConfig.recipientName}
+        recipientPhone={commsConfig.recipientPhone}
+        recipientRole={commsConfig.recipientRole}
+        defaultMessage={commsConfig.defaultMessage}
+        flowTag="F12 DC Share"
+        entityId={commsConfig.entityId}
+        onDispatched={({ channel, recipientRole, recipientName, phone, message }) => {
+          if (commsConfig.dcId) {
+            shareDeliveryChallan(commsConfig.dcId, {
+              channel,
+              targetRole: recipientRole.toLowerCase(),
+              recipientName,
+              recipientPhone: phone,
+              message
+            });
+          }
+        }}
+      />
     </div>
   );
 };

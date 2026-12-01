@@ -31,6 +31,8 @@ export const STORAGE_KEYS = {
   COMPLAINTS: 'vb_platform_complaints',
   LEDGERS: 'vb_platform_ledgers',
   SETTINGS: 'vb_platform_settings',
+  NOTIFICATIONS: 'vb_platform_notifications',
+  STOCK_REQUESTS: 'vb_platform_stock_requests',
   LAST_SYNC: 'vb_platform_last_sync'
 };
 
@@ -118,6 +120,8 @@ class StorageService {
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(initialComplaints));
       localStorage.setItem(STORAGE_KEYS.LEDGERS, JSON.stringify(initialLedgers));
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialOpenDecisionsSettings));
+      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([]));
       
       // Default logged in user: Admin
       localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify({

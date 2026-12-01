@@ -282,9 +282,9 @@ export const initialProducts = [
     rating: 4.9,
     reviewsCount: 38,
     status: "Published",
-    image: "https://images.unsplash.com/photo-1608686207856-001b95cf60ca?auto=format&fit=crop&w=600&q=80",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Organic_palm_jaggery.jpg?width=800",
     images: [
-      "https://images.unsplash.com/photo-1608686207856-001b95cf60ca?auto=format&fit=crop&w=600&q=80"
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Organic_palm_jaggery.jpg?width=800"
     ],
     description: "GI-tagged authentic Udangudi Karupatti prepared using traditional firewood boiling pans. 100% free from refined sugar, calcium carbonate, or chemical clarifiers. Enriched with natural iron and minerals.",
     harvestDate: "2026-10-18",
@@ -318,9 +318,9 @@ export const initialProducts = [
     rating: 4.8,
     reviewsCount: 24,
     status: "Published",
-    image: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=600&q=80",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Palm_Jaggery.JPG?width=800",
     images: [
-      "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=600&q=80"
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Palm_Jaggery.JPG?width=800"
     ],
     description: "Naturally crystalized traditional Panangarkandu prepared from pure neera. Widely acclaimed in Siddha and Ayurvedic remedies for soothing dry coughs and sore throats.",
     harvestDate: "2026-10-12",
@@ -353,9 +353,9 @@ export const initialProducts = [
     rating: 4.7,
     reviewsCount: 15,
     status: "Published",
-    image: "https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=600&q=80",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/NUNGU_-_Palmyra_Fruit.jpg?width=800",
     images: [
-      "https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=600&q=80"
+      "https://commons.wikimedia.org/wiki/Special:FilePath/NUNGU_-_Palmyra_Fruit.jpg?width=800"
     ],
     description: "Freshly harvested tender Palmyra Ice Apples packed with cooling electrolyte water. Perishable item delivered in insulated cooling crates.",
     harvestDate: "2026-11-20",
@@ -389,9 +389,9 @@ export const initialProducts = [
     rating: 4.9,
     reviewsCount: 52,
     status: "Published",
-    image: "https://images.unsplash.com/photo-1525385133512-2f3bdd039054?auto=format&fit=crop&w=600&q=80",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Tender_coconut_1.jpg?width=800",
     images: [
-      "https://images.unsplash.com/photo-1525385133512-2f3bdd039054?auto=format&fit=crop&w=600&q=80"
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Tender_coconut_1.jpg?width=800"
     ],
     description: "Certified Pollachi GI Tender Coconut yielding 450ml to 550ml of naturally sweet, electrolyte-rich water. Sourced directly by FPO and stored under climate-controlled warehouse bays.",
     harvestDate: "2026-11-24",
@@ -424,9 +424,9 @@ export const initialProducts = [
     rating: 4.8,
     reviewsCount: 19,
     status: "Published",
-    image: "https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=800&q=80",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Turmeric_rhizome.jpg?width=800",
     images: [
-      "https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=800&q=80"
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Turmeric_rhizome.jpg?width=800"
     ],
     description: "Sun-dried organic finger turmeric with rich golden core and high medicinal curcumin potency. Zero polish, non-lead treated, and tested for maximum essential oil retention.",
     harvestDate: "2026-09-28",
@@ -459,9 +459,9 @@ export const initialProducts = [
     rating: 4.6,
     reviewsCount: 11,
     status: "Published",
-    image: "https://images.unsplash.com/photo-1590736969955-71cc94801759?auto=format&fit=crop&w=600&q=80",
+    image: "https://commons.wikimedia.org/wiki/Special:FilePath/Making_of_bamboo_and_palm_leaf_handicarft_products.jpg?width=800",
     images: [
-      "https://images.unsplash.com/photo-1590736969955-71cc94801759?auto=format&fit=crop&w=600&q=80"
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Making_of_bamboo_and_palm_leaf_handicarft_products.jpg?width=800"
     ],
     description: "Handcrafted sustainable storage baskets made from sun-cured palmyra palm fronds by rural artisan collectives. Bio-degradable, sturdy, and aesthetic for dry pantry storage.",
     harvestDate: "2026-10-30",

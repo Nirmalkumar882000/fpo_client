@@ -224,8 +224,10 @@ export const InvoiceList = () => {
                   <span className="font-semibold text-slate-800">₹{selectedInvoice?.deliveryCharge || 0}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>GST (0% Agri produce):</span>
-                  <span className="font-semibold text-slate-800">₹0</span>
+                  <span>
+                    GST ({selectedInvoice?.gstRate || 0}%{selectedInvoice?.gstAmount > 0 ? ` • CGST ₹${selectedInvoice?.cgst || (selectedInvoice.gstAmount / 2).toFixed(2)} + SGST ₹${selectedInvoice?.sgst || (selectedInvoice.gstAmount / 2).toFixed(2)}` : ' Agri Exempt'}):
+                  </span>
+                  <span className="font-semibold text-slate-800">₹{(selectedInvoice?.gstAmount || 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-300">
                   <span>Grand Total:</span>

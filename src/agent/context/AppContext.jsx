@@ -2,6 +2,13 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { storageService, STORAGE_KEYS } from '../services/storageService';
 import { initialClients } from '../../shared/data/initialData';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
+import { calculateOrderGstSummary } from '../../shared/utils/gstCalculator';
+import {
+  buildOfferAgreedMessage,
+  buildOfferRejectedMessage,
+  buildQcNotificationMessage,
+  buildComplaintNoticeMessage
+} from '../../shared/utils/communicationService';
 
 const loadAndHealAgentProducts = () => {
   const raw = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
@@ -107,6 +114,8 @@ export const AppProvider = ({ children }) => {
   const [complaints, setComplaints] = useState(() => storageService.getData(STORAGE_KEYS.COMPLAINTS) || []);
   const [ledgers, setLedgers] = useState(() => storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] });
   const [settings, setSettings] = useState(() => storageService.getData(STORAGE_KEYS.SETTINGS) || {});
+  const [notifications, setNotifications] = useState(() => storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
+  const [stockRequests, setStockRequests] = useState(() => storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
 
   // Toast notification state
   const [toasts, setToasts] = useState([]);
@@ -140,6 +149,37 @@ export const AppProvider = ({ children }) => {
     setComplaints(storageService.getData(STORAGE_KEYS.COMPLAINTS) || []);
     setLedgers(storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] });
     setSettings(storageService.getData(STORAGE_KEYS.SETTINGS) || {});
+    setNotifications(storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
+    setStockRequests(storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
+  };
+
+  // Log outgoing or simulated SMS / WhatsApp Web / In-App communications
+  const logCommunication = ({
+    channel = 'SMS',
+    recipientRole = 'Supplier',
+    recipientName = '',
+    recipientPhone = '',
+    message = '',
+    flowTag = 'General',
+    entityId = ''
+  }) => {
+    const entry = {
+      id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: new Date().toISOString(),
+      channel,
+      recipientRole,
+      recipientName,
+      recipientPhone,
+      message,
+      flowTag,
+      entityId,
+      status: 'Dispatched'
+    };
+    const current = storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || [];
+    const updated = [entry, ...current].slice(0, 100);
+    storageService.setData(STORAGE_KEYS.NOTIFICATIONS, updated);
+    setNotifications(updated);
+    return entry;
   };
 
   useEffect(() => {
@@ -240,38 +280,164 @@ export const AppProvider = ({ children }) => {
     return newOffer;
   };
 
-  const negotiateOfferPrice = (offerId, agreedPrice, salesPrice, notes, isAgreed) => {
+  const negotiateOfferPrice = (offerId, agreedPrice, salesPrice, notes, isAgreed, rejectionReason = '') => {
     const offer = offers.find(o => o.id === offerId);
     if (!offer) return;
 
+    const supplier = suppliers.find(s => s.id === offer.supplierId || s.name === offer.supplierName);
+
     if (!isAgreed) {
+      const finalReason = rejectionReason || notes || 'Price expectation exceeded current FPO/APMC ceiling.';
       storageService.updateRecord(STORAGE_KEYS.OFFERS, offerId, {
         status: 'Closed - Not Agreed',
-        negotiationNotes: notes
+        rejectionReason: finalReason,
+        negotiationNotes: notes || finalReason,
+        closedAt: new Date().toISOString()
       });
+
+      logCommunication({
+        channel: 'SMS',
+        recipientRole: 'Supplier',
+        recipientName: offer.supplierName,
+        recipientPhone: supplier?.mobile || '+91 94431 82740',
+        message: buildOfferRejectedMessage(offer, supplier, finalReason, fpo?.shortTitle || fpo?.name),
+        flowTag: 'F03 (D03 No)',
+        entityId: offerId
+      });
+
       reloadAll();
-      showToast('Offer closed as price could not be agreed.', 'warning');
+      showToast('Offer closed as Not Agreed. Reason recorded & supplier notified.', 'warning');
       return;
     }
 
     const marginOrComm = (salesPrice || (agreedPrice * 1.25)) - agreedPrice;
+    const isScenarioA = offer.scenario === 'Scenario A' || offer.scenario === 'A';
+    const nextFlow = isScenarioA ? 'F04 (Supplier-Site QC)' : 'F16 (Choose Sourcing Route)';
 
-    storageService.updateRecord(STORAGE_KEYS.OFFERS, offerId, {
+    const updatedOffer = {
+      ...offer,
       agreedPrice: Number(agreedPrice),
       salesPrice: Number(salesPrice || agreedPrice + marginOrComm),
       commissionOrMargin: Number(marginOrComm),
       status: 'Price Agreed',
       agreementDate: new Date().toISOString().split('T')[0],
-      negotiationNotes: notes
+      negotiationNotes: notes,
+      smsConfirmationSent: true,
+      smsConfirmedAt: new Date().toISOString(),
+      nextFlow
+    };
+
+    storageService.updateRecord(STORAGE_KEYS.OFFERS, offerId, {
+      agreedPrice: updatedOffer.agreedPrice,
+      salesPrice: updatedOffer.salesPrice,
+      commissionOrMargin: updatedOffer.commissionOrMargin,
+      status: updatedOffer.status,
+      agreementDate: updatedOffer.agreementDate,
+      negotiationNotes: notes,
+      smsConfirmationSent: true,
+      smsConfirmedAt: updatedOffer.smsConfirmedAt,
+      nextFlow
     });
+
+    // F03 Step 5: System saves agreed supplier price & dispatches SMS confirmation to supplier
+    logCommunication({
+      channel: 'SMS',
+      recipientRole: 'Supplier',
+      recipientName: offer.supplierName,
+      recipientPhone: supplier?.mobile || '+91 94431 82740',
+      message: buildOfferAgreedMessage(updatedOffer, supplier, fpo?.shortTitle || fpo?.name),
+      flowTag: 'F03 Step 5 (SMS Confirm)',
+      entityId: offerId
+    });
+
     reloadAll();
-    showToast(`Price agreed at ₹${agreedPrice}/${offer.unit}. Ready for QC.`);
+    showToast(
+      `Price agreed at ₹${agreedPrice}/${offer.unit}. Supplier SMS confirmation logged (${nextFlow}).`
+    );
+  };
+
+  // F04 Pre-QC Assignment: Assign QC Staff before QC Stage
+  const assignQcStaff = (offerId, { qcStaff, scheduledDate, qcMode = 'Mobile App (On-Farm)' }) => {
+    const offer = offers.find(o => o.id === offerId);
+    if (!offer) return;
+
+    const supplier = suppliers.find(s => s.id === offer.supplierId || s.name === offer.supplierName);
+
+    storageService.updateRecord(STORAGE_KEYS.OFFERS, offerId, {
+      assignedQcStaff: qcStaff,
+      qcScheduledDate: scheduledDate || new Date().toISOString().split('T')[0],
+      qcMode,
+      qcStatus: 'QC Staff Assigned'
+    });
+
+    logCommunication({
+      channel: 'SMS',
+      recipientRole: 'Supplier',
+      recipientName: offer.supplierName,
+      recipientPhone: supplier?.mobile || '+91 94431 82740',
+      message: `[Velaan Bay FPO - F04 QC Visit Scheduled]\nDear ${offer.supplierName}, QC Officer ${qcStaff} is assigned for ${offer.productName} (${offer.quantity} ${offer.unit}) on ${scheduledDate || 'Today'} via ${qcMode}.`,
+      flowTag: 'F04 Pre-QC Assign',
+      entityId: offerId
+    });
+
+    reloadAll();
+    showToast(`Assigned ${qcStaff} to ${offerId} (${qcMode}). Supplier notified.`);
+  };
+
+  // F03 Step 4 (No) -> F16 Choose Sourcing Route (Scenario B)
+  const assignScenarioBSourcingRoute = (offerId, { routeType, pickupStaff, vehicleNumber, pickupDate, transportCharges = 0, notes = '' }) => {
+    const offer = offers.find(o => o.id === offerId);
+    if (!offer) return;
+
+    const supplier = suppliers.find(s => s.id === offer.supplierId || s.name === offer.supplierName);
+    const isPickup = routeType === 'FPO Pickup';
+
+    storageService.updateRecord(STORAGE_KEYS.OFFERS, offerId, {
+      sourcingRoute: routeType, // 'FPO Pickup' | 'Supplier Delivery'
+      assignedQcStaff: pickupStaff || offer.assignedQcStaff || 'R. Karthikeyan (Field & QC Officer)',
+      pickupVehicle: vehicleNumber || 'TN-38-AG-1904',
+      pickupDate: pickupDate || new Date().toISOString().split('T')[0],
+      estimatedTransportCharges: Number(transportCharges || 0),
+      sourcingNotes: notes,
+      qcMode: isPickup ? 'Mobile Pickup QC (F17)' : 'Warehouse Receiving QC (F18)',
+      qcStatus: isPickup ? 'Pickup Task Created (F17)' : 'Awaiting Supplier Delivery (F18)'
+    });
+
+    logCommunication({
+      channel: 'SMS',
+      recipientRole: 'Supplier',
+      recipientName: offer.supplierName,
+      recipientPhone: supplier?.mobile || '+91 94431 82740',
+      message: isPickup
+        ? `[Velaan Bay FPO - F16 Pickup Scheduled]\nDear ${offer.supplierName}, FPO vehicle ${vehicleNumber || 'TN-38-AG-1904'} with Field QC ${pickupStaff || 'Staff'} will pick up ${offer.quantity} ${offer.unit} ${offer.productName} on ${pickupDate || 'Today'} (Mobile QC F17).`
+        : `[Velaan Bay FPO - F16/F18 Delivery Slot]\nDear ${offer.supplierName}, Please deliver ${offer.quantity} ${offer.unit} ${offer.productName} to ${fpo?.address || 'Velaan Bay Central Hub'} on ${pickupDate || 'Today'} for Receiving QC (F18).`,
+      flowTag: isPickup ? 'F16 -> F17 Pickup' : 'F16 -> F18 Delivery',
+      entityId: offerId
+    });
+
+    reloadAll();
+    showToast(`Scenario B Route set to ${routeType} (${isPickup ? 'F17 Mobile QC' : 'F18 Warehouse QC'}).`);
   };
 
   // QC Inspection (F04, F17, F18)
   const submitQcInspection = (qcData) => {
-    const { offerId, scenario, goodQuantity, rejectedQuantity, decision, parameters, grade, qcNotes, photos, qcStaff } = qcData;
+    const {
+      offerId,
+      scenario,
+      goodQuantity,
+      rejectedQuantity,
+      decision,
+      parameters,
+      grade,
+      qcNotes,
+      rejectionReason,
+      photos,
+      qcStaff,
+      mobileQcMode = true,
+      transportCharges = 0
+    } = qcData;
     const offer = offers.find(o => o.id === offerId);
+    const supplier = suppliers.find(s => s.id === offer?.supplierId || s.name === offer?.supplierName);
 
     const newQc = {
       id: `QC-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
@@ -281,7 +447,10 @@ export const AppProvider = ({ children }) => {
       supplierName: offer ? offer.supplierName : '',
       productName: offer ? offer.productName : '',
       inspectionDate: new Date().toISOString().split('T')[0],
-      qcStaff: qcStaff || 'M. Thangavel (QC Officer)',
+      inspectedAt: new Date().toISOString(),
+      qcStaff: qcStaff || offer?.assignedQcStaff || 'M. Thangavel (QC Officer)',
+      qcMode: mobileQcMode ? 'Mobile App QC' : 'Portal Desk QC',
+      transportCharges: Number(transportCharges || offer?.estimatedTransportCharges || 0),
       inspectedQuantity: Number(goodQuantity) + Number(rejectedQuantity),
       goodQuantity: Number(goodQuantity),
       rejectedQuantity: Number(rejectedQuantity),
@@ -289,18 +458,41 @@ export const AppProvider = ({ children }) => {
       parameters,
       grade,
       qcNotes,
+      rejectionReason: rejectionReason || (decision !== 'Full Pass' ? qcNotes : ''),
       photos: photos || (offer ? offer.images : []),
       decision, // "Full Pass", "Partial Acceptance", "Rejected"
       qcStatus: decision === 'Rejected' ? 'Failed' : 'Passed',
-      resultingInventoryStatus: scenario === 'Scenario A' ? 'At Supplier Site' : 'At FPO Central Warehouse'
+      supplierNotified: true,
+      resultingInventoryStatus: (offer?.scenario || scenario) === 'Scenario A' ? 'At Supplier Site' : 'At FPO Central Warehouse'
     };
 
     storageService.addRecord(STORAGE_KEYS.QC, newQc);
+
+    // Inform supplier automatically (F04 Boxes 3 & 4)
+    logCommunication({
+      channel: 'SMS',
+      recipientRole: 'Supplier',
+      recipientName: offer?.supplierName || '',
+      recipientPhone: supplier?.mobile || '+91 94431 82740',
+      message: buildQcNotificationMessage({
+        offer,
+        qcRecord: newQc,
+        supplier,
+        decision,
+        goodQuantity,
+        rejectedQuantity,
+        reason: newQc.rejectionReason,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      flowTag: decision === 'Rejected' ? 'F04 Box 3 (QC Reject)' : decision === 'Partial Acceptance' ? 'F04 Box 4 (Partial)' : 'F04 Pass',
+      entityId: newQc.id
+    });
 
     // Update Offer Status
     storageService.updateRecord(STORAGE_KEYS.OFFERS, offerId, {
       status: decision === 'Rejected' ? 'QC Failed' : 'Accepted',
       qcStatus: decision === 'Rejected' ? 'Failed' : 'Passed',
+      qcRejectionReason: newQc.rejectionReason,
       acceptedQuantity: Number(goodQuantity)
     });
 
@@ -325,6 +517,16 @@ export const AppProvider = ({ children }) => {
           unit: offer.unit,
           stockStatus: 'In Stock',
           ownership: 'Supplier',
+          supplierLockStatus: 'Pending Supplier Confirm (D07)',
+          confirmationChannel: 'Awaiting Supplier SMS/Portal Confirm',
+          stockLockHistory: [
+            {
+              action: 'QC Passed -> Initialized at Supplier Site',
+              quantity: Number(goodQuantity),
+              time: new Date().toISOString(),
+              by: newQc.qcStaff
+            }
+          ],
           lastUpdated: new Date().toISOString().split('T')[0]
         };
         storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
@@ -474,16 +676,29 @@ export const AppProvider = ({ children }) => {
     }
 
     const orderId = `VB-ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const isCreditOrder = orderData.paymentMode === 'Wholesale Credit (Net 30)';
+    const dueDate = isCreditOrder
+      ? (orderData.creditDueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+      : null;
+
     const newOrder = {
       ...orderData,
       id: orderId,
       date: new Date().toISOString(),
-      orderStatus: orderData.paymentStatus === 'Paid' ? 'Confirmed' : 'Pending',
+      orderType: orderData.orderType || (orderData.orderCategory === 'Wholesale B2B' ? 'Wholesale B2B (Agent Booking)' : 'Manual (Agent Portal)'),
+      orderCategory: orderData.orderCategory || 'Retail / Direct',
+      poNumber: orderData.poNumber || '',
+      buyerGstNumber: orderData.buyerGstNumber || orderData.buyer?.gstNumber || '',
+      wholesaleDiscountAmount: Number(orderData.wholesaleDiscountAmount) || 0,
+      creditDueDate: dueDate,
+      paymentStatus: isCreditOrder ? 'Credit Approved - Due Net 30' : orderData.paymentStatus,
+      orderStatus: (orderData.paymentStatus === 'Paid' || isCreditOrder) ? 'Confirmed' : 'Pending',
       stockLocked: true,
       stockReduced: false,
       timeline: [
-        { status: 'Order Created', time: new Date().toISOString(), note: 'Manual order entered by FPO staff' },
-        { status: 'Stock Locked', time: new Date().toISOString(), note: 'Stock locked to prevent overselling' }
+        { status: 'Order Created', time: new Date().toISOString(), note: `Manual ${orderData.orderCategory || 'standard'} order entered by FPO staff` },
+        { status: 'Stock Locked', time: new Date().toISOString(), note: 'Stock locked to prevent overselling' },
+        ...(isCreditOrder ? [{ status: 'Credit Approved (Net 30)', time: new Date().toISOString(), note: `Due Date: ${dueDate} | PO: ${orderData.poNumber || 'N/A'}` }] : [])
       ]
     };
 
@@ -493,8 +708,26 @@ export const AppProvider = ({ children }) => {
     });
 
     storageService.addRecord(STORAGE_KEYS.ORDERS, newOrder);
+
+    // Sync client stats & wholesale credit utilization if matched to registered client
+    if (orderData.buyer?.clientId) {
+      const currentClients = storageService.getData(STORAGE_KEYS.CLIENTS) || [];
+      const updatedClients = currentClients.map(c => {
+        if (c.id !== orderData.buyer.clientId) return c;
+        return {
+          ...c,
+          ordersCount: (Number(c.ordersCount) || 0) + 1,
+          lifetimeSpend: (Number(c.lifetimeSpend) || 0) + Number(orderData.grandTotal || 0),
+          outstandingBalance: isCreditOrder
+            ? (Number(c.outstandingBalance) || 0) + Number(orderData.grandTotal || 0)
+            : (Number(c.outstandingBalance) || 0)
+        };
+      });
+      storageService.setData(STORAGE_KEYS.CLIENTS, updatedClients);
+    }
+
     reloadAll();
-    showToast(`Order ${orderId} created successfully.`);
+    showToast(`${orderData.orderCategory === 'Wholesale B2B' ? 'Wholesale ' : ''}Order ${orderId} created successfully.`);
     return newOrder;
   };
 
@@ -555,6 +788,74 @@ export const AppProvider = ({ children }) => {
       inv.stockStatus = inv.totalStock === 0 ? 'Out of Stock' : 'In Stock';
       storageService.setData(STORAGE_KEYS.INVENTORY, currentInv);
     }
+  };
+
+  // F05 Decision 03 (D07 / C05): How supplier confirms to lock stock for FPO or corrects quantity
+  const confirmSupplierStockLock = (invId, { isFullQuantityHeld, confirmedQuantity, confirmationChannel = 'SMS Reply Confirm', notes = '' }) => {
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const inv = currentInv.find(i => i.id === invId);
+    if (!inv) return;
+
+    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    const prod = currentProducts.find(p => p.id === inv.productId);
+    const supplier = suppliers.find(s => s.id === inv.supplierId || s.name === inv.supplierName);
+
+    const newTotal = isFullQuantityHeld
+      ? Number(inv.totalStock)
+      : Math.max(Number(inv.lockedQuantity || 0), Number(confirmedQuantity || 0));
+    const newAvail = Math.max(0, newTotal - Number(inv.lockedQuantity || 0));
+
+    const historyEntry = {
+      action: isFullQuantityHeld
+        ? `Supplier Confirmed Full Stock Lock (${newTotal} ${inv.unit}) via ${confirmationChannel}`
+        : `F05 Decision 03 No: Quantity corrected from ${inv.totalStock} to ${newTotal} ${inv.unit} via ${confirmationChannel}`,
+      quantity: newAvail,
+      channel: confirmationChannel,
+      notes,
+      time: new Date().toISOString()
+    };
+
+    const updatedInv = {
+      ...inv,
+      totalStock: newTotal,
+      availableQuantity: newAvail,
+      stockStatus: newAvail === 0 ? 'Out of Stock' : 'In Stock',
+      supplierLockStatus: isFullQuantityHeld
+        ? 'Confirmed & Locked by Supplier'
+        : 'Quantity Corrected & Locked (D07)',
+      confirmationChannel,
+      lastSupplierConfirmedAt: new Date().toISOString(),
+      stockLockHistory: [historyEntry, ...(inv.stockLockHistory || [])],
+      lastUpdated: new Date().toISOString().split('T')[0]
+    };
+
+    storageService.updateRecord(STORAGE_KEYS.INVENTORY, invId, updatedInv);
+
+    if (prod) {
+      storageService.updateRecord(STORAGE_KEYS.PRODUCTS, prod.id, {
+        totalStock: newTotal,
+        availableQuantity: newAvail,
+        supplierLockStatus: updatedInv.supplierLockStatus,
+        lastSupplierConfirmedAt: updatedInv.lastSupplierConfirmedAt
+      });
+    }
+
+    logCommunication({
+      channel: confirmationChannel.includes('WhatsApp') ? 'WhatsApp Web' : 'SMS',
+      recipientRole: 'Supplier',
+      recipientName: inv.supplierName,
+      recipientPhone: supplier?.mobile || '+91 94431 82740',
+      message: `[Velaan Bay FPO - F05 Stock Lock Recorded]\nDear ${inv.supplierName}, Stock lock confirmed for ${inv.productName}: ${newAvail} ${inv.unit} locked exclusively for FPO Buyer Portal orders via ${confirmationChannel}.`,
+      flowTag: 'F05 Decision 03 (C05)',
+      entityId: inv.id
+    });
+
+    reloadAll();
+    showToast(
+      isFullQuantityHeld
+        ? `Supplier confirmed & locked ${newAvail} ${inv.unit} (${confirmationChannel}).`
+        : `Stock adjusted to ${newAvail} ${inv.unit} & synced with Buyer Portal (F05 D07).`
+    );
   };
 
   const confirmOrder = (orderId) => {
@@ -667,13 +968,16 @@ export const AppProvider = ({ children }) => {
       driverName: deliveryDetails.driverName || 'S. Murugan (FPO Logistics)',
       driverPhone: deliveryDetails.driverPhone || '+91 96299 55667',
       scenario: order.scenario,
+      supplierId: order.items?.[0]?.supplierId || '',
+      supplierName: order.items?.[0]?.supplierName || order.items?.[0]?.sellerName || 'Velaan Bay FPO',
       items: (order.items || []).map(i => ({
         productName: i.productName || i.name,
         quantity: i.quantity,
         unit: i.unit,
-        supplier: i.supplierName || 'Velaan Bay FPO'
+        supplier: i.supplierName || i.sellerName || 'Velaan Bay FPO'
       })),
       status: 'Generated',
+      shareHistory: [],
       notes: deliveryDetails.notes || 'Handle agricultural perishables with care.'
     };
 
@@ -686,11 +990,19 @@ export const AppProvider = ({ children }) => {
       });
     }
 
-    // Generate Invoice automatically (F13)
+    // Generate Invoice automatically with GST calculation (F13 / F08 Step 5 / F09)
     const invId = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-    const subtotal = order.itemsSubtotal || order.subtotal || order.grandTotal || 0;
+    const gstSummary = calculateOrderGstSummary({
+      items: order.items || [],
+      deliveryCharges: order.deliveryCharges || order.deliveryFee || 0,
+      discountAmount: order.discountAmount || 0,
+      gstOverride: order.gstRate !== undefined ? order.gstRate : 'auto'
+    });
+    const subtotal = order.itemsSubtotal || order.subtotal || gstSummary.rawItemsSubtotal || 0;
     const deliveryFee = order.deliveryCharges || order.deliveryFee || 0;
-    const grandTotal = order.grandTotal || order.totalAmount || order.total || subtotal + deliveryFee;
+    const gstRate = order.gstRate !== undefined ? order.gstRate : gstSummary.gstRate;
+    const gstAmount = order.gstAmount !== undefined ? order.gstAmount : gstSummary.gstAmount;
+    const grandTotal = order.grandTotal || order.totalAmount || order.total || (subtotal - (order.discountAmount || 0) + deliveryFee + gstAmount);
 
     const newInvoice = {
       id: invId,
@@ -713,9 +1025,12 @@ export const AppProvider = ({ children }) => {
         subtotal: (item.unitPrice || item.price || 0) * item.quantity
       })),
       subtotal: subtotal,
+      discountAmount: order.discountAmount || 0,
       deliveryCharge: deliveryFee,
-      gstRate: 0,
-      gstAmount: 0,
+      gstRate: gstRate,
+      gstAmount: gstAmount,
+      cgst: Number((gstAmount / 2).toFixed(2)),
+      sgst: Number((gstAmount / 2).toFixed(2)),
       grandTotal: grandTotal,
       paymentStatus: order.paymentStatus || 'Paid',
       paymentMode: order.paymentMode || 'Direct',
@@ -824,37 +1139,206 @@ export const AppProvider = ({ children }) => {
     showToast(`Order ${orderId} marked Delivered. Ledgers updated.`);
   };
 
-  // Complaint Resolution (F15, F25)
+  // F12 DC Sharing via SMS or WhatsApp Web based on Delivery Mode
+  const shareDeliveryChallan = (dcId, { channel, targetRole, recipientName, recipientPhone, message }) => {
+    const dc = (storageService.getData(STORAGE_KEYS.DELIVERIES) || []).find(d => d.id === dcId);
+    if (!dc) return;
+
+    const shareEntry = {
+      id: `DCS-${Date.now()}`,
+      channel,
+      targetRole,
+      recipientName,
+      recipientPhone,
+      sentAt: new Date().toISOString()
+    };
+
+    const shareHistory = [shareEntry, ...(dc.shareHistory || [])];
+    storageService.updateRecord(STORAGE_KEYS.DELIVERIES, dcId, { shareHistory });
+
+    // Record share in Order timeline as well
+    const order = (storageService.getData(STORAGE_KEYS.ORDERS) || []).find(o => o.id === dc.orderId);
+    if (order) {
+      const timeline = order.timeline || [];
+      timeline.push({
+        status: `DC Shared (${targetRole === 'supplier' ? 'Supplier' : 'Buyer'})`,
+        time: new Date().toISOString(),
+        note: `DC ${dc.challanNumber} sent to ${targetRole} (${recipientName}) via ${channel} (${recipientPhone}).`
+      });
+      storageService.updateRecord(STORAGE_KEYS.ORDERS, order.id, { timeline });
+    }
+
+    logCommunication({
+      channel,
+      recipientRole: targetRole === 'supplier' ? 'Supplier' : 'Buyer',
+      recipientName,
+      recipientPhone,
+      message,
+      flowTag: 'F12 DC Dispatch',
+      entityId: dc.challanNumber
+    });
+
+    reloadAll();
+  };
+
+  // Complaint Resolution (F15, F25) -> Records action against Listing, Supplier, and Order!
   const resolveComplaint = (complaintId, isValid, outcome, notes) => {
     const complaint = complaints.find(c => c.id === complaintId);
     if (!complaint) return;
 
     let tagAction = 'No Tag Change';
+    const currentSuppliers = storageService.getData(STORAGE_KEYS.SUPPLIERS) || [];
+    const matchedSupplier = currentSuppliers.find(
+      s => s.id === complaint.supplierId || s.name === complaint.supplierName
+    );
 
-    // Scenario A: If valid complaint, remove FPO/GI listing tag (F15 / D18)
+    // Scenario A: If valid complaint, remove FPO/GI listing tag (F15 / D18 / C11)
     if (complaint.scenario === 'Scenario A' && isValid) {
-      tagAction = 'FPO & GI Tags Removed from Supplier Listing';
-      
-      // Update the product in catalogue
+      const rule = settings?.c11_complaintsAndTags?.tagToRemove || 'Both FPO & GI Tags';
+      tagAction = `${rule} Removed from Supplier Listing`;
+
+      // Step 4: Remove tag from matching product(s) in catalogue
       const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-      const prod = currentProducts.find(p => p.id === complaint.productId || p.supplierId === complaint.supplierId);
-      if (prod) {
-        prod.fpoTag = false;
-        prod.giTag = false;
-        storageService.setData(STORAGE_KEYS.PRODUCTS, currentProducts);
+      let updatedAnyProd = false;
+      const updatedProducts = currentProducts.map(prod => {
+        const matchesProd =
+          prod.id === complaint.productId ||
+          (complaint.supplierId && prod.supplierId === complaint.supplierId) ||
+          prod.sellerName === complaint.supplierName;
+
+        if (!matchesProd) return prod;
+        updatedAnyProd = true;
+        return {
+          ...prod,
+          fpoTag: rule === 'GI Tag Only' ? prod.fpoTag : false,
+          giTag: rule === 'FPO Tag Only' ? prod.giTag : false,
+          tagRemovedReason: `F15 Complaint ${complaintId}: ${notes}`
+        };
+      });
+
+      if (updatedAnyProd) {
+        storageService.setData(STORAGE_KEYS.PRODUCTS, updatedProducts);
       }
     }
 
+    const resolvedAt = new Date().toISOString();
+
+    // Update Complaint record
     storageService.updateRecord(STORAGE_KEYS.COMPLAINTS, complaintId, {
       status: isValid ? 'Resolved - Valid' : 'Closed - Rejected',
       isValid,
-      outcome,
+      outcome: isValid ? outcome : 'Complaint Rejected',
       investigationNotes: notes,
-      tagActionTaken: tagAction
+      tagActionTaken: tagAction,
+      resolvedAt,
+      recordedAgainst: {
+        supplierId: matchedSupplier?.id || complaint.supplierId || 'N/A',
+        supplierName: complaint.supplierName,
+        orderId: complaint.orderId,
+        catalogueUpdated: complaint.scenario === 'Scenario A' && isValid
+      }
+    });
+
+    // F15 Step 6 / F25 Step 5: Record complaint result against SUPPLIER record
+    if (matchedSupplier) {
+      const historyEntry = {
+        complaintId,
+        orderId: complaint.orderId,
+        productName: complaint.productName,
+        category: complaint.category,
+        scenario: complaint.scenario,
+        verdict: isValid ? 'Valid (Defect Confirmed)' : 'Rejected (No Defect)',
+        outcome: isValid ? outcome : 'No Remediation Required',
+        tagActionTaken: tagAction,
+        notes,
+        recordedAt: resolvedAt
+      };
+      const updatedComplaintHistory = [historyEntry, ...(matchedSupplier.complaintHistory || [])];
+      storageService.updateRecord(STORAGE_KEYS.SUPPLIERS, matchedSupplier.id, {
+        complaintHistory: updatedComplaintHistory,
+        tagStatus:
+          complaint.scenario === 'Scenario A' && isValid
+            ? 'Tags Suspended (F15)'
+            : matchedSupplier.tagStatus || 'Active Tags Verified'
+      });
+    }
+
+    // F15 Step 6 / F25 Step 5: Record complaint result against ORDER timeline & complaintActions
+    const linkedOrder = (storageService.getData(STORAGE_KEYS.ORDERS) || []).find(o => o.id === complaint.orderId);
+    if (linkedOrder) {
+      const timeline = linkedOrder.timeline || [];
+      timeline.push({
+        status: isValid ? `Complaint Upheld (${complaintId})` : `Complaint Closed (${complaintId})`,
+        time: resolvedAt,
+        note: `Verdict: ${isValid ? 'Valid' : 'Rejected'} • Outcome: ${isValid ? outcome : 'Closed'} • Tag Action: ${tagAction} • Notes: ${notes}`
+      });
+      const complaintActions = [
+        {
+          complaintId,
+          verdict: isValid ? 'Valid' : 'Rejected',
+          outcome: isValid ? outcome : 'Rejected',
+          tagActionTaken: tagAction,
+          notes,
+          recordedAt: resolvedAt
+        },
+        ...(linkedOrder.complaintActions || [])
+      ];
+      storageService.updateRecord(STORAGE_KEYS.ORDERS, linkedOrder.id, {
+        timeline,
+        complaintActions
+      });
+    }
+
+    // Log SMS notice to Supplier on complaint outcome
+    logCommunication({
+      channel: 'SMS',
+      recipientRole: 'Supplier',
+      recipientName: complaint.supplierName,
+      recipientPhone: matchedSupplier?.mobile || '+91 94431 82740',
+      message: buildComplaintNoticeMessage({
+        complaint,
+        targetRole: 'supplier',
+        isValid,
+        outcome,
+        tagAction,
+        notes,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      flowTag: complaint.scenario === 'Scenario A' ? 'F15 Complaint Governance' : 'F25 Investigation',
+      entityId: complaintId
     });
 
     reloadAll();
-    showToast(`Complaint ${complaintId} processed. Outcome: ${outcome}.`);
+    showToast(`Complaint ${complaintId} recorded against Order & Supplier. ${tagAction}.`);
+  };
+
+  // C11: Restore suspended FPO / GI tags on supplier & products after audit
+  const restoreSupplierTags = (supplierId, restoreNotes = 'Corrective audit passed') => {
+    const supplier = suppliers.find(s => s.id === supplierId);
+    if (!supplier) return;
+
+    storageService.updateRecord(STORAGE_KEYS.SUPPLIERS, supplierId, {
+      tagStatus: 'Active Tags Verified',
+      lastTagRestoredAt: new Date().toISOString(),
+      lastTagRestoreNotes: restoreNotes
+    });
+
+    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    const updatedProducts = currentProducts.map(p => {
+      if (p.supplierId === supplierId || p.sellerName === supplier.name) {
+        return {
+          ...p,
+          fpoTag: true,
+          giTag: supplier.giEligibility || false,
+          tagRemovedReason: ''
+        };
+      }
+      return p;
+    });
+    storageService.setData(STORAGE_KEYS.PRODUCTS, updatedProducts);
+
+    reloadAll();
+    showToast(`FPO & GI tags restored for ${supplier.name}.`);
   };
 
   // Settings Updates (C01-C15)
@@ -863,6 +1347,163 @@ export const AppProvider = ({ children }) => {
     storageService.setData(STORAGE_KEYS.SETTINGS, updated);
     setSettings(updated);
     showToast('Open Decisions configuration saved.');
+  };
+
+  // C12: Fulfill Buyer "Notify Me" Request & Restock Product / Inventory
+  const fulfillStockRequestAndRestock = (requestId, { restockQuantity, notes = '' }) => {
+    const reqList = storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || [];
+    const targetReq = reqList.find(r => r.id === requestId);
+    if (!targetReq) return null;
+
+    const addQty = Math.max(1, Number(restockQuantity) || Number(targetReq.requestedQuantity) || 50);
+
+    // 1. Restock Product in Marketplace Catalogue
+    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    let updatedProduct = null;
+    const updatedProducts = currentProducts.map(p => {
+      if (p.id !== targetReq.productId) return p;
+      const newAvail = (Number(p.availableQuantity) || 0) + addQty;
+      const newTotal = (Number(p.totalStock) || 0) + addQty;
+      updatedProduct = {
+        ...p,
+        availableQuantity: newAvail,
+        totalStock: newTotal,
+        totalQuantity: newTotal,
+        status: 'Published'
+      };
+      return updatedProduct;
+    });
+    storageService.setData(STORAGE_KEYS.PRODUCTS, updatedProducts);
+
+    // 2. Restock matching Inventory Batch
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const updatedInv = currentInv.map(inv => {
+      if (inv.productId !== targetReq.productId) return inv;
+      const newAvail = (Number(inv.availableQuantity) || 0) + addQty;
+      const newTotal = (Number(inv.totalStock) || 0) + addQty;
+      return {
+        ...inv,
+        availableQuantity: newAvail,
+        totalStock: newTotal,
+        stockStatus: 'In Stock',
+        supplierStockLockStatus: 'Confirmed Locked (F05)',
+        stockLockConfirmedAt: new Date().toISOString()
+      };
+    });
+    storageService.setData(STORAGE_KEYS.INVENTORY, updatedInv);
+
+    // 3. Mark Request(s) for this product as Restocked & Notified
+    const now = new Date().toISOString();
+    const updatedReqs = reqList.map(r => {
+      if (r.id === requestId) {
+        return {
+          ...r,
+          status: 'Restocked & Notified',
+          restockedQuantity: addQty,
+          fulfilledAt: now,
+          agentNotes: notes
+        };
+      }
+      return r;
+    });
+    storageService.setData(STORAGE_KEYS.STOCK_REQUESTS, updatedReqs);
+
+    logCommunication({
+      channel: targetReq.preferredChannel || 'WhatsApp Web',
+      recipientRole: 'Buyer',
+      recipientName: targetReq.buyerBusinessName || targetReq.buyerName,
+      recipientPhone: targetReq.buyerPhone,
+      message: `Back in Stock! ${targetReq.productName} restocked with +${addQty} ${targetReq.unit}.`,
+      flowTag: 'C12 Restock Alert',
+      entityId: requestId
+    });
+
+    reloadAll();
+    showToast(`Added +${addQty} ${targetReq.unit} to "${targetReq.productName}" & marked request notified!`);
+    return { request: updatedReqs.find(r => r.id === requestId), product: updatedProduct };
+  };
+
+  const updateStockRequestStatus = (requestId, { status, etaDate = '', notes = '' }) => {
+    const reqList = storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || [];
+    const updatedReqs = reqList.map(r => {
+      if (r.id !== requestId) return r;
+      return {
+        ...r,
+        status,
+        etaDate: etaDate || r.etaDate || '',
+        agentNotes: notes || r.agentNotes || '',
+        updatedAt: new Date().toISOString()
+      };
+    });
+    storageService.setData(STORAGE_KEYS.STOCK_REQUESTS, updatedReqs);
+    reloadAll();
+    showToast(`Stock request ${requestId} updated to "${status}".`);
+  };
+
+  // Wholesale Credit Settlement (Net 30 payment cleared by B2B Client)
+  const settleWholesaleCreditOrder = (orderId, { settledAmount, paymentRef, paymentMethod = 'NEFT / RTGS Bank Transfer' }) => {
+    const currentOrders = storageService.getData(STORAGE_KEYS.ORDERS) || [];
+    const targetOrder = currentOrders.find(o => o.id === orderId);
+    if (!targetOrder) return null;
+
+    const amountCleared = Number(settledAmount) || Number(targetOrder.grandTotal) || 0;
+    const now = new Date().toISOString();
+
+    const updatedOrders = currentOrders.map(o => {
+      if (o.id !== orderId) return o;
+      return {
+        ...o,
+        paymentStatus: 'Paid',
+        paymentMode: `${paymentMethod} (Cleared Net-30)`,
+        paymentReference: paymentRef || `SETTLE-${Date.now().toString().slice(-6)}`,
+        settledAt: now,
+        timeline: [
+          ...(o.timeline || []),
+          {
+            status: 'Wholesale Credit Settled',
+            time: now,
+            note: `Received ₹${amountCleared.toLocaleString('en-IN')} via ${paymentMethod} (${paymentRef || 'Verified'})`
+          }
+        ]
+      };
+    });
+    storageService.setData(STORAGE_KEYS.ORDERS, updatedOrders);
+
+    // Update invoices if present
+    const currentInvoices = storageService.getData(STORAGE_KEYS.INVOICES) || [];
+    const updatedInvoices = currentInvoices.map(inv =>
+      inv.orderId === orderId ? { ...inv, paymentStatus: 'Paid', paymentMode: paymentMethod } : inv
+    );
+    storageService.setData(STORAGE_KEYS.INVOICES, updatedInvoices);
+
+    // Reduce Client outstanding credit balance
+    const clientId = targetOrder.buyer?.clientId;
+    const clientPhone = targetOrder.buyer?.phone;
+    const currentClients = storageService.getData(STORAGE_KEYS.CLIENTS) || [];
+    const updatedClients = currentClients.map(c => {
+      if ((clientId && c.id === clientId) || (clientPhone && c.phone === clientPhone)) {
+        return {
+          ...c,
+          outstandingBalance: Math.max(0, (Number(c.outstandingBalance) || 0) - amountCleared)
+        };
+      }
+      return c;
+    });
+    storageService.setData(STORAGE_KEYS.CLIENTS, updatedClients);
+
+    logCommunication({
+      channel: 'Ledger Settlement',
+      recipientRole: 'Buyer',
+      recipientName: targetOrder.buyer?.name || 'Wholesale Buyer',
+      recipientPhone: targetOrder.buyer?.phone || '',
+      message: `Wholesale Net-30 Credit settled for Order ${orderId} (₹${amountCleared.toLocaleString('en-IN')}).`,
+      flowTag: 'Wholesale Credit Settlement',
+      entityId: orderId
+    });
+
+    reloadAll();
+    showToast(`Settled ₹${amountCleared.toLocaleString('en-IN')} for Order ${orderId} & restored client credit limit!`);
+    return updatedOrders.find(o => o.id === orderId);
   };
 
   return (
@@ -880,9 +1521,12 @@ export const AppProvider = ({ children }) => {
         offers,
         createOffer,
         negotiateOfferPrice,
+        assignQcStaff,
+        assignScenarioBSourcingRoute,
         qcRecords,
         submitQcInspection,
         inventory,
+        confirmSupplierStockLock,
         products,
         updateProductPricing,
         orders,
@@ -891,14 +1535,22 @@ export const AppProvider = ({ children }) => {
         verifyPayment,
         cancelOrder,
         generateDeliveryChallan,
+        shareDeliveryChallan,
         markOrderDelivered,
         deliveries,
         invoices,
         complaints,
         resolveComplaint,
+        restoreSupplierTags,
         ledgers,
         settings,
         updateSettings,
+        notifications,
+        logCommunication,
+        stockRequests,
+        fulfillStockRequestAndRestock,
+        updateStockRequestStatus,
+        settleWholesaleCreditOrder,
         toasts,
         showToast,
         removeToast,

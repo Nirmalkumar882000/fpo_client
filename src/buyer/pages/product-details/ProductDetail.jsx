@@ -16,18 +16,21 @@ import {
 import { useBuyer } from '../../context/BuyerContext';
 import { useCart } from '../../context/CartContext';
 import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
-import { Star, Flame, Sparkles } from 'lucide-react';
+import { getWholesaleTierPricing, isWholesaleClient, WHOLESALE_SLABS } from '../../../shared/utils/wholesaleEngine';
+import { NotifyMeModal } from '../../components/products/NotifyMeModal';
+import { Star, Flame, Sparkles, BellRing, Layers } from 'lucide-react';
 
 export const ProductDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { products, wishlist, toggleWishlist } = useBuyer();
-  const { addToCart } = useCart();
+  const { products, wishlist, toggleWishlist, activeClient, stockRequests = [] } = useBuyer();
+  const { addToCart, cartItems = [], showToast } = useCart();
 
   const product = products.find(p => p.id === id);
 
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [isNotifyOpen, setIsNotifyOpen] = useState(false);
 
   if (!product) {
     return (
@@ -48,10 +51,18 @@ export const ProductDetail = () => {
     ? Math.max(0, Number(rawQty))
     : Math.max(0, Number(product.totalStock || product.totalQuantity || 100) - Number(product.lockedQuantity || 0));
   const isOutOfStock = availableQty <= 0;
+  const inCartQty = cartItems.find(c => c.product.id === product.id)?.quantity || 0;
+  const maxAddable = Math.max(0, availableQty - inCartQty);
+  const atMaxLimit = quantity >= maxAddable;
   const isWishlisted = wishlist.some(w => w.id === product.id);
 
   const displayImage = resolveProduceImage(product);
   const { price, mrp, savings, discountPercent } = computeProducePricing(product);
+  const isWholesale = isWholesaleClient(activeClient);
+  const tierPricing = getWholesaleTierPricing(product, quantity, activeClient);
+  const myPendingNotify = stockRequests.find(
+    r => r.productId === product.id && r.status !== 'Closed' && (r.clientId === activeClient?.id || !activeClient?.id)
+  );
 
   const handleAddToCart = () => {
     const success = addToCart({ ...product, availableQuantity: availableQty, price, salesPrice: price }, quantity);
@@ -221,10 +232,56 @@ export const ProductDetail = () => {
           {/* Quantity Selector & Purchase Actions */}
           {!isOutOfStock ? (
             <div className="space-y-4 pt-2">
-              <div className="flex items-center space-x-4">
+              {isWholesale && (
+                <div className="p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-indigo-950 flex items-center space-x-1.5">
+                      <Layers size={14} className="text-indigo-700" />
+                      <span>Wholesale B2B Volume Slabs ({activeClient?.businessName || 'Institutional'})</span>
+                    </span>
+                    {tierPricing.isWholesaleApplied && (
+                      <span className="px-2 py-0.5 bg-indigo-700 text-white rounded-full text-[10px] font-bold">
+                        {tierPricing.slabBadge} Active (₹{tierPricing.effectiveUnitPrice}/{product.unit})
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {WHOLESALE_SLABS.slice().reverse().map(slab => {
+                      const canMeet = maxAddable >= slab.minQty;
+                      const slabRate = Math.round(price * (1 - slab.discountPercent / 100));
+                      const active = quantity >= slab.minQty && (
+                        slab.discountPercent === tierPricing.discountPercent
+                      );
+                      return (
+                        <button
+                          key={slab.minQty}
+                          type="button"
+                          disabled={!canMeet}
+                          onClick={() => setQuantity(Math.min(maxAddable, slab.minQty))}
+                          className={`p-2 rounded-xl border text-left transition ${
+                            active
+                              ? 'bg-indigo-900 text-white border-indigo-900 shadow-xs'
+                              : canMeet
+                                ? 'bg-white border-indigo-200 hover:border-indigo-400 text-slate-800'
+                                : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          <span className="block font-extrabold text-[11px]">{slab.minQty}+ {product.unit}</span>
+                          <span className="block font-mono text-[10px] opacity-90">
+                            ₹{slabRate}/{product.unit} ({slab.discountPercent}% Off)
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="text-xs font-bold text-slate-700">Select Quantity:</span>
                 <div className="flex items-center border border-slate-200 rounded-xl bg-white shadow-xs">
                   <button
+                    type="button"
                     onClick={() => setQuantity(q => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
                     className="p-2 text-slate-500 hover:text-slate-800 disabled:opacity-30"
@@ -233,14 +290,28 @@ export const ProductDetail = () => {
                   </button>
                   <span className="w-12 text-center font-bold text-sm text-slate-900">{quantity}</span>
                   <button
-                    onClick={() => setQuantity(q => Math.min(availableQty, q + 1))}
-                    disabled={quantity >= availableQty}
-                    className="p-2 text-slate-500 hover:text-slate-800 disabled:opacity-30"
+                    type="button"
+                    onClick={() => {
+                      if (quantity >= maxAddable) {
+                        showToast(
+                          inCartQty > 0
+                            ? `Cannot exceed available stock (${availableQty} ${product.unit}). You already have ${inCartQty} in cart.`
+                            : `Cannot exceed available quantity (${availableQty} ${product.unit}).`,
+                          'warning'
+                        );
+                        return;
+                      }
+                      setQuantity(q => Math.min(maxAddable, q + 1));
+                    }}
+                    aria-disabled={atMaxLimit}
+                    className={`p-2 transition ${atMaxLimit ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     <Plus size={15} />
                   </button>
                 </div>
-                <span className="text-xs text-slate-400 font-medium">{product.unit}</span>
+                <span className="text-xs text-slate-500 font-medium">
+                  {product.unit} {inCartQty > 0 && `• ${inCartQty} already in cart (Max left: ${maxAddable})`}
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2">
@@ -249,7 +320,7 @@ export const ProductDetail = () => {
                   className="py-3 px-4 border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center space-x-2"
                 >
                   <ShoppingCart size={16} />
-                  <span>Add to Cart</span>
+                  <span>Add to Cart {tierPricing.isWholesaleApplied ? `(₹${tierPricing.lineEffectiveTotal.toLocaleString()})` : ''}</span>
                 </button>
                 <button
                   onClick={handleBuyNow}
@@ -260,18 +331,42 @@ export const ProductDetail = () => {
               </div>
             </div>
           ) : (
-            <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-2">
+            <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-3">
               <div className="flex items-center space-x-2 font-bold">
                 <AlertTriangle size={16} className="text-rose-600" />
                 <span>Currently Out of Stock (Rule B-P3 / C12)</span>
               </div>
               <p>
-                This batch has sold out. Next fresh harvest batch is being scheduled by the FPO field team.
+                This batch has sold out. Submit a restock request below and our FPO Agent desk will alert you on WhatsApp or SMS once fresh stock is locked.
               </p>
+              {myPendingNotify ? (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 font-semibold flex items-center justify-between">
+                  <span>
+                    ✓ Alert Active ({myPendingNotify.id}): {myPendingNotify.requestedQuantity} {myPendingNotify.unit} via {myPendingNotify.preferredChannel}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-emerald-200 rounded-full">
+                    {myPendingNotify.status}
+                  </span>
+                </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setIsNotifyOpen(true)}
+                className="w-full py-2.5 px-4 bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center space-x-2 transition"
+              >
+                <BellRing size={15} />
+                <span>{myPendingNotify ? 'Submit Another Stock Request' : 'Notify Me When Back in Stock (SMS / WhatsApp)'}</span>
+              </button>
             </div>
           )}
         </div>
       </div>
+
+      <NotifyMeModal
+        product={product}
+        isOpen={isNotifyOpen}
+        onClose={() => setIsNotifyOpen(false)}
+      />
     </div>
   );
 };

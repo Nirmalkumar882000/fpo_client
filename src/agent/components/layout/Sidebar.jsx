@@ -33,10 +33,11 @@ import { useApp } from '../../context/AppContext';
 
 export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
   const { user } = useAuth();
-  const { fpo, offers = [], qcRecords = [], orders = [], complaints = [], products = [], clients = [] } = useApp();
+  const { fpo, offers = [], qcRecords = [], orders = [], complaints = [], products = [], clients = [], stockRequests = [] } = useApp();
 
   const pendingOffersCount = offers.filter(o => o.status === 'Submitted' || o.status === 'Negotiating').length;
   const pendingQcCount = offers.filter(o => o.status === 'Price Agreed').length;
+  const pendingStockReqsCount = stockRequests.filter(r => r.status === 'Pending' || r.status === 'ETA Shared').length;
   const pendingOrdersCount = orders.filter(o => o.orderStatus === 'Pending' || o.orderStatus === 'Payment Submitted').length;
   const openComplaintsCount = complaints.filter(c => c.status === 'Under Investigation' || c.status === 'Submitted').length;
 
@@ -68,7 +69,14 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
           badge: pendingQcCount,
           badgeColor: 'bg-amber-500'
         },
-        { to: '/agent/inventory', label: 'Inventory Matrix', icon: Warehouse, flow: 'F05 • F19' }
+        {
+          to: '/agent/inventory',
+          label: 'Inventory Matrix',
+          icon: Warehouse,
+          flow: 'F05 • F19',
+          badge: pendingStockReqsCount,
+          badgeColor: 'bg-amber-500'
+        }
       ]
     },
     {

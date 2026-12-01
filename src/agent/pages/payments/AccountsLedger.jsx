@@ -9,14 +9,18 @@ import {
   Download,
   Send,
   Building2,
-  AlertCircle
+  AlertCircle,
+  MessageSquare
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { storageService, STORAGE_KEYS } from '../../services/storageService';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { buildPaymentAdviceMessage } from '../../../shared/utils/communicationService';
 
 export const AccountsLedger = () => {
-  const { ledgers, suppliers, showToast } = useApp();
+  const { ledgers, suppliers, fpo, showToast, reloadAll } = useApp();
   const [activeLedgerTab, setActiveLedgerTab] = useState('supplier'); // 'supplier' vs 'commission'
 
   const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
@@ -24,11 +28,38 @@ export const AccountsLedger = () => {
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentMode, setPaymentMode] = useState('Direct Bank Transfer (NEFT/RTGS)');
 
+  const [commsConfig, setCommsConfig] = useState({
+    isOpen: false,
+    title: '',
+    subtitle: '',
+    recipientName: '',
+    recipientPhone: '',
+    defaultMessage: '',
+    entityId: ''
+  });
+
   const supplierEntries = ledgers?.supplierLedger || [];
   const commissionEntries = ledgers?.fpoCommissionLedger || [];
 
   const totalSupplierPayables = supplierEntries.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0);
   const totalCommissionRealized = commissionEntries.reduce((acc, curr) => acc + (Number(curr.commissionEarned) || 0), 0);
+
+  const openPaymentAdviceComms = (entry) => {
+    const sup = suppliers.find(s => s.id === entry.supplierId || s.name === entry.supplierName);
+    setCommsConfig({
+      isOpen: true,
+      title: 'F14 / F24: Send Supplier Payment Advice (SMS / WhatsApp Web)',
+      subtitle: `${entry.supplierName} • Ref: ${entry.paymentRef || entry.id}`,
+      recipientName: entry.supplierName,
+      recipientPhone: sup?.mobile || '+91 94431 82740',
+      defaultMessage: buildPaymentAdviceMessage({
+        entry,
+        supplier: sup,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      entityId: entry.id
+    });
+  };
 
   const handleOpenDisburse = (entry) => {
     setSelectedEntry(entry);
@@ -40,15 +71,30 @@ export const AccountsLedger = () => {
     e.preventDefault();
     if (!selectedEntry) return;
 
-    // Simulate payment disbursement
-    selectedEntry.balance = 0;
-    selectedEntry.debitAmount = selectedEntry.creditAmount;
-    selectedEntry.status = 'Paid & Settled';
-    selectedEntry.paymentRef = paymentRef;
-    selectedEntry.paidAt = new Date().toISOString();
+    const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || ledgers;
+    const updatedSupplierLedger = (currentLedgers.supplierLedger || []).map(item =>
+      item.id === selectedEntry.id
+        ? {
+            ...item,
+            balance: 0,
+            debitAmount: item.creditAmount,
+            status: 'Paid & Settled',
+            paymentRef,
+            paymentMode,
+            paidAt: new Date().toISOString()
+          }
+        : item
+    );
+
+    storageService.setData(STORAGE_KEYS.LEDGERS, {
+      ...currentLedgers,
+      supplierLedger: updatedSupplierLedger
+    });
+    reloadAll();
 
     showToast(`Payment of ₹${selectedEntry.creditAmount.toLocaleString()} disbursed to ${selectedEntry.supplierName}. Reference: ${paymentRef}`);
     setIsDisburseModalOpen(false);
+    openPaymentAdviceComms({ ...selectedEntry, paymentRef });
   };
 
   const supplierColumns = [
@@ -120,13 +166,22 @@ export const AccountsLedger = () => {
       header: 'Actions',
       className: 'text-right',
       render: (row) => (
-        <div className="flex items-center justify-end">
-          {row.balance > 0 && (
+        <div className="flex items-center justify-end space-x-1.5">
+          {row.balance > 0 ? (
             <button
               onClick={() => handleOpenDisburse(row)}
               className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-lg transition"
             >
               Pay Supplier (F14/F24)
+            </button>
+          ) : (
+            <button
+              onClick={() => openPaymentAdviceComms(row)}
+              className="px-2.5 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+              title="Send Payment Advice via SMS / WhatsApp Web"
+            >
+              <MessageSquare size={12} />
+              <span>Advice SMS/WA</span>
             </button>
           )}
         </div>
@@ -328,6 +383,19 @@ export const AccountsLedger = () => {
           </div>
         </form>
       </Modal>
+
+      <CommsDispatchModal
+        isOpen={commsConfig.isOpen}
+        onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
+        title={commsConfig.title}
+        subtitle={commsConfig.subtitle}
+        recipientName={commsConfig.recipientName}
+        recipientPhone={commsConfig.recipientPhone}
+        recipientRole="Supplier"
+        defaultMessage={commsConfig.defaultMessage}
+        flowTag="F14/F24 Payment Advice"
+        entityId={commsConfig.entityId}
+      />
     </div>
   );
 };

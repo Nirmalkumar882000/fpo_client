@@ -2,25 +2,73 @@ import React, { useState } from 'react';
 import {
   Truck,
   Printer,
-  Eye,
-  CheckCircle2,
-  Calendar,
-  MapPin,
-  User,
-  ShieldCheck,
-  FileText
+  MessageSquare,
+  Smartphone,
+  CheckCircle2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { buildDeliveryChallanMessage } from '../../../shared/utils/communicationService';
 
 export const DeliveryList = () => {
-  const { deliveries, fpo } = useApp();
+  const { deliveries, orders, suppliers, fpo, shareDeliveryChallan } = useApp();
   const [selectedDc, setSelectedDc] = useState(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
+  const [commsConfig, setCommsConfig] = useState({
+    isOpen: false,
+    title: '',
+    subtitle: '',
+    recipientName: '',
+    recipientPhone: '',
+    recipientRole: 'Buyer',
+    defaultMessage: '',
+    dcId: '',
+    entityId: ''
+  });
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const openShareDcModal = (dc, targetRole) => {
+    const linkedOrder = orders.find(o => o.id === dc.orderId);
+    const matchedSupplier = suppliers.find(
+      s =>
+        s.id === dc.supplierId ||
+        s.name === dc.supplierName ||
+        s.name === dc.items?.[0]?.supplier
+    );
+
+    const isSupplier = targetRole === 'supplier';
+    const recipientName = isSupplier
+      ? (matchedSupplier?.name || dc.supplierName || dc.items?.[0]?.supplier || 'Supplier')
+      : dc.buyerName;
+    const recipientPhone = isSupplier
+      ? (matchedSupplier?.mobile || '+91 94431 82740')
+      : (dc.buyerPhone || '+91 98433 12901');
+
+    setCommsConfig({
+      isOpen: true,
+      title: isSupplier
+        ? `Share DC with Supplier (SMS / WhatsApp Web)`
+        : `Send DC to Buyer (SMS / WhatsApp Web)`,
+      subtitle: `${dc.challanNumber} • Mode: ${dc.deliveryMethod}`,
+      recipientName,
+      recipientPhone,
+      recipientRole: isSupplier ? 'Supplier' : 'Buyer',
+      defaultMessage: buildDeliveryChallanMessage({
+        dc,
+        order: linkedOrder,
+        targetRole,
+        supplier: matchedSupplier,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      dcId: dc.id,
+      entityId: dc.challanNumber
+    });
   };
 
   const columns = [
@@ -54,16 +102,33 @@ export const DeliveryList = () => {
       )
     },
     {
-      header: 'Logistics Details (F12)',
+      header: 'Delivery Mode & Recipient Rule (F12)',
       accessor: 'deliveryMethod',
-      render: (row) => (
-        <div className="text-xs">
-          <p className="font-semibold text-slate-800">{row.deliveryMethod}</p>
-          <p className="text-[11px] text-slate-500 font-mono">
-            {row.vehicleNumber} • {row.driverName}
-          </p>
-        </div>
-      )
+      render: (row) => {
+        const mode = (row.deliveryMethod || '').toLowerCase();
+        const isPickup = mode.includes('pickup');
+        const isSupplierSend = mode.includes('supplier') && !isPickup;
+        return (
+          <div className="text-xs space-y-0.5">
+            <p className="font-semibold text-slate-800">{row.deliveryMethod}</p>
+            <p className="text-[10px] font-bold text-emerald-700">
+              {isPickup
+                ? 'Rule: Send DC to Buyer (Farm Pickup)'
+                : isSupplierSend
+                ? 'Rule: Share DC with Supplier (Dispatch)'
+                : 'Rule: Send DC to Buyer & Driver'}
+            </p>
+            {row.shareHistory?.length > 0 && (
+              <span className="inline-flex items-center space-x-1 text-[10px] bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-200 font-semibold">
+                <CheckCircle2 size={10} />
+                <span>
+                  Shared ({row.shareHistory[0].recipientRole} via {row.shareHistory[0].channel})
+                </span>
+              </span>
+            )}
+          </div>
+        );
+      }
     },
     {
       header: 'Status',
@@ -77,28 +142,69 @@ export const DeliveryList = () => {
       )
     },
     {
-      header: 'Actions',
+      header: 'DC Share (SMS / WhatsApp) & Print',
       className: 'text-right',
-      render: (row) => (
-        <div className="flex items-center justify-end space-x-1.5">
-          <button
-            onClick={() => {
-              setSelectedDc(row);
-              setIsPrintModalOpen(true);
-            }}
-            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-          >
-            <Printer size={13} />
-            <span>Print DC (F12)</span>
-          </button>
-        </div>
-      )
+      render: (row) => {
+        const mode = (row.deliveryMethod || '').toLowerCase();
+        const isSupplierSend = mode.includes('supplier') && !mode.includes('pickup');
+        return (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {isSupplierSend ? (
+              <>
+                <button
+                  onClick={() => openShareDcModal(row, 'supplier')}
+                  className="px-2.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1 shadow-2xs"
+                  title="Share DC with Supplier via WhatsApp Web or SMS"
+                >
+                  <MessageSquare size={12} />
+                  <span>Share DC to Supplier</span>
+                </button>
+                <button
+                  onClick={() => openShareDcModal(row, 'buyer')}
+                  className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold text-xs rounded-lg transition"
+                  title="Also notify Buyer"
+                >
+                  Buyer SMS/WA
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => openShareDcModal(row, 'buyer')}
+                  className="px-2.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1 shadow-2xs"
+                  title="Send DC to Buyer via WhatsApp Web or SMS"
+                >
+                  <MessageSquare size={12} />
+                  <span>Send DC to Buyer</span>
+                </button>
+                <button
+                  onClick={() => openShareDcModal(row, 'supplier')}
+                  className="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
+                  title="Share DC with Supplier"
+                >
+                  Supplier SMS/WA
+                </button>
+              </>
+            )}
+
+            <button
+              onClick={() => {
+                setSelectedDc(row);
+                setIsPrintModalOpen(true);
+              }}
+              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            >
+              <Printer size={13} />
+              <span>Print</span>
+            </button>
+          </div>
+        );
+      }
     }
   ];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
@@ -108,12 +214,11 @@ export const DeliveryList = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Every confirmed order generates one official printable Delivery Challan accompanying physical transit.
+            Delivery-mode-aware DC dispatch: send DC to Buyer via SMS/WhatsApp Web on Buyer Pickup, or share DC with Supplier when Supplier sends the produce.
           </p>
         </div>
       </div>
 
-      {/* Deliveries Table */}
       <DataTable
         columns={columns}
         data={deliveries}
@@ -131,19 +236,33 @@ export const DeliveryList = () => {
         maxWidth="max-w-3xl"
       >
         <div className="space-y-6">
-          <div className="flex justify-end no-print">
+          <div className="flex flex-wrap justify-between items-center gap-2 no-print bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => selectedDc && openShareDcModal(selectedDc, 'buyer')}
+                className="px-3 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1.5"
+              >
+                <MessageSquare size={13} />
+                <span>Send DC to Buyer (SMS / WhatsApp Web)</span>
+              </button>
+              <button
+                onClick={() => selectedDc && openShareDcModal(selectedDc, 'supplier')}
+                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition flex items-center space-x-1.5"
+              >
+                <Smartphone size={13} />
+                <span>Share DC with Supplier (SMS / WhatsApp Web)</span>
+              </button>
+            </div>
             <button
               onClick={handlePrint}
-              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
+              className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center space-x-1.5"
             >
-              <Printer size={15} />
-              <span>Print Delivery Challan</span>
+              <Printer size={14} />
+              <span>Print DC</span>
             </button>
           </div>
 
-          {/* Printable Container */}
           <div className="print-container bg-white p-8 rounded-2xl border border-slate-300 text-slate-800 font-sans space-y-6">
-            {/* Header */}
             <div className="flex items-start justify-between border-b pb-4 border-slate-300">
               <div>
                 <div className="flex items-center space-x-2">
@@ -167,7 +286,6 @@ export const DeliveryList = () => {
               </div>
             </div>
 
-            {/* Consignor & Consignee */}
             <div className="grid grid-cols-2 gap-6 text-xs">
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Dispatch Location / Consignor:</span>
@@ -183,7 +301,6 @@ export const DeliveryList = () => {
               </div>
             </div>
 
-            {/* Vehicle & Staff */}
             <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 grid grid-cols-3 gap-3 text-xs">
               <div>
                 <span className="text-[10px] text-slate-500 block">Vehicle Registration #</span>
@@ -199,7 +316,6 @@ export const DeliveryList = () => {
               </div>
             </div>
 
-            {/* Items Table */}
             <div>
               <table className="w-full text-left text-xs border border-slate-300">
                 <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
@@ -223,13 +339,11 @@ export const DeliveryList = () => {
               </table>
             </div>
 
-            {/* Notes */}
             <div className="p-3 bg-slate-50 rounded-xl text-xs text-slate-600">
               <span className="font-bold">Instructions: </span>
               <span>{selectedDc?.notes || 'Goods delivered in good condition. Verify count/weight at receipt.'}</span>
             </div>
 
-            {/* Signature Blocks */}
             <div className="grid grid-cols-3 gap-6 pt-12 text-center text-xs">
               <div className="border-t border-slate-400 pt-2">
                 <p className="font-bold text-slate-800">Prepared by (FPO Dispatch)</p>
@@ -247,6 +361,30 @@ export const DeliveryList = () => {
           </div>
         </div>
       </Modal>
+
+      <CommsDispatchModal
+        isOpen={commsConfig.isOpen}
+        onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
+        title={commsConfig.title}
+        subtitle={commsConfig.subtitle}
+        recipientName={commsConfig.recipientName}
+        recipientPhone={commsConfig.recipientPhone}
+        recipientRole={commsConfig.recipientRole}
+        defaultMessage={commsConfig.defaultMessage}
+        flowTag="F12 Delivery Challan Share"
+        entityId={commsConfig.entityId}
+        onDispatched={({ channel, recipientRole, recipientName, phone, message }) => {
+          if (commsConfig.dcId) {
+            shareDeliveryChallan(commsConfig.dcId, {
+              channel,
+              targetRole: recipientRole.toLowerCase(),
+              recipientName,
+              recipientPhone: phone,
+              message
+            });
+          }
+        }}
+      />
     </div>
   );
 };

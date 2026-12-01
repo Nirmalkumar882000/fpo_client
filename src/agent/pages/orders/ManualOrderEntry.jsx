@@ -1,19 +1,29 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShoppingCart, UserPlus, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, UserPlus, Save, Building2, ShieldCheck, Layers } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { calculateOrderGstSummary, getItemGstRate } from '../../../shared/utils/gstCalculator';
+import { getWholesaleTierPricing, isWholesaleClient, computeClientCreditSummary } from '../../../shared/utils/wholesaleEngine';
 
 export const ManualOrderEntry = () => {
   const navigate = useNavigate();
-  const { products, fpo, clients = [], createManualOrder, showToast } = useApp();
+  const { products, fpo, clients = [], orders = [], createManualOrder, showToast } = useApp();
 
-  const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || 'custom');
-  const [buyerName, setBuyerName] = useState(clients[0] ? `${clients[0].name} (${clients[0].businessName})` : 'Sri Krishna Sweets (Tiruppur)');
-  const [buyerPhone, setBuyerPhone] = useState(clients[0]?.phone || '+91 94431 88200');
-  const [buyerEmail, setBuyerEmail] = useState(clients[0]?.email || 'orders@srikrishna.in');
-  const [buyerAddress, setBuyerAddress] = useState(clients[0]?.billingAddress || '14, Kumaran Road, Tiruppur, Tamil Nadu');
-  const [district, setDistrict] = useState(clients[0]?.district || 'Tiruppur');
-  const [pincode, setPincode] = useState(clients[0]?.pincode || '641601');
+  const initialClient = clients[0] || null;
+  const [selectedClientId, setSelectedClientId] = useState(initialClient?.id || 'custom');
+  const [buyerName, setBuyerName] = useState(initialClient ? `${initialClient.name} (${initialClient.businessName})` : 'Sri Krishna Sweets (Tiruppur)');
+  const [buyerPhone, setBuyerPhone] = useState(initialClient?.phone || '+91 94431 88200');
+  const [buyerEmail, setBuyerEmail] = useState(initialClient?.email || 'orders@srikrishna.in');
+  const [buyerAddress, setBuyerAddress] = useState(initialClient?.billingAddress || '14, Kumaran Road, Tiruppur, Tamil Nadu');
+  const [district, setDistrict] = useState(initialClient?.district || 'Tiruppur');
+  const [pincode, setPincode] = useState(initialClient?.pincode || '641601');
+  const [orderCategory, setOrderCategory] = useState(isWholesaleClient(initialClient) ? 'Wholesale B2B' : 'Retail / Direct');
+  const [poNumber, setPoNumber] = useState(isWholesaleClient(initialClient) ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : '');
+  const [buyerGstNumber, setBuyerGstNumber] = useState(initialClient?.gstNumber || '');
+  const [applyWholesaleSlab, setApplyWholesaleSlab] = useState(true);
+
+  const selectedClient = clients.find(c => c.id === selectedClientId) || null;
+  const clientCredit = computeClientCreditSummary(selectedClient, orders);
 
   const handleClientSelect = (clientId) => {
     setSelectedClientId(clientId);
@@ -24,6 +34,9 @@ export const ManualOrderEntry = () => {
       setBuyerAddress('');
       setDistrict('');
       setPincode('');
+      setBuyerGstNumber('');
+      setOrderCategory('Retail / Direct');
+      setPoNumber('');
       return;
     }
     const client = clients.find(c => c.id === clientId);
@@ -34,6 +47,10 @@ export const ManualOrderEntry = () => {
       setBuyerAddress(client.billingAddress || '');
       setDistrict(client.district || 'Coimbatore');
       setPincode(client.pincode || '641012');
+      setBuyerGstNumber(client.gstNumber || '');
+      const ws = isWholesaleClient(client);
+      setOrderCategory(ws ? 'Wholesale B2B' : 'Retail / Direct');
+      setPoNumber(ws ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : '');
     }
   };
 
@@ -41,14 +58,33 @@ export const ManualOrderEntry = () => {
   const [quantity, setQuantity] = useState(50);
   const [deliveryMode, setDeliveryMode] = useState('FPO Delivery');
   const [deliveryCharges, setDeliveryCharges] = useState(350);
-  const [paymentMode, setPaymentMode] = useState('Cash on Delivery');
-  const [paymentStatus, setPaymentStatus] = useState('COD');
+  const [gstOption, setGstOption] = useState('auto'); // 'auto' | 0 | 5 | 12
+  const [paymentMode, setPaymentMode] = useState(isWholesaleClient(initialClient) ? 'Wholesale Credit (Net 30)' : 'Cash on Delivery');
 
   const selectedProduct = products.find(p => p.id === selectedProductId) || products[0];
 
-  const subtotal = (selectedProduct?.salesPrice || 0) * Number(quantity);
+  const tierPricing = getWholesaleTierPricing(
+    selectedProduct,
+    Number(quantity) || 1,
+    selectedClient,
+    orderCategory === 'Wholesale B2B' && applyWholesaleSlab
+  );
+  const effectiveUnitRate = (orderCategory === 'Wholesale B2B' && applyWholesaleSlab)
+    ? tierPricing.effectiveUnitPrice
+    : Number(selectedProduct?.salesPrice || 0);
+
   const effectiveDelivery = deliveryMode === 'Buyer Pickup from Supplier Site' ? 0 : Number(deliveryCharges);
-  const grandTotal = subtotal + effectiveDelivery;
+  const gstSummary = calculateOrderGstSummary({
+    items: selectedProduct
+      ? [{ ...selectedProduct, quantity: Number(quantity) || 1, unitPrice: effectiveUnitRate }]
+      : [],
+    deliveryCharges: effectiveDelivery,
+    discountAmount: 0,
+    gstOverride: gstOption
+  });
+  const subtotal = gstSummary.rawItemsSubtotal;
+  const detectedRate = getItemGstRate(selectedProduct, gstOption);
+  const grandTotal = gstSummary.grandTotal;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -64,15 +100,30 @@ export const ManualOrderEntry = () => {
       return;
     }
 
+    // Wholesale Net-30 credit check
+    if (paymentMode === 'Wholesale Credit (Net 30)' && selectedClient && grandTotal > clientCredit.availableCredit) {
+      showToast(
+        `Insufficient B2B credit limit for ${selectedClient.businessName}. Available Credit: ₹${clientCredit.availableCredit.toLocaleString('en-IN')}, Order Total: ₹${grandTotal.toLocaleString('en-IN')}.`,
+        'error'
+      );
+      return;
+    }
+
     const orderPayload = {
       buyer: {
+        clientId: selectedClient?.id || '',
         name: buyerName,
         phone: buyerPhone,
         email: buyerEmail,
         address: buyerAddress,
+        gstNumber: buyerGstNumber,
         district,
         pincode
       },
+      orderCategory,
+      poNumber: orderCategory === 'Wholesale B2B' ? poNumber : '',
+      buyerGstNumber,
+      wholesaleDiscountAmount: orderCategory === 'Wholesale B2B' && applyWholesaleSlab ? tierPricing.wholesaleSavings : 0,
       scenario: selectedProduct.scenario,
       items: [
         {
@@ -80,19 +131,29 @@ export const ManualOrderEntry = () => {
           productName: selectedProduct.name,
           supplierId: selectedProduct.supplierId,
           supplierName: selectedProduct.sellerName,
-          unitPrice: selectedProduct.salesPrice,
+          unitPrice: effectiveUnitRate,
           supplierPrice: selectedProduct.supplierPrice || selectedProduct.purchasePrice,
           quantity: Number(quantity),
           unit: selectedProduct.unit,
+          wholesaleSlabBadge: orderCategory === 'Wholesale B2B' && applyWholesaleSlab ? tierPricing.slabBadge : null,
           subtotal
         }
       ],
       itemsSubtotal: subtotal,
       deliveryMode,
       deliveryCharges: effectiveDelivery,
+      gstRate: gstSummary.gstRate,
+      gstAmount: gstSummary.gstAmount,
+      cgst: gstSummary.cgst,
+      sgst: gstSummary.sgst,
       grandTotal,
       paymentMode,
-      paymentStatus: paymentMode === 'Online Payment Link' ? 'Paid' : 'COD'
+      paymentStatus:
+        paymentMode === 'Online Payment Link' || paymentMode === 'NEFT / RTGS Bulk Transfer'
+          ? 'Paid'
+          : paymentMode === 'Wholesale Credit (Net 30)'
+            ? 'Credit Approved - Due Net 30'
+            : 'COD'
     };
 
     const created = createManualOrder(orderPayload);
@@ -199,7 +260,60 @@ export const ManualOrderEntry = () => {
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Order Trade Channel</label>
+              <select
+                value={orderCategory}
+                onChange={(e) => setOrderCategory(e.target.value)}
+                className="w-full px-3.5 py-2 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="Wholesale B2B">Wholesale B2B (Bulk Slabs & Net-30 Credit)</option>
+                <option value="Retail / Direct">Retail / Direct Customer</option>
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer GSTIN</label>
+                <input
+                  type="text"
+                  placeholder="33AAB..."
+                  value={buyerGstNumber}
+                  onChange={(e) => setBuyerGstNumber(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Client PO Reference</label>
+                <input
+                  type="text"
+                  placeholder="PO-2026-001"
+                  value={poNumber}
+                  onChange={(e) => setPoNumber(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                />
+              </div>
+            </div>
           </div>
+
+          {selectedClient && (
+            <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center space-x-2">
+                <Building2 size={15} className="text-indigo-700" />
+                <span className="font-bold text-indigo-950">{selectedClient.businessName}</span>
+                <span className="text-indigo-700">({selectedClient.type})</span>
+              </div>
+              <div className="flex items-center space-x-3 font-mono">
+                <span>
+                  Credit Limit: <strong>₹{clientCredit.creditLimit.toLocaleString('en-IN')}</strong>
+                </span>
+                <span className="text-emerald-800">
+                  Available Credit: <strong>₹{clientCredit.availableCredit.toLocaleString('en-IN')}</strong>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Product Selection & Stock Validation (Decision D11) */}
@@ -243,15 +357,34 @@ export const ManualOrderEntry = () => {
               </span>
             </div>
           </div>
+
+          {orderCategory === 'Wholesale B2B' && (
+            <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label className="flex items-center space-x-2 cursor-pointer font-semibold text-indigo-950">
+                <input
+                  type="checkbox"
+                  checked={applyWholesaleSlab}
+                  onChange={(e) => setApplyWholesaleSlab(e.target.checked)}
+                  className="text-indigo-600 rounded"
+                />
+                <span>Apply Wholesale Volume Slab Discount (25+ = 5% off, 50+ = 8% off, 100+ = 12% off)</span>
+              </label>
+              {applyWholesaleSlab && tierPricing.isWholesaleApplied && (
+                <span className="px-2.5 py-0.5 bg-indigo-700 text-white rounded-full font-bold text-[11px]">
+                  {tierPricing.slabBadge} • Rate ₹{effectiveUnitRate}/{selectedProduct?.unit} (Save ₹{tierPricing.wholesaleSavings.toLocaleString('en-IN')})
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Delivery & Payment Options */}
+        {/* Delivery, GST & Payment Options */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-            Step 3: Delivery Mode & Payment Method
+            Step 3: Delivery Mode, Applicable GST (F08-5 / F09) & Payment Method
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Delivery Option</label>
               <select
@@ -260,6 +393,8 @@ export const ManualOrderEntry = () => {
                   setDeliveryMode(e.target.value);
                   if (e.target.value === 'Buyer Pickup from Supplier Site') {
                     setDeliveryCharges(0);
+                  } else if (e.target.value === 'Supplier Direct Delivery') {
+                    setDeliveryCharges(400);
                   } else {
                     setDeliveryCharges(350);
                   }
@@ -273,12 +408,28 @@ export const ManualOrderEntry = () => {
             </div>
 
             <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">GST Tax Slab (F09)</label>
+              <select
+                value={gstOption}
+                onChange={(e) => setGstOption(e.target.value)}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
+              >
+                <option value="auto">Auto by Produce ({detectedRate}% GST)</option>
+                <option value="0">0% GST (Raw Agri Exempt)</option>
+                <option value="5">5% GST (2.5% CGST + 2.5% SGST)</option>
+                <option value="12">12% GST (6% CGST + 6% SGST)</option>
+              </select>
+            </div>
+
+            <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
               <select
                 value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
               >
+                <option value="Wholesale Credit (Net 30)">Wholesale B2B Credit (Net 30 Days)</option>
+                <option value="NEFT / RTGS Bulk Transfer">NEFT / RTGS Bank Transfer (Paid)</option>
                 <option value="Cash on Delivery">Cash on Delivery (COD)</option>
                 <option value="Online Payment Link">Online Payment (Razorpay Link)</option>
                 <option value="Agent UPI QR">Agent UPI QR</option>
@@ -289,16 +440,31 @@ export const ManualOrderEntry = () => {
           {/* Cost Summary Box */}
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-500">Produce Subtotal ({quantity} {selectedProduct?.unit} × ₹{selectedProduct?.salesPrice}):</span>
+              <span className="text-slate-500">
+                Produce Subtotal ({quantity} {selectedProduct?.unit} × ₹{effectiveUnitRate}
+                {tierPricing.isWholesaleApplied && applyWholesaleSlab && orderCategory === 'Wholesale B2B' ? ` • ${tierPricing.slabBadge}` : ''}):
+              </span>
               <span className="font-semibold text-slate-800">₹{subtotal.toLocaleString()}</span>
             </div>
+            {orderCategory === 'Wholesale B2B' && applyWholesaleSlab && tierPricing.wholesaleSavings > 0 && (
+              <div className="flex justify-between text-indigo-800 font-semibold">
+                <span>Wholesale Trade Discount Applied:</span>
+                <span>-₹{tierPricing.wholesaleSavings.toLocaleString()} vs standard price</span>
+              </div>
+            )}
             <div className="flex justify-between">
-              <span className="text-slate-500">Delivery Fee:</span>
-              <span className="font-semibold text-slate-800">₹{effectiveDelivery}</span>
+              <span className="text-slate-500">Delivery Fee ({deliveryMode}):</span>
+              <span className="font-semibold text-slate-800">₹{effectiveDelivery.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <span className="text-slate-600 font-medium">
+                Applicable GST ({gstSummary.gstRate}% {gstSummary.gstRate > 0 ? `• CGST ₹${gstSummary.cgst} + SGST ₹${gstSummary.sgst}` : 'Agri Produce Exempt'}):
+              </span>
+              <span className="font-bold text-slate-900 font-mono">₹{gstSummary.gstAmount.toLocaleString()}</span>
             </div>
             <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
-              <span>Grand Total to Collect:</span>
-              <span className="text-emerald-900">₹{grandTotal.toLocaleString()}</span>
+              <span>Grand Total (Items + Delivery + GST):</span>
+              <span className="text-emerald-900 font-mono">₹{grandTotal.toLocaleString()}</span>
             </div>
           </div>
         </div>

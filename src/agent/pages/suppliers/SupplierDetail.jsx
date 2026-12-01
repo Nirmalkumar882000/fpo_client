@@ -3,20 +3,18 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   MapPin,
-  Phone,
-  Mail,
   Award,
-  CreditCard,
-  Building,
   FileSpreadsheet,
-  Warehouse
+  AlertTriangle,
+  ShieldCheck,
+  RotateCcw
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const SupplierDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { suppliers, offers, inventory } = useApp();
+  const { suppliers, offers, complaints = [], restoreSupplierTags } = useApp();
 
   const supplier = suppliers.find(s => s.id === id);
 
@@ -35,7 +33,28 @@ export const SupplierDetail = () => {
   }
 
   const supplierOffers = offers.filter(o => o.supplierId === supplier.id);
-  const supplierInventory = inventory.filter(i => i.supplierId === supplier.id);
+  const supplierComplaints = [
+    ...(supplier.complaintHistory || []),
+    ...complaints
+      .filter(
+        c =>
+          (c.supplierId === supplier.id || c.supplierName === supplier.name) &&
+          !(supplier.complaintHistory || []).some(h => h.complaintId === c.id)
+      )
+      .map(c => ({
+        complaintId: c.id,
+        orderId: c.orderId,
+        productName: c.productName,
+        category: c.category,
+        scenario: c.scenario,
+        verdict: c.status,
+        outcome: c.outcome,
+        tagActionTaken: c.tagActionTaken,
+        notes: c.investigationNotes,
+        recordedAt: c.resolvedAt || c.complaintDate
+      }))
+  ];
+  const isTagSuspended = supplier.tagStatus?.includes('Suspended');
 
   return (
     <div className="space-y-6">
@@ -195,6 +214,80 @@ export const SupplierDetail = () => {
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800">
                         {off.status}
                       </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Recorded Quality Complaints & Tag Governance (F15 Step 6 / F25 Step 5 / C11) */}
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div className="flex items-center space-x-2">
+            <AlertTriangle size={16} className={isTagSuspended ? 'text-rose-600' : 'text-amber-600'} />
+            <h2 className="text-sm font-bold text-slate-800">
+              Quality Complaints & Tag Governance Log (F15 Step 6 / F25) ({supplierComplaints.length})
+            </h2>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              isTagSuspended
+                ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            }`}>
+              {supplier.tagStatus || 'Active Tags Verified'}
+            </span>
+          </div>
+
+          {isTagSuspended && (
+            <button
+              onClick={() => restoreSupplierTags(supplier.id, 'Post-complaint corrective verification completed')}
+              className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition flex items-center space-x-1.5"
+            >
+              <RotateCcw size={13} />
+              <span>Restore FPO & GI Tags (C11)</span>
+            </button>
+          )}
+        </div>
+
+        {supplierComplaints.length === 0 ? (
+          <p className="text-xs text-slate-400 py-3 flex items-center space-x-1.5">
+            <ShieldCheck size={14} className="text-emerald-600" />
+            <span>Zero quality complaints recorded against this supplier. All FPO/GI tags active.</span>
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100 uppercase">
+                <tr>
+                  <th className="p-3">Complaint ID</th>
+                  <th className="p-3">Order Ref</th>
+                  <th className="p-3">Produce</th>
+                  <th className="p-3">Verdict</th>
+                  <th className="p-3">Tag Action Taken (F15)</th>
+                  <th className="p-3">Buyer Outcome & Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {supplierComplaints.map((ch, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50">
+                    <td className="p-3 font-mono font-bold text-slate-900">{ch.complaintId}</td>
+                    <td className="p-3 font-mono text-emerald-800 font-semibold">{ch.orderId}</td>
+                    <td className="p-3 font-semibold">{ch.productName}</td>
+                    <td className="p-3 font-bold text-rose-700">{ch.verdict}</td>
+                    <td className="p-3">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        ch.tagActionTaken?.includes('Removed')
+                          ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {ch.tagActionTaken || 'No Tag Change'}
+                      </span>
+                    </td>
+                    <td className="p-3 text-slate-600">
+                      <span className="font-semibold text-slate-800 block">{ch.outcome}</span>
+                      {ch.notes && <span className="text-[11px] text-slate-500">{ch.notes}</span>}
                     </td>
                   </tr>
                 ))}

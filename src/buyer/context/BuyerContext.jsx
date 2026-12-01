@@ -30,6 +30,8 @@ export const BuyerProvider = ({ children }) => {
   const [wishlist, setWishlist] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.WISHLIST) || []);
   const [complaints, setComplaints] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.COMPLAINTS) || []);
   const [addresses, setAddresses] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.ADDRESSES) || []);
+  const [stockRequests, setStockRequests] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.STOCK_REQUESTS) || []);
+  const [notifications, setNotifications] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
   const [lastImportInfo, setLastImportInfo] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
 
   const activeClient = clients.find(c => c.id === activeClientId) || clients[0] || initialClients[0];
@@ -42,6 +44,8 @@ export const BuyerProvider = ({ children }) => {
     setWishlist(buyerStorageService.getData(BUYER_STORAGE_KEYS.WISHLIST) || []);
     setComplaints(buyerStorageService.getData(BUYER_STORAGE_KEYS.COMPLAINTS) || []);
     setAddresses(buyerStorageService.getData(BUYER_STORAGE_KEYS.ADDRESSES) || []);
+    setStockRequests(buyerStorageService.getData(BUYER_STORAGE_KEYS.STOCK_REQUESTS) || []);
+    setNotifications(buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
     setLastImportInfo(buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
   };
 
@@ -161,38 +165,66 @@ export const BuyerProvider = ({ children }) => {
 
     const isPickup = orderData.deliveryOption === 'pickup' || orderData.deliveryCharges === 0;
     const deliveryType = isPickup ? 'Buyer Pickup from Supplier Site' : 'FPO Standard Delivery';
+    const isCreditMode = orderData.paymentMode === 'Wholesale Credit (Net 30)';
+    const resolvedPaymentStatus = orderData.paymentStatus || (
+      isCreditMode
+        ? 'Credit Approved - Due Net 30'
+        : orderData.paymentMode?.includes('UPI')
+          ? 'Payment Submitted - To Verify'
+          : orderData.paymentMode === 'Cash on Delivery'
+            ? 'COD'
+            : 'Paid'
+    );
+    const resolvedOrderCategory = orderData.orderCategory || 'Retail / Direct';
+    const dueDate = isCreditMode
+      ? (orderData.creditDueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+      : null;
 
     const newOrder = {
       ...orderData,
       id: orderId,
-      orderType: 'Online (Buyer Portal)',
-      scenario: formattedItems[0]?.scenario || 'A',
+      orderType: resolvedOrderCategory === 'Wholesale B2B' ? 'Wholesale B2B (Buyer Portal)' : 'Online (Buyer Portal)',
+      orderCategory: resolvedOrderCategory,
+      scenario: formattedItems[0]?.scenario || 'Scenario A',
       customerName: buyerName,
       customerMobile: buyerMobile,
       customerEmail: buyerEmail,
       buyerName: buyerName,
       buyerPhone: buyerMobile,
       buyerEmail: buyerEmail,
+      buyer: {
+        ...orderData.buyer,
+        clientId: orderData.buyer?.clientId || activeClient?.id,
+        gstNumber: orderData.buyerGstNumber || orderData.buyer?.gstNumber || activeClient?.gstNumber || ''
+      },
+      buyerGstNumber: orderData.buyerGstNumber || activeClient?.gstNumber || '',
+      poNumber: orderData.poNumber || '',
+      wholesaleDiscountAmount: Number(orderData.wholesaleDiscountAmount) || 0,
+      creditDueDate: dueDate,
       items: formattedItems,
       subtotal: orderData.itemsSubtotal || totalAmount,
       deliveryFee: orderData.deliveryCharges || 0,
       deliveryCharges: orderData.deliveryCharges || 0,
+      gstRate: orderData.gstRate || 0,
+      gstAmount: orderData.gstAmount || 0,
+      cgst: orderData.cgst || 0,
+      sgst: orderData.sgst || 0,
       totalAmount: totalAmount,
       grandTotal: totalAmount,
       total: totalAmount,
-      deliveryType: deliveryType,
-      deliveryMode: deliveryType,
+      deliveryType: orderData.deliveryMode || deliveryType,
+      deliveryMode: orderData.deliveryMode || deliveryType,
       paymentMode: orderData.paymentMode || 'Online (Razorpay)',
-      paymentStatus: orderData.paymentMode?.includes('UPI') ? 'Payment Submitted' : 'Paid',
-      orderStatus: orderData.paymentMode?.includes('UPI') ? 'Pending' : 'Confirmed',
-      status: orderData.paymentMode?.includes('UPI') ? 'Pending Verification' : 'Confirmed',
-      paymentReference: orderData.paymentReference || `TXN-ONL-${Date.now().toString().slice(-6)}`,
+      paymentStatus: resolvedPaymentStatus,
+      orderStatus: (orderData.paymentMode?.includes('UPI')) ? 'Pending' : 'Confirmed',
+      status: (orderData.paymentMode?.includes('UPI')) ? 'Pending Verification' : 'Confirmed',
+      paymentReference: orderData.transactionId || orderData.paymentReference || `TXN-ONL-${Date.now().toString().slice(-6)}`,
       paymentProofUrl: orderData.paymentProofUrl || null,
       date: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       stockLocked: true,
       dcGenerated: false,
-      invoiceGenerated: false
+      invoiceGenerated: true
     };
 
     // Deduct stock in platform view
@@ -211,6 +243,22 @@ export const BuyerProvider = ({ children }) => {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, currentProducts);
     buyerStorageService.addRecord(BUYER_STORAGE_KEYS.ORDERS, newOrder);
 
+    // Sync client stats & wholesale credit balance
+    const storedClients = unifiedStorageService.get('vb_platform_clients') || initialClients;
+    const targetClientId = newOrder.buyer?.clientId || activeClient?.id;
+    const updatedClients = storedClients.map(c => {
+      if (c.id !== targetClientId) return c;
+      return {
+        ...c,
+        ordersCount: (Number(c.ordersCount) || 0) + 1,
+        lifetimeSpend: (Number(c.lifetimeSpend) || 0) + Number(totalAmount),
+        outstandingBalance: isCreditMode
+          ? (Number(c.outstandingBalance) || 0) + Number(totalAmount)
+          : (Number(c.outstandingBalance) || 0)
+      };
+    });
+    buyerStorageService.setData('vb_platform_clients', updatedClients);
+
     // Also auto-generate invoice record
     const invoiceId = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
     const newInvoice = {
@@ -218,9 +266,18 @@ export const BuyerProvider = ({ children }) => {
       invoiceNumber: `INV/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
       orderId,
       date: new Date().toISOString().split('T')[0],
+      orderCategory: resolvedOrderCategory,
+      poNumber: newOrder.poNumber,
+      buyerGstNumber: newOrder.buyerGstNumber,
+      creditDueDate: dueDate,
       grandTotal: totalAmount,
       subtotal: newOrder.subtotal,
+      wholesaleDiscountAmount: newOrder.wholesaleDiscountAmount,
       deliveryCharge: newOrder.deliveryFee,
+      gstRate: newOrder.gstRate || 0,
+      gstAmount: newOrder.gstAmount || 0,
+      cgst: newOrder.cgst || 0,
+      sgst: newOrder.sgst || 0,
       items: formattedItems,
       paymentStatus: newOrder.paymentStatus,
       paymentMode: newOrder.paymentMode,
@@ -228,6 +285,7 @@ export const BuyerProvider = ({ children }) => {
         name: buyerName,
         phone: buyerMobile,
         email: buyerEmail,
+        gstNumber: newOrder.buyerGstNumber,
         address: orderData.deliveryAddress
       }
     };
@@ -235,6 +293,65 @@ export const BuyerProvider = ({ children }) => {
 
     reloadBuyerData();
     return newOrder;
+  };
+
+  // C12: Out-of-stock "Notify Me" Buyer Request
+  const requestStockNotification = ({
+    product,
+    buyerName,
+    buyerBusinessName,
+    buyerPhone,
+    buyerEmail,
+    requestedQuantity = 10,
+    neededByDate = '',
+    preferredChannel = 'WhatsApp Web',
+    notes = ''
+  }) => {
+    const reqId = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newReq = {
+      id: reqId,
+      productId: product.id,
+      productName: product.name,
+      productImage: product.images?.[0] || product.image || '',
+      category: product.category || 'Produce',
+      scenario: product.scenario || 'Scenario B',
+      unit: product.unit || 'KG',
+      unitPrice: Number(product.salesPrice || product.price || 0),
+      supplierId: product.supplierId || '',
+      supplierName: product.sellerName || product.supplierName || 'Velaan Bay Central Warehouse',
+      clientId: activeClient?.id || 'CLI-001',
+      buyerName: buyerName || activeClient?.name || 'Registered Buyer',
+      buyerBusinessName: buyerBusinessName || activeClient?.businessName || '',
+      buyerPhone: buyerPhone || activeClient?.phone || '+91 98432 55410',
+      buyerEmail: buyerEmail || activeClient?.email || '',
+      requestedQuantity: Number(requestedQuantity) || 10,
+      neededByDate,
+      preferredChannel,
+      notes,
+      status: 'Pending',
+      requestedAt: new Date().toISOString()
+    };
+
+    buyerStorageService.addRecord(BUYER_STORAGE_KEYS.STOCK_REQUESTS, newReq);
+
+    // Log notification for Agent Portal Navbar Bell
+    const currentNotifs = buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || [];
+    const notifEntry = {
+      id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: new Date().toISOString(),
+      channel: 'In-App Alert (C12)',
+      recipientRole: 'FPO Agent',
+      recipientName: 'Inventory & Procurement Desk',
+      recipientPhone: newReq.buyerPhone,
+      message: `Buyer Restock Request (${reqId}): ${newReq.buyerBusinessName || newReq.buyerName} asked to notify for ${newReq.requestedQuantity} ${newReq.unit} of "${newReq.productName}" via ${preferredChannel}.`,
+      flowTag: 'C12 Buyer Notify Me',
+      entityId: reqId,
+      status: 'Received'
+    };
+    buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, [notifEntry, ...currentNotifs].slice(0, 100));
+
+    reloadBuyerData();
+    return newReq;
   };
 
   const submitComplaint = (complaintData) => {
@@ -301,6 +418,9 @@ export const BuyerProvider = ({ children }) => {
         submitComplaint,
         addresses,
         saveAddress,
+        stockRequests,
+        notifications,
+        requestStockNotification,
         createOrder,
         importAgentCatalogue,
         importCatalogue: importAgentCatalogue,

@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { buyerStorageService, BUYER_STORAGE_KEYS } from '../services/storageService';
+import { getWholesaleTierPricing, isWholesaleClient } from '../../shared/utils/wholesaleEngine';
+import { unifiedStorageService } from '../../shared/services/unifiedStorageService';
+import { initialClients } from '../../shared/data/initialData';
 
 export const AVAILABLE_COUPONS = [
   { code: 'FARMDIRECT10', description: '10% Instant Discount on Farm Fresh Produce', type: 'PERCENT', value: 10, minOrder: 0 },
@@ -42,14 +45,19 @@ export const CartProvider = ({ children }) => {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.CART, cartItems);
   }, [cartItems]);
 
+  const getLiveAvailableQty = (product) => {
+    const liveCatalog = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
+    const liveProd = liveCatalog.find(p => p.id === product?.id) || product || {};
+    const rawQty = liveProd.availableQuantity;
+    if (rawQty !== null && rawQty !== undefined && !isNaN(rawQty)) {
+      return Math.max(0, Number(rawQty));
+    }
+    return Math.max(0, Number(liveProd.totalStock || liveProd.totalQuantity || 100) - Number(liveProd.lockedQuantity || 0));
+  };
+
   const addToCart = (product, quantity = 1) => {
     const qty = Math.max(1, Number(quantity) || 1);
-
-    // Defensive stock check: never allow null/NaN
-    const rawQty = product.availableQuantity;
-    const available = (rawQty !== null && rawQty !== undefined && !isNaN(rawQty))
-      ? Math.max(0, Number(rawQty))
-      : Math.max(0, Number(product.totalStock || product.totalQuantity || 100) - Number(product.lockedQuantity || 0));
+    const available = getLiveAvailableQty(product);
 
     // Validate available quantity (F07 / F21 / Decisions D09 & D25)
     if (available <= 0) {
@@ -57,22 +65,28 @@ export const CartProvider = ({ children }) => {
       return false;
     }
 
-    if (qty > available) {
-      showToast(`Cannot add ${qty} ${product.unit || 'unit'}. Only ${available} available!`, 'error');
+    const existingItem = cartItems.find(item => item.product.id === product.id);
+    const currentInCart = existingItem ? Number(existingItem.quantity) || 0 : 0;
+
+    if (currentInCart + qty > available) {
+      showToast(
+        currentInCart > 0
+          ? `Cannot exceed available stock (${available} ${product.unit || 'units'}). You already have ${currentInCart} in cart.`
+          : `Cannot add ${qty} ${product.unit || 'unit'}. Only ${available} available!`,
+        'warning'
+      );
       return false;
     }
 
     setCartItems(prev => {
       const existing = prev.find(item => item.product.id === product.id);
       if (existing) {
-        const newQty = existing.quantity + qty;
-        if (newQty > available) {
-          showToast(`Total quantity exceeds available stock (${available} ${product.unit || 'unit'})`, 'warning');
-          return prev;
-        }
+        const newQty = Math.min(available, existing.quantity + qty);
         showToast(`Updated ${product.name} quantity to ${newQty}`);
         return prev.map(item =>
-          item.product.id === product.id ? { ...item, quantity: newQty } : item
+          item.product.id === product.id
+            ? { ...item, product: { ...item.product, availableQuantity: available }, quantity: newQty }
+            : item
         );
       } else {
         showToast(`Added ${qty} ${product.unit || 'unit'} of ${product.name} to cart`);
@@ -90,22 +104,22 @@ export const CartProvider = ({ children }) => {
       return;
     }
 
-    setCartItems(prev => {
-      return prev.map(item => {
-        if (item.product.id === productId) {
-          const rawQty = item.product.availableQuantity;
-          const maxAvail = (rawQty !== null && rawQty !== undefined && !isNaN(rawQty))
-            ? Number(rawQty)
-            : Math.max(1, Number(item.product.totalStock || 100));
-          if (qty > maxAvail) {
-            showToast(`Cannot exceed available stock of ${maxAvail} ${item.product.unit || 'units'}`, 'warning');
-            return item;
-          }
-          return { ...item, quantity: qty };
-        }
-        return item;
-      });
-    });
+    const existing = cartItems.find(item => item.product.id === productId);
+    if (!existing) return;
+
+    const maxAvail = getLiveAvailableQty(existing.product);
+    if (qty > maxAvail) {
+      showToast(`System limit: Only ${maxAvail} ${existing.product.unit || 'units'} available in stock!`, 'warning');
+      return;
+    }
+
+    setCartItems(prev =>
+      prev.map(item =>
+        item.product.id === productId
+          ? { ...item, product: { ...item.product, availableQuantity: maxAvail }, quantity: qty }
+          : item
+      )
+    );
   };
 
   const removeFromCart = (productId) => {
@@ -120,14 +134,31 @@ export const CartProvider = ({ children }) => {
     sessionStorage.removeItem('vb_applied_coupon');
   };
 
-  // Cart financial calculations
+  // Active client lookup for wholesale slab pricing
+  const resolveActiveClient = () => {
+    const authUser = buyerStorageService.getData(BUYER_STORAGE_KEYS.AUTH)?.user;
+    const storedClients = unifiedStorageService.get('vb_platform_clients') || initialClients;
+    return storedClients.find(c => c.id === authUser?.id) || storedClients[0] || initialClients[0];
+  };
+
+  // Cart financial & wholesale volume slab calculations
   const totalItemCount = cartItems.reduce((acc, curr) => acc + (Number(curr.quantity) || 0), 0);
-  const subtotal = cartItems.reduce((acc, curr) => {
+  const currentActiveClient = resolveActiveClient();
+  const isWholesaleAccount = isWholesaleClient(currentActiveClient);
+
+  const enrichedCartItems = cartItems.map(curr => {
     const p = curr.product || {};
-    const unitPrice = Number(p.price ?? p.salesPrice ?? 100);
     const qty = Number(curr.quantity) || 1;
-    return acc + (unitPrice * qty);
-  }, 0);
+    const pricing = getWholesaleTierPricing(p, qty, currentActiveClient);
+    return {
+      ...curr,
+      pricing
+    };
+  });
+
+  const baseSubtotal = enrichedCartItems.reduce((acc, curr) => acc + curr.pricing.lineBaseTotal, 0);
+  const wholesaleSavings = enrichedCartItems.reduce((acc, curr) => acc + curr.pricing.wholesaleSavings, 0);
+  const subtotal = enrichedCartItems.reduce((acc, curr) => acc + curr.pricing.lineEffectiveTotal, 0);
 
   // Real-time e-commerce discount calculations
   let discountAmount = 0;
@@ -169,6 +200,10 @@ export const CartProvider = ({ children }) => {
     <CartContext.Provider
       value={{
         cartItems,
+        enrichedCartItems,
+        isWholesaleAccount,
+        baseSubtotal,
+        wholesaleSavings,
         addToCart,
         updateQuantity,
         removeFromCart,

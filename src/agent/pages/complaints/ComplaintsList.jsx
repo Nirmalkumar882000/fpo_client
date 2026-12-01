@@ -1,32 +1,73 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  Camera,
   ShieldAlert,
-  ArrowRight
+  MessageSquare,
+  ExternalLink,
+  CheckCircle2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { buildComplaintNoticeMessage } from '../../../shared/utils/communicationService';
 
 export const ComplaintsList = () => {
-  const { complaints, resolveComplaint } = useApp();
+  const { complaints, suppliers, orders, fpo, resolveComplaint } = useApp();
 
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
   const [isValid, setIsValid] = useState(true);
-  const [outcome, setOutcome] = useState('Replacement'); // Replacement, Credit Note, Refund
+  const [outcome, setOutcome] = useState('Replacement Batch');
   const [notes, setNotes] = useState('');
+
+  // SMS / WhatsApp Web Dispatch Modal
+  const [commsConfig, setCommsConfig] = useState({
+    isOpen: false,
+    title: '',
+    subtitle: '',
+    recipientName: '',
+    recipientPhone: '',
+    recipientRole: 'Supplier',
+    defaultMessage: '',
+    entityId: ''
+  });
 
   const handleOpenResolve = (comp) => {
     setSelectedComplaint(comp);
-    setIsValid(true);
-    setOutcome('Replacement');
+    setIsValid(comp.isValid !== undefined ? comp.isValid : true);
+    setOutcome(comp.outcome && comp.outcome !== 'Pending' ? comp.outcome : 'Replacement Batch');
     setNotes(comp.investigationNotes || '');
     setIsResolveModalOpen(true);
+  };
+
+  const openComplaintComms = (comp, targetRole = 'supplier', verdict = comp.isValid ?? true, resOutcome = comp.outcome, resNotes = comp.investigationNotes, tagAction = comp.tagActionTaken) => {
+    const supplier = suppliers.find(s => s.id === comp.supplierId || s.name === comp.supplierName);
+    const linkedOrder = orders.find(o => o.id === comp.orderId);
+    const isSup = targetRole === 'supplier';
+
+    setCommsConfig({
+      isOpen: true,
+      title: isSup
+        ? `F15/F25: Inform Supplier on Complaint (${comp.id})`
+        : `F15/F25: Inform Buyer of Resolution (${comp.id})`,
+      subtitle: `${comp.orderId} • ${comp.productName}`,
+      recipientName: isSup ? (supplier?.name || comp.supplierName) : comp.buyerName,
+      recipientPhone: isSup
+        ? (supplier?.mobile || '+91 94431 82740')
+        : (linkedOrder?.buyer?.phone || '+91 98433 12901'),
+      recipientRole: isSup ? 'Supplier' : 'Buyer',
+      defaultMessage: buildComplaintNoticeMessage({
+        complaint: comp,
+        targetRole,
+        isValid: verdict,
+        outcome: resOutcome,
+        tagAction,
+        notes: resNotes,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      entityId: comp.id
+    });
   };
 
   const handleSaveResolution = (e) => {
@@ -34,6 +75,13 @@ export const ComplaintsList = () => {
     if (!selectedComplaint) return;
     resolveComplaint(selectedComplaint.id, isValid, outcome, notes);
     setIsResolveModalOpen(false);
+
+    const tagAction =
+      selectedComplaint.scenario === 'Scenario A' && isValid
+        ? 'FPO & GI Tags Removed from Supplier Listing'
+        : 'No Tag Change';
+
+    openComplaintComms(selectedComplaint, 'supplier', isValid, outcome, notes, tagAction);
   };
 
   const columns = [
@@ -52,13 +100,15 @@ export const ComplaintsList = () => {
       accessor: 'orderId',
       render: (row) => (
         <div className="text-xs">
-          <p className="font-mono font-bold text-slate-800">{row.orderId}</p>
+          <Link to={`/agent/orders/${row.orderId}`} className="font-mono font-bold text-emerald-800 hover:underline">
+            {row.orderId}
+          </Link>
           <p className="text-slate-500">{row.buyerName}</p>
         </div>
       )
     },
     {
-      header: 'Crop & Scenario',
+      header: 'Crop & Supplier',
       accessor: 'productName',
       render: (row) => (
         <div className="text-xs">
@@ -73,55 +123,90 @@ export const ComplaintsList = () => {
       )
     },
     {
-      header: 'Category & Defect Issue',
-      accessor: 'category',
-      render: (row) => (
-        <div className="text-xs max-w-xs">
-          <span className="font-semibold text-rose-800">{row.category}</span>
-          <p className="text-[11px] text-slate-600 line-clamp-1">{row.description}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Tag Action (F15 / F25)',
+      header: 'Tag Governance & Outcome',
       accessor: 'tagActionTaken',
       render: (row) => (
-        <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-          row.tagActionTaken?.includes('Removed')
-            ? 'bg-rose-50 text-rose-800 border border-rose-200'
-            : 'bg-slate-100 text-slate-600'
-        }`}>
-          {row.tagActionTaken || 'Pending'}
-        </span>
+        <div className="space-y-1 text-xs">
+          <span className={`px-2 py-0.5 rounded text-[11px] font-bold inline-block ${
+            row.tagActionTaken?.includes('Removed')
+              ? 'bg-rose-50 text-rose-800 border border-rose-200'
+              : 'bg-slate-100 text-slate-600'
+          }`}>
+            {row.tagActionTaken || 'Pending'}
+          </span>
+          {row.outcome && row.outcome !== 'Pending' && (
+            <p className="text-[10px] text-emerald-700 font-bold">Outcome: {row.outcome}</p>
+          )}
+        </div>
       )
     },
     {
-      header: 'Status & Outcome',
+      header: 'Action Recorded Against (F15 Step 6)',
       accessor: 'status',
-      render: (row) => (
-        <div className="text-xs">
-          <span className="font-semibold text-slate-800">{row.status}</span>
-          {row.outcome && <p className="text-[10px] text-emerald-700 font-bold">Outcome: {row.outcome}</p>}
-        </div>
-      )
+      render: (row) => {
+        const matchedSup = suppliers.find(s => s.id === row.supplierId || s.name === row.supplierName);
+        return (
+          <div className="text-[11px] space-y-1">
+            <span className={`font-bold block ${
+              row.status?.includes('Valid') ? 'text-rose-700' : 'text-slate-800'
+            }`}>
+              {row.status}
+            </span>
+            <div className="flex flex-wrap gap-1">
+              <Link
+                to={`/agent/orders/${row.orderId}`}
+                className="px-1.5 py-0.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded font-semibold inline-flex items-center space-x-0.5"
+              >
+                <span>Order Timeline</span>
+                <ExternalLink size={9} />
+              </Link>
+              {matchedSup && (
+                <Link
+                  to={`/agent/suppliers/${matchedSup.id}`}
+                  className="px-1.5 py-0.5 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded font-semibold inline-flex items-center space-x-0.5"
+                >
+                  <span>Supplier Log</span>
+                  <ExternalLink size={9} />
+                </Link>
+              )}
+              <Link
+                to="/agent/reports"
+                className="px-1.5 py-0.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded font-semibold inline-flex items-center space-x-0.5"
+              >
+                <span>Audit Report</span>
+                <ExternalLink size={9} />
+              </Link>
+            </div>
+          </div>
+        );
+      }
     },
     {
       header: 'Actions',
       className: 'text-right',
       render: (row) => (
-        <button
-          onClick={() => handleOpenResolve(row)}
-          className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
-        >
-          Investigate & Decide
-        </button>
+        <div className="flex items-center justify-end space-x-1.5">
+          <button
+            onClick={() => openComplaintComms(row, 'supplier')}
+            className="px-2 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            title="Notify Supplier via SMS or WhatsApp Web"
+          >
+            <MessageSquare size={12} />
+            <span>SMS / WA</span>
+          </button>
+          <button
+            onClick={() => handleOpenResolve(row)}
+            className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
+          >
+            Investigate & Decide
+          </button>
+        </div>
       )
     }
   ];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
@@ -131,12 +216,21 @@ export const ComplaintsList = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Scenario A: Valid complaints immediately remove the supplier's FPO and GI tags (Flow F15). Scenario B: Formal investigation without automatic tag penalty (Flow F25).
+            Scenario A valid complaints suspend FPO & GI listing tags (F15 Step 4) and record the outcome against the <strong>Supplier Record</strong>, <strong>Order Timeline</strong>, and <strong>Audit Reports</strong> (F15 Step 6).
           </p>
         </div>
       </div>
 
-      {/* Complaints Table */}
+      {/* Traceability Info Strip */}
+      <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center space-x-2">
+          <CheckCircle2 size={16} className="text-emerald-700 shrink-0" />
+          <span>
+            <strong>Where F15 Actions Are Recorded:</strong> (1) Catalogue Product Tags updated immediately • (2) Recorded on Supplier Profile &rarr; Complaints Log • (3) Logged on Order Fulfillment Timeline &bull; (4) Archived in Audit Reports (`/agent/reports`)
+          </span>
+        </div>
+      </div>
+
       <DataTable
         columns={columns}
         data={complaints}
@@ -172,7 +266,6 @@ export const ComplaintsList = () => {
             )}
           </div>
 
-          {/* Validation decision */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
               Investigation Verdict (Decision D18 / D29)
@@ -206,7 +299,7 @@ export const ComplaintsList = () => {
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-950 flex items-start space-x-2">
                 <ShieldAlert size={16} className="text-rose-600 shrink-0 mt-0.5" />
                 <p>
-                  <strong>Flow F15 Automatic Rule:</strong> Marking this Scenario A complaint as Valid will immediately <strong>remove FPO and GI tags</strong> from this supplier's catalogue listing to safeguard marketplace credibility.
+                  <strong>Flow F15 Rules (Steps 4 & 6):</strong> Marking this Scenario A complaint as Valid removes FPO & GI tags from the supplier's catalogue listing, records the violation against the Supplier & Order, and notifies the supplier via SMS/WhatsApp Web.
                 </p>
               </div>
             )}
@@ -251,11 +344,24 @@ export const ComplaintsList = () => {
               type="submit"
               className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-sm transition"
             >
-              Finalize Investigation Decision
+              Record Decision & Notify Supplier
             </button>
           </div>
         </form>
       </Modal>
+
+      <CommsDispatchModal
+        isOpen={commsConfig.isOpen}
+        onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
+        title={commsConfig.title}
+        subtitle={commsConfig.subtitle}
+        recipientName={commsConfig.recipientName}
+        recipientPhone={commsConfig.recipientPhone}
+        recipientRole={commsConfig.recipientRole}
+        defaultMessage={commsConfig.defaultMessage}
+        flowTag="F15/F25 Complaint Notice"
+        entityId={commsConfig.entityId}
+      />
     </div>
   );
 };

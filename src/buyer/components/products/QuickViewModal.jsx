@@ -11,15 +11,20 @@ import {
   Minus,
   Plus,
   ExternalLink,
-  Sparkles
+  Sparkles,
+  BellRing
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useBuyer } from '../../context/BuyerContext';
 import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
+import { NotifyMeModal } from './NotifyMeModal';
 
 export const QuickViewModal = ({ product, isOpen, onClose }) => {
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, cartItems = [], showToast } = useCart();
+  const { activeClient } = useBuyer();
   const [quantity, setQuantity] = useState(1);
+  const [isNotifyOpen, setIsNotifyOpen] = useState(false);
 
   if (!isOpen || !product) return null;
 
@@ -28,6 +33,9 @@ export const QuickViewModal = ({ product, isOpen, onClose }) => {
     ? Math.max(0, Number(rawQty))
     : Math.max(0, Number(product.totalStock || product.totalQuantity || 100) - Number(product.lockedQuantity || 0));
   const isOutOfStock = availableQty <= 0;
+  const inCartQty = cartItems.find(c => c.product.id === product.id)?.quantity || 0;
+  const maxAddable = Math.max(0, availableQty - inCartQty);
+  const atMaxLimit = quantity >= maxAddable;
 
   const displayImage = resolveProduceImage(product);
   const { price, mrp, savings, discountPercent } = computeProducePricing(product);
@@ -140,44 +148,76 @@ export const QuickViewModal = ({ product, isOpen, onClose }) => {
 
             {/* Quantity and Action Buttons */}
             <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">Quantity ({product.unit || 'KG'}):</span>
-                <div className="flex items-center border border-slate-300 rounded-xl bg-slate-50">
+              {isOutOfStock ? (
+                <div className="space-y-2.5">
+                  <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800 font-semibold">
+                    Currently Out of Stock (Rule B-P3 / C12). Request a restock alert to be notified by SMS/WhatsApp.
+                  </div>
                   <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="p-1.5 text-slate-600 hover:text-slate-900"
+                    type="button"
+                    onClick={() => setIsNotifyOpen(true)}
+                    className="w-full py-2.5 px-3 bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
                   >
-                    <Minus size={13} />
-                  </button>
-                  <span className="px-3 text-xs font-bold font-mono text-slate-800">{quantity}</span>
-                  <button
-                    onClick={() => setQuantity(Math.min(availableQty, quantity + 1))}
-                    className="p-1.5 text-slate-600 hover:text-slate-900"
-                    disabled={quantity >= availableQty}
-                  >
-                    <Plus size={13} />
+                    <BellRing size={14} />
+                    <span>Notify Me When Back in Stock</span>
                   </button>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-700 block">Quantity ({product.unit || 'KG'}):</span>
+                      {inCartQty > 0 && (
+                        <span className="text-[10px] text-amber-700 font-semibold">
+                          {inCartQty} in cart • Max addable: {maxAddable}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center border border-slate-300 rounded-xl bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        disabled={quantity <= 1}
+                        className="p-1.5 text-slate-600 hover:text-slate-900 disabled:opacity-30"
+                      >
+                        <Minus size={13} />
+                      </button>
+                      <span className="px-3 text-xs font-bold font-mono text-slate-800">{quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (atMaxLimit) {
+                            showToast(`System limit: Only ${availableQty} ${product.unit || 'KG'} available (${inCartQty} already in cart).`, 'warning');
+                            return;
+                          }
+                          setQuantity(Math.min(maxAddable, quantity + 1));
+                        }}
+                        aria-disabled={atMaxLimit}
+                        className={`p-1.5 transition ${atMaxLimit ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:text-slate-900'}`}
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  onClick={handleAdd}
-                  disabled={isOutOfStock}
-                  className="py-2.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
-                >
-                  <ShoppingCart size={14} />
-                  <span>Add to Cart</span>
-                </button>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      onClick={handleAdd}
+                      className="py-2.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
+                    >
+                      <ShoppingCart size={14} />
+                      <span>Add to Cart</span>
+                    </button>
 
-                <button
-                  onClick={handleBuyNow}
-                  disabled={isOutOfStock}
-                  className="py-2.5 px-3 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-xs transition"
-                >
-                  Buy Now
-                </button>
-              </div>
+                    <button
+                      onClick={handleBuyNow}
+                      className="py-2.5 px-3 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl shadow-xs transition"
+                    >
+                      Buy Now
+                    </button>
+                  </div>
+                </>
+              )}
 
               <button
                 onClick={() => {
@@ -193,6 +233,12 @@ export const QuickViewModal = ({ product, isOpen, onClose }) => {
           </div>
         </div>
       </div>
+
+      <NotifyMeModal
+        product={product}
+        isOpen={isNotifyOpen}
+        onClose={() => setIsNotifyOpen(false)}
+      />
     </div>
   );
 };

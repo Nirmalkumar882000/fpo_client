@@ -17,7 +17,7 @@ import { useApp } from '../../context/AppContext';
 
 export const Navbar = ({ isCollapsed }) => {
   const { user, logout, switchDemoRole } = useAuth();
-  const { fpo, showToast, reloadAll, orders, complaints } = useApp();
+  const { fpo, showToast, reloadAll, notifications = [] } = useApp();
   const navigate = useNavigate();
 
   const [showRoleMenu, setShowRoleMenu] = useState(false);
@@ -144,23 +144,39 @@ export const Navbar = ({ isCollapsed }) => {
           </button>
 
           {showNotifMenu && (
-            <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-xl shadow-xl py-2 z-50">
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-xl py-2 z-50">
               <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">Operational Alerts</span>
+                <span className="text-xs font-bold text-slate-800">SMS / WhatsApp & Operational Alerts</span>
                 <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-semibold">
-                  F01 Enabled
+                  {notifications.length} Dispatched
                 </span>
               </div>
-              <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 text-xs">
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
+                {notifications.slice(0, 8).map(n => (
+                  <div key={n.id} className="p-3 hover:bg-slate-50 transition">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-800">
+                        [{n.channel}] {n.recipientName || n.recipientRole}
+                      </span>
+                      <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">
+                        {n.flowTag}
+                      </span>
+                    </div>
+                    <p className="text-slate-500 text-[11px] mt-1 line-clamp-2 whitespace-pre-line">{n.message}</p>
+                    <span className="text-[10px] text-slate-400 mt-1 inline-block">
+                      {n.recipientPhone} • {new Date(n.timestamp).toLocaleTimeString()}
+                    </span>
+                  </div>
+                ))}
                 <div className="p-3 hover:bg-slate-50 transition cursor-pointer" onClick={() => navigate('/agent/orders')}>
-                  <p className="font-semibold text-slate-800">New Scenario A Order #VB-ORD-9021</p>
+                  <p className="font-semibold text-slate-800">Scenario A Order #VB-ORD-9021</p>
                   <p className="text-slate-500 text-[11px] mt-0.5">100 KG Udangudi Karupatti. Stock locked at supplier site.</p>
-                  <span className="text-[10px] text-emerald-600 mt-1 inline-block">10 mins ago</span>
+                  <span className="text-[10px] text-emerald-600 mt-1 inline-block">Live Sync</span>
                 </div>
                 <div className="p-3 hover:bg-slate-50 transition cursor-pointer" onClick={() => navigate('/agent/offers')}>
-                  <p className="font-semibold text-slate-800">Price Negotiation Pending</p>
-                  <p className="text-slate-500 text-[11px] mt-0.5">Offer #OFF-2026-003 for Erode Turmeric awaiting agreement.</p>
-                  <span className="text-[10px] text-amber-600 mt-1 inline-block">1 hour ago</span>
+                  <p className="font-semibold text-slate-800">Price Negotiation Queue</p>
+                  <p className="text-slate-500 text-[11px] mt-0.5">Review incoming supplier offers & SMS confirmations (F03).</p>
+                  <span className="text-[10px] text-amber-600 mt-1 inline-block">Ready</span>
                 </div>
               </div>
             </div>

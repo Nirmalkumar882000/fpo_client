@@ -145,11 +145,25 @@ export const Invoices = () => {
                 </table>
               </div>
 
-              <div className="flex justify-between items-baseline pt-2">
-                <span className="text-slate-500">Payment Mode: {selectedOrder.paymentMode}</span>
-                <span className="text-base font-extrabold text-emerald-950">
-                  Total: ₹{selectedOrder.grandTotal?.toLocaleString()}
-                </span>
+              <div className="pt-3 border-t border-slate-200 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-600">
+                  <span>Items Subtotal:</span>
+                  <span className="font-semibold">₹{(selectedOrder.itemsSubtotal || selectedOrder.subtotal || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Delivery Charges:</span>
+                  <span className="font-semibold">₹{(selectedOrder.deliveryCharges || selectedOrder.deliveryFee || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Applicable GST ({selectedOrder.gstRate || 0}%):</span>
+                  <span className="font-semibold">₹{(selectedOrder.gstAmount || 0).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between items-baseline pt-2 border-t border-slate-200">
+                  <span className="text-slate-500">Payment Mode: {selectedOrder.paymentMode}</span>
+                  <span className="text-base font-extrabold text-emerald-950">
+                    Grand Total: ₹{selectedOrder.grandTotal?.toLocaleString()}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

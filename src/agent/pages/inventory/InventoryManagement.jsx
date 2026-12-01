@@ -1,24 +1,63 @@
 import React, { useState } from 'react';
 import {
   Warehouse,
-  Package,
   Lock,
-  CheckCircle,
-  AlertTriangle,
   MapPin,
-  TrendingUp,
+  CheckCircle2,
+  AlertTriangle,
+  MessageSquare,
   Sliders,
-  RefreshCw,
-  Eye,
-  ShieldCheck
+  BellRing,
+  PackagePlus,
+  Send
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { buildStockLockRequestMessage, buildRestockNotifyBuyerMessage } from '../../../shared/utils/communicationService';
 
 export const InventoryManagement = () => {
-  const { inventory, fpo, showToast } = useApp();
-  const [activeTab, setActiveTab] = useState('Scenario A'); // Scenario A vs Scenario B
+  const {
+    inventory,
+    products = [],
+    suppliers,
+    fpo,
+    stockRequests = [],
+    confirmSupplierStockLock,
+    fulfillStockRequestAndRestock,
+    updateStockRequestStatus
+  } = useApp();
+  const pendingRequestsCount = stockRequests.filter(r => r.status === 'Pending' || r.status === 'ETA Shared').length;
+  const [activeTab, setActiveTab] = useState('Scenario A');
+
+  // F05 Decision 03 Modal (How supplier confirms to lock stock for FPO)
+  const [selectedInv, setSelectedInv] = useState(null);
+  const [isLockModalOpen, setIsLockModalOpen] = useState(false);
+  const [isFullHeld, setIsFullHeld] = useState(true);
+  const [revisedQty, setRevisedQty] = useState(0);
+  const [confirmChannel, setConfirmChannel] = useState('SMS Reply Confirm');
+  const [lockNotes, setLockNotes] = useState('');
+
+  // C12 Buyer Stock Request Restock Modal
+  const [selectedStockReq, setSelectedStockReq] = useState(null);
+  const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
+  const [restockQty, setRestockQty] = useState(50);
+  const [restockNote, setRestockNote] = useState('');
+  const [etaDateInput, setEtaDateInput] = useState('');
+
+  // SMS / WhatsApp Web Confirmation Modal (Supplier or Buyer)
+  const [commsConfig, setCommsConfig] = useState({
+    isOpen: false,
+    title: '',
+    subtitle: '',
+    recipientName: '',
+    recipientPhone: '',
+    recipientRole: 'Supplier',
+    defaultMessage: '',
+    flowTag: 'F05 Stock Lock Request',
+    entityId: ''
+  });
 
   const supplierStock = inventory.filter(i => i.scenario === 'Scenario A');
   const fpoWarehouseStock = inventory.filter(i => i.scenario === 'Scenario B');
@@ -28,6 +67,105 @@ export const InventoryManagement = () => {
   const totalAvailable = currentTabItems.reduce((acc, curr) => acc + (Number(curr.availableQuantity) || 0), 0);
   const totalLocked = currentTabItems.reduce((acc, curr) => acc + (Number(curr.lockedQuantity) || 0), 0);
   const totalSold = currentTabItems.reduce((acc, curr) => acc + (Number(curr.soldQuantity) || 0), 0);
+
+  const handleOpenLockConfirmModal = (inv) => {
+    setSelectedInv(inv);
+    setIsFullHeld(true);
+    setRevisedQty(inv.totalStock || inv.availableQuantity || 0);
+    setConfirmChannel('SMS Reply Confirm');
+    setLockNotes('');
+    setIsLockModalOpen(true);
+  };
+
+  const handleSaveStockLock = (e) => {
+    e.preventDefault();
+    if (!selectedInv) return;
+    confirmSupplierStockLock(selectedInv.id, {
+      isFullQuantityHeld: isFullHeld,
+      confirmedQuantity: revisedQty,
+      confirmationChannel: confirmChannel,
+      notes: lockNotes
+    });
+    setIsLockModalOpen(false);
+  };
+
+  const handleOpenStockCheckComms = (inv) => {
+    const supplier = suppliers.find(s => s.id === inv.supplierId || s.name === inv.supplierName);
+    setCommsConfig({
+      isOpen: true,
+      title: `F05 Decision 03: Request Stock Lock Confirmation`,
+      subtitle: `${inv.productName} • Supplier: ${inv.supplierName}`,
+      recipientName: inv.supplierName,
+      recipientPhone: supplier?.mobile || '+91 94431 82740',
+      recipientRole: 'Supplier',
+      defaultMessage: buildStockLockRequestMessage({
+        inventoryItem: inv,
+        supplier,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      flowTag: 'F05 Stock Lock Request',
+      entityId: inv.id
+    });
+  };
+
+  const handleOpenRestockModal = (req) => {
+    setSelectedStockReq(req);
+    setRestockQty(Math.max(Number(req.requestedQuantity) || 25, 50));
+    setRestockNote('');
+    setIsRestockModalOpen(true);
+  };
+
+  const handleConfirmRestockAndNotify = (e) => {
+    e.preventDefault();
+    if (!selectedStockReq) return;
+    const res = fulfillStockRequestAndRestock(selectedStockReq.id, {
+      restockQuantity: restockQty,
+      notes: restockNote
+    });
+    setIsRestockModalOpen(false);
+    if (res) {
+      setCommsConfig({
+        isOpen: true,
+        title: `Notify Buyer: Back in Stock (${selectedStockReq.id})`,
+        subtitle: `Buyer: ${selectedStockReq.buyerBusinessName || selectedStockReq.buyerName} • Preferred: ${selectedStockReq.preferredChannel}`,
+        recipientName: selectedStockReq.buyerBusinessName || selectedStockReq.buyerName,
+        recipientPhone: selectedStockReq.buyerPhone,
+        recipientRole: 'Buyer',
+        defaultMessage: buildRestockNotifyBuyerMessage({
+          request: selectedStockReq,
+          product: res.product || products.find(p => p.id === selectedStockReq.productId),
+          mode: 'restocked',
+          restockedQty: restockQty,
+          customNote: restockNote,
+          fpoName: fpo?.shortTitle || fpo?.name
+        }),
+        flowTag: 'C12 Buyer Restock Alert',
+        entityId: selectedStockReq.id
+      });
+    }
+  };
+
+  const handleSendEtaComms = (req) => {
+    const suggestedEta = etaDateInput || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString('en-IN');
+    updateStockRequestStatus(req.id, { status: 'ETA Shared', etaDate: suggestedEta, notes: 'Agent shared harvest ETA' });
+    setCommsConfig({
+      isOpen: true,
+      title: `Share Harvest ETA with Buyer (${req.id})`,
+      subtitle: `${req.productName} • Buyer: ${req.buyerBusinessName || req.buyerName}`,
+      recipientName: req.buyerBusinessName || req.buyerName,
+      recipientPhone: req.buyerPhone,
+      recipientRole: 'Buyer',
+      defaultMessage: buildRestockNotifyBuyerMessage({
+        request: req,
+        product: products.find(p => p.id === req.productId),
+        mode: 'eta',
+        etaDate: suggestedEta,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      flowTag: 'C12 Buyer ETA Update',
+      entityId: req.id
+    });
+  };
 
   const columnsScenarioA = [
     {
@@ -54,7 +192,7 @@ export const InventoryManagement = () => {
       )
     },
     {
-      header: 'Agreed Supplier Price',
+      header: 'Agreed Price',
       accessor: 'agreedSupplierPrice',
       render: (row) => (
         <span className="font-bold text-emerald-900 text-xs">
@@ -80,27 +218,49 @@ export const InventoryManagement = () => {
       )
     },
     {
-      header: 'Ownership',
-      accessor: 'ownership',
-      render: () => (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
-          Supplier Owned
-        </span>
-      )
+      header: 'Supplier Stock Lock (F05 D07)',
+      accessor: 'supplierLockStatus',
+      render: (row) => {
+        const status = row.supplierLockStatus || 'Confirmed & Locked by Supplier';
+        const isPending = status.toLowerCase().includes('pending');
+        return (
+          <div className="space-y-0.5">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-block ${
+              isPending
+                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            }`}>
+              {status}
+            </span>
+            {row.confirmationChannel && (
+              <p className="text-[10px] text-slate-400">Via: {row.confirmationChannel}</p>
+            )}
+          </div>
+        );
+      }
     },
     {
-      header: 'Stock Status',
-      accessor: 'stockStatus',
+      header: 'F05 Confirmation Actions',
+      className: 'text-right',
       render: (row) => (
-        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-          row.availableQuantity === 0
-            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-            : row.availableQuantity < 50
-            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-        }`}>
-          {row.availableQuantity === 0 ? 'Zero Quantity (Hidden from Buyer)' : row.stockStatus}
-        </span>
+        <div className="flex items-center justify-end space-x-1.5">
+          <button
+            onClick={() => handleOpenStockCheckComms(row)}
+            className="px-2.5 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            title="Send Stock Lock Verification via SMS or WhatsApp Web"
+          >
+            <MessageSquare size={12} />
+            <span>Ask SMS/WA</span>
+          </button>
+          <button
+            onClick={() => handleOpenLockConfirmModal(row)}
+            className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            title="Confirm Supplier Holds Full Qty or Adjust (F05 Decision 03)"
+          >
+            <Lock size={12} />
+            <span>Lock / Adjust</span>
+          </button>
+        </div>
       )
     }
   ];
@@ -181,7 +341,6 @@ export const InventoryManagement = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
@@ -191,77 +350,370 @@ export const InventoryManagement = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Strict physical and financial segregation between Supplier-Site Stock (Scenario A) and FPO Central Warehouse Stock (Scenario B).
+            Scenario A supplier-site stock lock confirmation (F05 Decision 03 / C05) vs Scenario B FPO Central Warehouse stock (F19).
           </p>
         </div>
 
-        {/* Tab Toggle */}
-        <div className="flex items-center p-1 bg-slate-200/80 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/80 rounded-xl">
           <button
             onClick={() => setActiveTab('Scenario A')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
               activeTab === 'Scenario A'
                 ? 'bg-white text-emerald-800 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <MapPin size={14} />
-            <span>Scenario A: Supplier Site Inventory ({supplierStock.length})</span>
+            <span>Scenario A: Supplier Site ({supplierStock.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('Scenario B')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
               activeTab === 'Scenario B'
                 ? 'bg-white text-sky-800 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Warehouse size={14} />
-            <span>Scenario B: FPO Warehouse Stock ({fpoWarehouseStock.length})</span>
+            <span>Scenario B: FPO Warehouse ({fpoWarehouseStock.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('Stock Requests')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
+              activeTab === 'Stock Requests'
+                ? 'bg-white text-amber-800 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <BellRing size={14} />
+            <span>Buyer "Notify Me" Requests ({stockRequests.length})</span>
+            {pendingRequestsCount > 0 && (
+              <span className="px-1.5 py-0.2 bg-amber-500 text-slate-950 rounded-full text-[10px] font-extrabold">
+                {pendingRequestsCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Summary Banner */}
-      <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
-        activeTab === 'Scenario A'
-          ? 'bg-emerald-50/70 border-emerald-200'
-          : 'bg-sky-50/70 border-sky-200'
-      }`}>
-        <div className="space-y-0.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            {activeTab === 'Scenario A' ? 'Commission Model Storage Rules' : 'Direct Procurement Storage Rules'}
-          </span>
-          <p className="text-xs font-semibold text-slate-800">
-            {activeTab === 'Scenario A'
-              ? 'Ownership remains with the supplier. Goods sit at farm location until buyer delivery or pickup. Zero stock items are automatically hidden from Buyer Portal.'
-              : 'Ownership belongs to FPO. Produce was inspected upon mobile pickup/receiving. Zero stock items remain visible in Buyer Portal as Out of Stock with ordering blocked.'}
-          </p>
-        </div>
+      {activeTab === 'Stock Requests' ? (
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl border bg-amber-50/70 border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                C12 Buyer Restock Handling Workflow
+              </span>
+              <p className="text-xs font-semibold text-slate-800">
+                Incoming "Notify Me" asks from buyers on Out-of-Stock items. Restock warehouse quantity and immediately dispatch WhatsApp Web / SMS alerts.
+              </p>
+            </div>
+            <div className="text-right shrink-0">
+              <span className="text-[10px] uppercase font-bold text-amber-700 block">Pending Buyer Asks</span>
+              <span className="text-lg font-extrabold text-amber-900">{pendingRequestsCount} Active</span>
+            </div>
+          </div>
 
-        <div className="flex items-center space-x-4 text-xs font-semibold">
-          <div className="text-right">
-            <span className="text-slate-400 block text-[10px]">Total Available</span>
-            <span className="font-bold text-slate-900 text-sm">{totalAvailable} Units</span>
-          </div>
-          <div className="text-right">
-            <span className="text-slate-400 block text-[10px]">Currently Locked</span>
-            <span className="font-bold text-amber-700 text-sm">{totalLocked} Units</span>
-          </div>
-          <div className="text-right">
-            <span className="text-slate-400 block text-[10px]">Total Sold</span>
-            <span className="font-bold text-emerald-800 text-sm">{totalSold} Units</span>
-          </div>
-        </div>
-      </div>
+          {stockRequests.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+              <BellRing size={28} className="mx-auto text-slate-300" />
+              <h3 className="text-sm font-bold text-slate-800">No Buyer Out-of-Stock Requests Yet</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                When a buyer clicks "Notify Me" on an out-of-stock Scenario B item in the Buyer Portal, their request appears here for restocking & notification.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {stockRequests.map(req => (
+                <div
+                  key={req.id}
+                  className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold text-xs text-slate-800">{req.id}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        req.status === 'Restocked & Notified'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : req.status === 'ETA Shared'
+                            ? 'bg-sky-100 text-sky-800'
+                            : 'bg-amber-100 text-amber-900'
+                      }`}>
+                        {req.status}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(req.requestedAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <h4 className="font-extrabold text-sm text-slate-900">{req.productName}</h4>
+                    <p className="text-xs text-slate-600">
+                      Buyer: <strong>{req.buyerBusinessName || req.buyerName}</strong> • Phone:{' '}
+                      <span className="font-mono">{req.buyerPhone}</span> • Channel:{' '}
+                      <strong>{req.preferredChannel}</strong>
+                    </p>
+                    <p className="text-xs text-emerald-800 font-semibold">
+                      Requested Quantity: {req.requestedQuantity} {req.unit}
+                      {req.neededByDate && ` • Needed By: ${req.neededByDate}`}
+                      {req.notes && ` • Note: "${req.notes}"`}
+                    </p>
+                  </div>
 
-      {/* Inventory Table */}
-      <DataTable
-        columns={activeTab === 'Scenario A' ? columnsScenarioA : columnsScenarioB}
-        data={currentTabItems}
-        searchPlaceholder={`Search ${activeTab} inventory...`}
-        filterKey="stockStatus"
-        filterOptions={['In Stock', 'Out of Stock']}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {req.status !== 'Restocked & Notified' && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenRestockModal(req)}
+                        className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-xs flex items-center space-x-1.5"
+                      >
+                        <PackagePlus size={14} />
+                        <span>Restock & Notify Buyer (SMS/WA)</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSendEtaComms(req)}
+                      className="px-3 py-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold rounded-xl flex items-center space-x-1.5"
+                    >
+                      <Send size={13} />
+                      <span>{req.status === 'Restocked & Notified' ? 'Resend Stock Alert' : 'Send ETA (SMS/WA)'}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Summary Banner */}
+          <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+            activeTab === 'Scenario A'
+              ? 'bg-emerald-50/70 border-emerald-200'
+              : 'bg-sky-50/70 border-sky-200'
+          }`}>
+            <div className="space-y-0.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                {activeTab === 'Scenario A' ? 'F05 Decision 03 & C05: Supplier Stock Lock Protocol' : 'Direct Procurement Storage Rules'}
+              </span>
+              <p className="text-xs font-semibold text-slate-800">
+                {activeTab === 'Scenario A'
+                  ? 'Goods remain at supplier site. Suppliers confirm stock lock via SMS/WhatsApp/Portal before listing; any local on-farm variance adjusts Buyer Portal availability.'
+                  : 'Ownership belongs to FPO. Produce was inspected upon mobile pickup/receiving. Zero stock items remain visible in Buyer Portal as Out of Stock with ordering blocked.'}
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-4 text-xs font-semibold shrink-0">
+              <div className="text-right">
+                <span className="text-slate-400 block text-[10px]">Total Available</span>
+                <span className="font-bold text-slate-900 text-sm">{totalAvailable} Units</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 block text-[10px]">Currently Locked</span>
+                <span className="font-bold text-amber-700 text-sm">{totalLocked} Units</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 block text-[10px]">Total Sold</span>
+                <span className="font-bold text-emerald-800 text-sm">{totalSold} Units</span>
+              </div>
+            </div>
+          </div>
+
+          <DataTable
+            columns={activeTab === 'Scenario A' ? columnsScenarioA : columnsScenarioB}
+            data={currentTabItems}
+            searchPlaceholder={`Search ${activeTab} inventory...`}
+            filterKey="stockStatus"
+            filterOptions={['In Stock', 'Out of Stock']}
+          />
+        </>
+      )}
+
+      {/* F05 Decision 03 Modal: Supplier Stock Lock & Quantity Verification */}
+      <Modal
+        isOpen={isLockModalOpen}
+        onClose={() => setIsLockModalOpen(false)}
+        title="F05 Decision 03 (C05): Supplier Stock Lock Confirmation"
+        subtitle={`${selectedInv?.productName} • Supplier: ${selectedInv?.supplierName}`}
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleSaveStockLock} className="space-y-4 text-xs">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+            <div className="flex justify-between">
+              <span className="text-slate-500">QC Accepted Total Qty:</span>
+              <strong className="text-slate-900">{selectedInv?.totalStock} {selectedInv?.unit}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Order Locked Qty:</span>
+              <strong className="text-amber-700">{selectedInv?.lockedQuantity || 0} {selectedInv?.unit}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Current Buyer-Available Pool:</span>
+              <strong className="text-emerald-800">{selectedInv?.availableQuantity} {selectedInv?.unit}</strong>
+            </div>
+          </div>
+
+          {/* Decision D07 */}
+          <div className="space-y-2">
+            <label className="block font-bold text-slate-800 uppercase tracking-wider">
+              Decision D07 (F05 Step 3): Is the supplier still holding & locking the full quantity?
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFullHeld(true);
+                  setRevisedQty(selectedInv?.totalStock || 0);
+                }}
+                className={`p-3 rounded-xl border-2 text-left transition ${
+                  isFullHeld
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <span className="font-bold flex items-center space-x-1">
+                  <CheckCircle2 size={14} />
+                  <span>Yes: Full Qty Locked</span>
+                </span>
+                <span className="text-[10px] text-slate-500 block mt-0.5">
+                  Supplier confirmed full {selectedInv?.totalStock} {selectedInv?.unit} reserved for FPO.
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsFullHeld(false)}
+                className={`p-3 rounded-xl border-2 text-left transition ${
+                  !isFullHeld
+                    ? 'border-amber-600 bg-amber-50 text-amber-950'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <span className="font-bold flex items-center space-x-1">
+                  <AlertTriangle size={14} />
+                  <span>No: Correct Quantity</span>
+                </span>
+                <span className="text-[10px] text-slate-500 block mt-0.5">
+                  Shrinkage or local sale occurred; update available qty before listing.
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {!isFullHeld && (
+            <div>
+              <label className="block font-bold text-amber-900 mb-1">
+                Corrected Total Quantity Still Held at Farm ({selectedInv?.unit})
+              </label>
+              <input
+                type="number"
+                required
+                min={selectedInv?.lockedQuantity || 0}
+                value={revisedQty}
+                onChange={(e) => setRevisedQty(Number(e.target.value))}
+                className="w-full px-3.5 py-2 bg-amber-50 border border-amber-300 rounded-xl text-sm font-bold text-slate-900"
+              />
+              <span className="text-[10px] text-slate-500 mt-1 block">
+                New Buyer Portal available quantity will sync to: <strong>{Math.max(0, revisedQty - (selectedInv?.lockedQuantity || 0))} {selectedInv?.unit}</strong>
+              </span>
+            </div>
+          )}
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">How Supplier Confirmed Stock Lock (C05)</label>
+            <select
+              value={confirmChannel}
+              onChange={(e) => setConfirmChannel(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+            >
+              <option value="SMS Reply Confirm">SMS Reply Confirmation ("LOCK YES")</option>
+              <option value="WhatsApp Confirmation">WhatsApp Web Supplier Confirmation</option>
+              <option value="FPO Verification Call">FPO Staff Verification Call</option>
+              <option value="Supplier Portal Self-Update">Supplier Self-Service Update</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Audit Notes</label>
+            <input
+              type="text"
+              value={lockNotes}
+              onChange={(e) => setLockNotes(e.target.value)}
+              placeholder="e.g. Supplier confirmed stock sealed in cool shed for Buyer Portal."
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+            <button type="button" onClick={() => setIsLockModalOpen(false)} className="px-4 py-2 text-slate-600 rounded-xl">
+              Cancel
+            </button>
+            <button type="submit" className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs">
+              {isFullHeld ? 'Confirm & Lock Full Stock' : 'Update & Sync Stock Quantity'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isRestockModalOpen}
+        onClose={() => setIsRestockModalOpen(false)}
+        title="Restock Produce & Notify Buyer (C12)"
+        subtitle={`${selectedStockReq?.productName} • Buyer Request: ${selectedStockReq?.id}`}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleConfirmRestockAndNotify} className="space-y-4 text-xs">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
+            <p className="font-bold text-emerald-950">
+              Buyer Requested: {selectedStockReq?.requestedQuantity} {selectedStockReq?.unit}
+            </p>
+            <p className="text-emerald-800">
+              Submitting updates BOTH Warehouse Inventory & live Buyer Portal stock count, then opens WhatsApp Web / SMS alert to notify {selectedStockReq?.buyerBusinessName || selectedStockReq?.buyerName}.
+            </p>
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">
+              Add Fresh Available Quantity ({selectedStockReq?.unit || 'KG'}) *
+            </label>
+            <input
+              type="number"
+              min="1"
+              required
+              value={restockQty}
+              onChange={(e) => setRestockQty(e.target.value)}
+              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold font-mono"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Batch / Harvest Note for Buyer</label>
+            <input
+              type="text"
+              value={restockNote}
+              onChange={(e) => setRestockNote(e.target.value)}
+              placeholder="e.g. Fresh FPO harvest arrived at Udumalpet Hub, Grade A certified."
+              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+            />
+          </div>
+          <div className="flex justify-end space-x-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={() => setIsRestockModalOpen(false)} className="px-4 py-2 text-slate-600 rounded-xl">
+              Cancel
+            </button>
+            <button type="submit" className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl">
+              Restock & Open Buyer Alert
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <CommsDispatchModal
+        isOpen={commsConfig.isOpen}
+        onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
+        title={commsConfig.title}
+        subtitle={commsConfig.subtitle}
+        recipientName={commsConfig.recipientName}
+        recipientPhone={commsConfig.recipientPhone}
+        recipientRole={commsConfig.recipientRole}
+        defaultMessage={commsConfig.defaultMessage}
+        flowTag={commsConfig.flowTag}
+        entityId={commsConfig.entityId}
       />
     </div>
   );

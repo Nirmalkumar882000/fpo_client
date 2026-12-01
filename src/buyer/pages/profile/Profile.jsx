@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   User, MapPin, Phone, Mail, Plus, CheckCircle2, Building2, 
-  CreditCard, ShieldCheck, ArrowRightLeft, Briefcase, Award 
+  CreditCard, ShieldCheck, ArrowRightLeft, Briefcase, Award, BellRing, Layers
 } from 'lucide-react';
 import { useBuyerAuth } from '../../context/AuthContext';
 import { useBuyer } from '../../context/BuyerContext';
+import { computeClientCreditSummary, isWholesaleClient, WHOLESALE_SLABS } from '../../../shared/utils/wholesaleEngine';
 
 export const Profile = () => {
   const { user } = useBuyerAuth();
-  const { addresses, saveAddress, clients = [], activeClient, switchClient } = useBuyer();
+  const { addresses, saveAddress, clients = [], activeClient, switchClient, orders = [], stockRequests = [] } = useBuyer();
+
+  const creditSummary = computeClientCreditSummary(activeClient, orders);
+  const isWholesale = isWholesaleClient(activeClient);
+  const myStockRequests = stockRequests.filter(r => !activeClient?.id || r.clientId === activeClient.id);
 
   const [newAddr, setNewAddr] = useState({
     name: activeClient?.name || user?.name || '',
@@ -80,25 +86,50 @@ export const Profile = () => {
           </div>
         </div>
 
-        {/* Client KPI Tiles */}
+        {/* Client KPI Tiles (Live Synced with Wholesale Orders & Credit Ledger) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-emerald-700/40 text-xs">
           <div className="bg-white/5 rounded-xl p-2.5">
             <span className="text-emerald-300 text-[10px] block font-semibold">Account Category</span>
             <span className="font-bold">{activeClient?.type || 'Wholesale Buyer'}</span>
           </div>
           <div className="bg-white/5 rounded-xl p-2.5">
-            <span className="text-emerald-300 text-[10px] block font-semibold">Credit Limit</span>
-            <span className="font-bold">₹{(activeClient?.creditLimit || 200000).toLocaleString('en-IN')}</span>
+            <span className="text-emerald-300 text-[10px] block font-semibold">Available Credit / Limit</span>
+            <span className="font-bold">
+              ₹{creditSummary.availableCredit.toLocaleString('en-IN')} / ₹{creditSummary.creditLimit.toLocaleString('en-IN')}
+            </span>
           </div>
           <div className="bg-white/5 rounded-xl p-2.5">
-            <span className="text-emerald-300 text-[10px] block font-semibold">Completed Orders</span>
-            <span className="font-bold">{activeClient?.ordersCount || 8} Orders</span>
+            <span className="text-emerald-300 text-[10px] block font-semibold">Completed / Active Orders</span>
+            <span className="font-bold">{creditSummary.liveOrdersCount} Orders</span>
           </div>
           <div className="bg-white/5 rounded-xl p-2.5">
             <span className="text-emerald-300 text-[10px] block font-semibold">Lifetime FPO Procurement</span>
-            <span className="font-bold">₹{(activeClient?.lifetimeSpend || 142500).toLocaleString('en-IN')}</span>
+            <span className="font-bold">₹{creditSummary.liveLifetimeSpend.toLocaleString('en-IN')}</span>
           </div>
         </div>
+
+        {/* Wholesale Credit Utilization Progress Bar */}
+        {isWholesale && creditSummary.creditLimit > 0 && (
+          <div className="bg-emerald-950/60 border border-emerald-700/50 rounded-2xl p-3 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-emerald-200">
+                Wholesale Net-30 Credit Utilization: {creditSummary.utilizationPercent}% Used
+                {creditSummary.usedCredit > 0 && ` (Pending Dues: ₹${creditSummary.usedCredit.toLocaleString('en-IN')})`}
+              </span>
+              <span className="font-bold text-amber-300">
+                Slabs Active: 25+ (-5%) • 50+ (-8%) • 100+ (-12%)
+              </span>
+            </div>
+            <div className="w-full h-2 bg-emerald-900 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  creditSummary.utilizationPercent > 80 ? 'bg-amber-400' : 'bg-emerald-400'
+                }`}
+                style={{ width: `${creditSummary.utilizationPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -235,6 +266,79 @@ export const Profile = () => {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Buyer Out-of-Stock Notify Me Requests (C12) & Wholesale Trade Benefits */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center space-x-2">
+              <BellRing size={16} className="text-amber-600" />
+              <h3 className="font-bold text-slate-900 text-sm">My Restock Alerts ("Notify Me" / C12)</h3>
+            </div>
+            <span className="text-[11px] font-bold bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full">
+              {myStockRequests.length} Requests
+            </span>
+          </div>
+
+          {myStockRequests.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No out-of-stock requests submitted yet. Click "Notify Me" on any out-of-stock produce card to alert our Agent desk.
+            </p>
+          ) : (
+            <div className="space-y-2.5 max-h-64 overflow-y-auto">
+              {myStockRequests.map(req => (
+                <div key={req.id} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs flex items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <span className="font-mono font-bold text-slate-700">{req.id}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        req.status === 'Restocked & Notified'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : req.status === 'ETA Shared'
+                            ? 'bg-sky-100 text-sky-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {req.status}
+                      </span>
+                    </div>
+                    <p className="font-bold text-slate-900 mt-0.5">{req.productName}</p>
+                    <p className="text-[11px] text-slate-500">
+                      Asked: {req.requestedQuantity} {req.unit} • Channel: {req.preferredChannel}
+                      {req.etaDate ? ` • ETA: ${req.etaDate}` : ''}
+                    </p>
+                  </div>
+                  {req.status === 'Restocked & Notified' && (
+                    <Link
+                      to={`/buyer/product/${req.productId}`}
+                      className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-[11px] shrink-0"
+                    >
+                      Order Now →
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="flex items-center space-x-2 border-b border-slate-100 pb-3">
+            <Layers size={16} className="text-indigo-700" />
+            <h3 className="font-bold text-slate-900 text-sm">B2B Wholesale Pricing & Credit Terms</h3>
+          </div>
+          <div className="space-y-2 text-xs">
+            {WHOLESALE_SLABS.slice().reverse().map(slab => (
+              <div key={slab.minQty} className="flex items-center justify-between p-2.5 bg-indigo-50/50 border border-indigo-100 rounded-xl">
+                <span className="font-semibold text-slate-800">{slab.label}</span>
+                <span className="font-extrabold text-indigo-800">{slab.badge}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Wholesale accounts receive automatic volume discounts across all agricultural produce in the cart, GST-compliant B2B tax invoices, and optional Net-30 FPO credit settlement.
+          </p>
         </div>
       </div>
     </div>

@@ -5,26 +5,41 @@
  */
 
 export const AUTHENTIC_PRODUCE_IMAGES = {
-  KARUPATTI: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80', // Dark pure palm jaggery blocks
-  PANANGARKANDU: 'https://images.unsplash.com/photo-1587132137056-bfbf0166836e?auto=format&fit=crop&w=800&q=80', // Sun-crystallized palm candy
-  TENDER_COCONUT: 'https://images.unsplash.com/photo-1544378730-8b5104b18790?auto=format&fit=crop&w=800&q=80', // Fresh Pollachi tender coconut
-  NUNGU: 'https://images.unsplash.com/photo-1618897996318-5a901fa6ca71?auto=format&fit=crop&w=800&q=80', // Fresh Palmyra Ice Apple (Tadgola)
-  TURMERIC: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=800&q=80', // Erode GI cured golden turmeric fingers
-  MILLETS: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80', // Desi Chettinad Pearl Millet (Kambu)
-  COCONUT_OIL: 'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=800&q=80', // Virgin cold-pressed coconut oil
-  PALM_BASKET: 'https://images.unsplash.com/photo-1590736969955-71cc94801759?auto=format&fit=crop&w=800&q=80', // Hand-woven palmyra frond storage baskets
-  NEERA_SYRUP: 'https://images.unsplash.com/photo-1589733955941-5eeaf752f6dd?auto=format&fit=crop&w=800&q=80', // Clarified Padaneer / Palm Neera nectar
-  RED_BANANA: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=800&q=80', // Organic Sevvazhai native red banana
-  GARLIC: 'https://images.unsplash.com/photo-1584947920409-e1f40d861d84?auto=format&fit=crop&w=800&q=80' // Kodaikanal Hill Garlic
+  KARUPATTI: 'https://commons.wikimedia.org/wiki/Special:FilePath/Organic_palm_jaggery.jpg?width=800', // Dark pure palm jaggery blocks
+  PANANGARKANDU: 'https://commons.wikimedia.org/wiki/Special:FilePath/Palm_Jaggery.JPG?width=800', // Natural palm sugar candy / Karupatti crystals
+  TENDER_COCONUT: 'https://commons.wikimedia.org/wiki/Special:FilePath/Tender_coconut_1.jpg?width=800', // Fresh Pollachi tender coconut
+  NUNGU: 'https://commons.wikimedia.org/wiki/Special:FilePath/NUNGU_-_Palmyra_Fruit.jpg?width=800', // Fresh Palmyra Ice Apple (Tadgola)
+  TURMERIC: 'https://commons.wikimedia.org/wiki/Special:FilePath/Turmeric_rhizome.jpg?width=800', // Erode GI cured golden turmeric fingers
+  MILLETS: 'https://commons.wikimedia.org/wiki/Special:FilePath/Pearl_millet_grain.jpg?width=800', // Desi Chettinad Pearl Millet (Kambu)
+  COCONUT_OIL: 'https://commons.wikimedia.org/wiki/Special:FilePath/Coconut_and_oil.jpg?width=800', // Virgin cold-pressed coconut oil
+  PALM_BASKET: 'https://commons.wikimedia.org/wiki/Special:FilePath/Making_of_bamboo_and_palm_leaf_handicarft_products.jpg?width=800', // Hand-woven palmyra frond storage baskets
+  NEERA_SYRUP: 'https://commons.wikimedia.org/wiki/Special:FilePath/Palm_Jaggery.JPG?width=800', // Clarified Padaneer / Palm Neera nectar
+  RED_BANANA: 'https://commons.wikimedia.org/wiki/Special:FilePath/Red_bananas.jpg?width=800', // Organic Sevvazhai native red banana
+  GARLIC: 'https://commons.wikimedia.org/wiki/Special:FilePath/Garlic_Bulbs.jpg?width=800' // Kodaikanal Hill Garlic
 };
 
-// Known placeholder patterns from legacy runs
+// Known placeholder patterns from legacy runs (forest canopy, broccoli, wrist watch, mismatched drinks)
 const FORBIDDEN_IMAGE_PATTERNS = [
   'photo-1615485290382-791b8f91',
+  'photo-1615485290382-441e4d049cb5',
   'photo-1615485500704', // Old celery/broccoli
   'photo-1618160702438', // Wrist watch
   'photo-1553279768',     // Generic mango
   'photo-1511497584788', // Aerial forest canopy
+  'photo-1608686207856', // Aerial forest canopy (legacy PROD-A01)
+  'photo-1589301760014', // Broccoli placeholder (legacy PROD-A02)
+  'photo-1590736969955', // Wrist watch placeholder (legacy PROD-B03)
+  'photo-1546548970',    // Wrong fruit placeholder (legacy PROD-A03)
+  'photo-1525385133512', // Smoothie placeholder (legacy PROD-B01)
+  'photo-1596040033229',
+  'photo-1587132137056',
+  'photo-1544378730',
+  'photo-1618897996318',
+  'photo-1586201375761',
+  'photo-1598440947619',
+  'photo-1589733955941',
+  'photo-1571771894821',
+  'photo-1584947920409',
   'openai.com',          // Expired inline static OpenAI images
   'broccoli',
   'watch'

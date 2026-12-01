@@ -15,9 +15,10 @@ import { useBuyer } from '../../context/BuyerContext';
 export const OrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { orders } = useBuyer();
+  const { orders, complaints = [] } = useBuyer();
 
   const order = orders.find(o => o.id === id);
+  const linkedComplaints = complaints.filter(c => c.orderId === id);
 
   if (!order) {
     return (
@@ -128,9 +129,19 @@ export const OrderDetail = () => {
                 <span>Items Subtotal:</span>
                 <span className="font-semibold text-slate-800">₹{subtotal.toLocaleString()}</span>
               </div>
+              {order.discountAmount > 0 && (
+                <div className="flex justify-between text-rose-600 font-semibold">
+                  <span>Coupon Discount ({order.couponCode || 'Promo'}):</span>
+                  <span>-₹{Number(order.discountAmount).toLocaleString()}</span>
+                </div>
+              )}
               <div className="flex justify-between text-slate-600">
                 <span>Delivery Charge ({order.deliveryMode || order.deliveryType || 'Standard'}):</span>
                 <span className="font-semibold text-slate-800">₹{deliveryCharge.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Applicable GST ({order.gstRate || 0}%):</span>
+                <span className="font-semibold text-slate-800">₹{(order.gstAmount || 0).toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
                 <span>Grand Total:</span>
@@ -181,6 +192,36 @@ export const OrderDetail = () => {
               )}
             </div>
           </div>
+
+          {/* Recorded Complaint & Governance Status (F15 / F25) */}
+          {linkedComplaints.length > 0 && (
+            <div className="bg-white p-6 rounded-3xl border border-rose-200 shadow-xs space-y-3">
+              <h2 className="text-xs font-bold text-rose-900 uppercase tracking-wider flex items-center space-x-1.5">
+                <AlertTriangle size={15} className="text-rose-600" />
+                <span>Complaint Investigation & Action Status (F15 / F25)</span>
+              </h2>
+              <div className="space-y-2 text-xs">
+                {linkedComplaints.map(comp => (
+                  <div key={comp.id} className="p-3 bg-rose-50/60 rounded-2xl border border-rose-100 space-y-1">
+                    <div className="flex justify-between">
+                      <span className="font-mono font-bold text-slate-900">{comp.id}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-white text-rose-800 font-bold text-[10px] border border-rose-200">
+                        {comp.status}
+                      </span>
+                    </div>
+                    <p className="font-semibold text-rose-900">{comp.category}</p>
+                    <p className="text-slate-600">Resolution Outcome: <strong>{comp.outcome || 'Pending Review'}</strong></p>
+                    {comp.tagActionTaken && (
+                      <p className="text-[11px] text-rose-700 font-semibold">Governance: {comp.tagActionTaken}</p>
+                    )}
+                    {comp.investigationNotes && (
+                      <p className="text-[11px] text-slate-500">FPO Remarks: {comp.investigationNotes}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right: Delivery Information */}

@@ -1,14 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Award, ShoppingCart, Heart, Eye, Star, Flame, Sparkles } from 'lucide-react';
+import { Award, ShoppingCart, Heart, Eye, Star, Flame, Sparkles, BellRing, CheckCircle2 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyer } from '../../context/BuyerContext';
 import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
+import { isWholesaleClient } from '../../../shared/utils/wholesaleEngine';
+import { NotifyMeModal } from './NotifyMeModal';
 
 export const ProductCard = ({ product, onQuickView }) => {
   const navigate = useNavigate();
-  const { addToCart } = useCart();
-  const { wishlist, toggleWishlist } = useBuyer();
+  const { addToCart, cartItems = [], updateQuantity, showToast } = useCart();
+  const { wishlist, toggleWishlist, activeClient, stockRequests = [] } = useBuyer();
+  const [isNotifyModalOpen, setIsNotifyModalOpen] = useState(false);
 
   // Robust available quantity calculation
   const rawQty = product.availableQuantity;
@@ -17,7 +20,14 @@ export const ProductCard = ({ product, onQuickView }) => {
     : Math.max(0, Number(product.totalStock || product.totalQuantity || 100) - Number(product.lockedQuantity || 0));
 
   const isOutOfStock = availableQty <= 0;
+  const inCartItem = cartItems.find(c => c.product.id === product.id);
+  const inCartQty = inCartItem ? Number(inCartItem.quantity) || 0 : 0;
+  const atMaxStock = inCartQty >= availableQty;
   const isWishlisted = wishlist.some(w => w.id === product.id);
+  const isWholesale = isWholesaleClient(activeClient);
+  const myPendingNotify = stockRequests.find(
+    r => r.productId === product.id && r.status !== 'Closed' && (r.clientId === activeClient?.id || !activeClient?.id)
+  );
 
   // Business Rule: Scenario A with zero stock should NOT be rendered in listings (A-P3 / Decision D09)
   const isScenarioA = product.scenario === 'Scenario A' || product.scenario === 'A';
@@ -180,22 +190,77 @@ export const ProductCard = ({ product, onQuickView }) => {
           ) : (
             <span className="text-[10px] text-slate-400 block mt-0.5">FPO Farm Direct</span>
           )}
+          {isWholesale && !isOutOfStock && (
+            <span className="inline-block mt-1 px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded text-[9px] font-bold">
+              Wholesale: 25+ (-5%) • 50+ (-8%)
+            </span>
+          )}
         </div>
 
-        <button
-          onClick={() => addToCart({ ...product, availableQuantity: availableQty, price, salesPrice: price }, 1)}
-          disabled={isOutOfStock}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs ${
-            isOutOfStock
-              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-              : 'bg-emerald-700 hover:bg-emerald-800 text-white hover:shadow-md'
-          }`}
-          title="Add to Cart"
-        >
-          <ShoppingCart size={13} />
-          <span>{isOutOfStock ? 'Out of Stock' : 'Add to Cart'}</span>
-        </button>
+        {isOutOfStock ? (
+          <button
+            type="button"
+            onClick={() => setIsNotifyModalOpen(true)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs ${
+              myPendingNotify
+                ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                : 'bg-amber-400 hover:bg-amber-500 text-slate-950 hover:shadow-md'
+            }`}
+            title="Request agent notification when item returns to stock"
+          >
+            {myPendingNotify ? <CheckCircle2 size={13} /> : <BellRing size={13} />}
+            <span>{myPendingNotify ? 'Notify Active' : 'Notify Me'}</span>
+          </button>
+        ) : inCartQty > 0 ? (
+          <div className="flex items-center space-x-1 bg-white border border-emerald-200 rounded-xl px-1 py-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => updateQuantity(product.id, inCartQty - 1)}
+              className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center"
+              title="Decrease cart quantity"
+            >
+              -
+            </button>
+            <span className="px-1.5 text-xs font-extrabold text-emerald-900 font-mono" title="Quantity in cart">
+              {inCartQty}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (atMaxStock) {
+                  showToast(`System Check: Max available stock reached (${availableQty} ${product.unit || 'KG'}).`, 'warning');
+                  return;
+                }
+                addToCart({ ...product, availableQuantity: availableQty, price, salesPrice: price }, 1);
+              }}
+              aria-disabled={atMaxStock}
+              className={`w-6 h-6 rounded-lg font-bold text-xs flex items-center justify-center transition ${
+                atMaxStock
+                  ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                  : 'bg-emerald-700 hover:bg-emerald-800 text-white'
+              }`}
+              title={atMaxStock ? `Max available reached (${availableQty})` : 'Add 1 more'}
+            >
+              +
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => addToCart({ ...product, availableQuantity: availableQty, price, salesPrice: price }, 1)}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs bg-emerald-700 hover:bg-emerald-800 text-white hover:shadow-md"
+            title="Add to Cart"
+          >
+            <ShoppingCart size={13} />
+            <span>Add to Cart</span>
+          </button>
+        )}
       </div>
+
+      <NotifyMeModal
+        product={product}
+        isOpen={isNotifyModalOpen}
+        onClose={() => setIsNotifyModalOpen(false)}
+      />
     </div>
   );
 };

@@ -14,11 +14,12 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyer } from '../../context/BuyerContext';
+import { isWholesaleClient, computeClientCreditSummary } from '../../../shared/utils/wholesaleEngine';
 
 export const Payment = () => {
   const navigate = useNavigate();
   const { clearCart } = useCart();
-  const { createOrder } = useBuyer();
+  const { createOrder, activeClient, orders = [] } = useBuyer();
 
   // Retrieve checkout draft
   const draftStr = sessionStorage.getItem('velaan_checkout_draft');
@@ -29,10 +30,14 @@ export const Payment = () => {
     return null;
   }
 
-  const isScenarioA = draft.scenario === 'Scenario A';
+  const isScenarioA = draft.scenario === 'Scenario A' || draft.scenario === 'A';
+  const isWholesale = draft.orderCategory === 'Wholesale B2B' || isWholesaleClient(activeClient);
+  const creditSummary = computeClientCreditSummary(activeClient, orders);
+  const hasSufficientCredit = creditSummary.availableCredit >= Number(draft.grandTotal || 0);
 
-  // Scenario A Payment Options: Razorpay online (2% fee) vs COD vs Cancel (Flow F10)
+  // Scenario A Payment Options: Razorpay online (2% fee), COD, Wholesale Credit (Net 30), NEFT/RTGS
   const [scenarioAMode, setScenarioAMode] = useState('Razorpay (Online)');
+  const [neftUtr, setNeftUtr] = useState('');
   const razorpayFee = scenarioAMode === 'Razorpay (Online)' ? Math.round(draft.grandTotal * 0.02) : 0;
   const finalPayable = draft.grandTotal + razorpayFee;
 
@@ -64,11 +69,26 @@ export const Payment = () => {
     reader.readAsDataURL(file);
   };
 
-  // Scenario A Submit (Flow F10)
+  // Scenario A Submit (Flow F10 + Wholesale Credit/NEFT)
   const handleScenarioASubmit = () => {
+    if (scenarioAMode === 'Wholesale Credit (Net 30)' && !hasSufficientCredit) {
+      setEvidenceError(`Insufficient B2B credit limit. Available: ₹${creditSummary.availableCredit.toLocaleString('en-IN')}, Order Total: ₹${draft.grandTotal.toLocaleString('en-IN')}.`);
+      return;
+    }
+
     const txnId = scenarioAMode === 'Razorpay (Online)'
       ? `pay_rzp_mock_${Math.floor(10000000 + Math.random() * 90000000)}`
-      : 'COD_ON_DELIVERY';
+      : scenarioAMode === 'Wholesale Credit (Net 30)'
+        ? `NET30-${draft.poNumber || Math.floor(100000 + Math.random() * 900000)}`
+        : scenarioAMode === 'NEFT / RTGS Bulk Transfer'
+          ? (neftUtr || `UTR-${Math.floor(10000000 + Math.random() * 90000000)}`)
+          : 'COD_ON_DELIVERY';
+
+    const resolvedStatus = scenarioAMode === 'Razorpay (Online)' || scenarioAMode === 'NEFT / RTGS Bulk Transfer'
+      ? 'Paid'
+      : scenarioAMode === 'Wholesale Credit (Net 30)'
+        ? 'Credit Approved - Due Net 30'
+        : 'COD';
 
     const newOrder = createOrder({
       ...draft,
@@ -76,9 +96,29 @@ export const Payment = () => {
       gatewayFee: razorpayFee,
       grandTotal: finalPayable,
       transactionId: txnId,
-      paymentStatus: scenarioAMode === 'Razorpay (Online)' ? 'Paid' : 'COD'
+      paymentStatus: resolvedStatus
     });
 
+    clearCart();
+    sessionStorage.removeItem('velaan_checkout_draft');
+    navigate('/buyer/payment-success', { state: { order: newOrder } });
+  };
+
+  // Wholesale Credit Settlement option usable across Scenario A or Scenario B
+  const handleWholesaleCreditOrderSubmit = () => {
+    if (!hasSufficientCredit) {
+      setEvidenceError(`Insufficient B2B credit limit. Available: ₹${creditSummary.availableCredit.toLocaleString('en-IN')}.`);
+      return;
+    }
+    const newOrder = createOrder({
+      ...draft,
+      orderCategory: 'Wholesale B2B',
+      paymentMode: 'Wholesale Credit (Net 30)',
+      gatewayFee: 0,
+      grandTotal: draft.grandTotal,
+      transactionId: `NET30-${draft.poNumber || Math.floor(100000 + Math.random() * 900000)}`,
+      paymentStatus: 'Credit Approved - Due Net 30'
+    });
     clearCart();
     sessionStorage.removeItem('velaan_checkout_draft');
     navigate('/buyer/payment-success', { state: { order: newOrder } });
@@ -188,7 +228,82 @@ export const Payment = () => {
                 No Gateway Fee
               </span>
             </label>
+
+            {isWholesale && (
+              <>
+                <label
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition flex flex-col justify-between ${
+                    scenarioAMode === 'Wholesale Credit (Net 30)'
+                      ? 'border-indigo-600 bg-indigo-50/60'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-indigo-950 text-xs">Wholesale B2B Credit (Net 30 Days)</span>
+                      <input
+                        type="radio"
+                        name="scenA"
+                        checked={scenarioAMode === 'Wholesale Credit (Net 30)'}
+                        onChange={() => setScenarioAMode('Wholesale Credit (Net 30)')}
+                        className="text-indigo-600"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      Book against approved FPO institutional credit line. Available Credit:{' '}
+                      <strong className={hasSufficientCredit ? 'text-emerald-800' : 'text-rose-600'}>
+                        ₹{creditSummary.availableCredit.toLocaleString('en-IN')}
+                      </strong>
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-indigo-800 mt-2 block">
+                    0% Fee • Due in 30 Days {draft.poNumber ? `(${draft.poNumber})` : ''}
+                  </span>
+                </label>
+
+                <label
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition flex flex-col justify-between ${
+                    scenarioAMode === 'NEFT / RTGS Bulk Transfer'
+                      ? 'border-emerald-600 bg-emerald-50/50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-slate-900 text-xs">NEFT / RTGS Bank Transfer</span>
+                      <input
+                        type="radio"
+                        name="scenA"
+                        checked={scenarioAMode === 'NEFT / RTGS Bulk Transfer'}
+                        onChange={() => setScenarioAMode('NEFT / RTGS Bulk Transfer')}
+                        className="text-emerald-600"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      Direct corporate bank settlement with zero payment gateway surcharge.
+                    </p>
+                    {scenarioAMode === 'NEFT / RTGS Bulk Transfer' && (
+                      <input
+                        type="text"
+                        placeholder="Enter Bank UTR Ref (Optional)"
+                        value={neftUtr}
+                        onChange={(e) => setNeftUtr(e.target.value)}
+                        className="mt-2 w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-mono"
+                      />
+                    )}
+                  </div>
+                  <span className="text-xs font-bold text-emerald-800 mt-2 block">0% Fee • Instant B2B Invoice</span>
+                </label>
+              </>
+            )}
           </div>
+
+          {evidenceError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-start space-x-2 font-medium">
+              <AlertTriangle size={15} className="shrink-0 text-rose-600 mt-0.5" />
+              <span>{evidenceError}</span>
+            </div>
+          )}
 
           {/* Amount Breakdown */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-1.5">
@@ -321,7 +436,7 @@ export const Payment = () => {
                 />
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <button
                   type="button"
                   onClick={handleScenarioBSubmit}
@@ -330,6 +445,24 @@ export const Payment = () => {
                   <FileCheck size={16} />
                   <span>Submit Payment Evidence (F22)</span>
                 </button>
+
+                {isWholesale && (
+                  <button
+                    type="button"
+                    onClick={handleWholesaleCreditOrderSubmit}
+                    disabled={!hasSufficientCredit}
+                    className={`w-full py-2.5 rounded-xl font-bold text-xs border transition flex items-center justify-center space-x-2 ${
+                      hasSufficientCredit
+                        ? 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100'
+                        : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                    }`}
+                  >
+                    <ShieldCheck size={15} />
+                    <span>
+                      Or Book on B2B Credit (Net 30) • Available ₹{creditSummary.availableCredit.toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
