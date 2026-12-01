@@ -22,13 +22,16 @@ import {
   Percent,
   Check,
   Send,
-  MessageSquare
+  MessageSquare,
+  Lock,
+  Unlock,
+  PhoneCall
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
-import { buildDeliveryChallanMessage } from '../../../shared/utils/communicationService';
+import { buildDeliveryChallanMessage, buildSellerCourierDispatchMessage } from '../../../shared/utils/communicationService';
 
 export const OrderDetail = () => {
   const { id } = useParams();
@@ -38,6 +41,7 @@ export const OrderDetail = () => {
     verifyPayment,
     cancelOrder,
     confirmOrder,
+    toggleOrderStockLock,
     generateDeliveryChallan,
     shareDeliveryChallan,
     markOrderDelivered,
@@ -215,15 +219,29 @@ export const OrderDetail = () => {
               </span>
             </div>
 
-            <p className="text-xs text-slate-500 mt-1 flex items-center space-x-2">
+            <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-2">
               <span>Order Date: {new Date(order.date).toLocaleString()}</span>
               <span>•</span>
-              <span className="font-semibold text-emerald-800">
-                {order.stockLocked ? 'Stock Locked (D11/D25)' : 'Stock Not Locked'}
+              <span className={`font-bold inline-flex items-center space-x-1 ${order.stockLocked ? 'text-emerald-800' : 'text-amber-700'}`}>
+                {order.stockLocked ? <Lock size={12} /> : <Unlock size={12} />}
+                <span>{order.stockLocked ? 'Order Stock Locked (D11/D25)' : 'Stock Unlocked'}</span>
+              </span>
+              {!order.stockReduced && order.orderStatus !== 'Delivered' && order.orderStatus !== 'Cancelled' && (
+                <button
+                  type="button"
+                  onClick={() => toggleOrderStockLock(order.id)}
+                  className="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold rounded text-[11px] transition"
+                >
+                  {order.stockLocked ? 'Release Lock' : 'Lock Stock Now'}
+                </button>
+              )}
+              <span>•</span>
+              <span className="font-semibold text-slate-700">
+                Delivery: {order.deliveryMode || order.deliveryType || 'Courier Delivery'}
               </span>
               <span>•</span>
               <span className="font-semibold text-slate-700">
-                {order.stockReduced ? 'Stock Reduced at DC (D14/C14)' : 'Stock Pending DC Reduction'}
+                {order.stockReduced ? 'Stock Reduced at DC (D14/C14)' : 'Pending DC Reduction'}
               </span>
             </p>
           </div>
@@ -261,6 +279,23 @@ export const OrderDetail = () => {
               >
                 <CheckCircle2 size={14} />
                 <span>Confirm Order (F11/F23)</span>
+              </button>
+            )}
+
+            {/* Lock / Unlock Order Stock Control */}
+            {!order.stockReduced && order.orderStatus !== 'Delivered' && order.orderStatus !== 'Cancelled' && (
+              <button
+                type="button"
+                onClick={() => toggleOrderStockLock(order.id)}
+                className={`px-3.5 py-2 text-xs font-bold rounded-xl border transition flex items-center space-x-1.5 ${
+                  order.stockLocked
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100'
+                    : 'bg-amber-400 border-amber-500 text-slate-950 hover:bg-amber-500'
+                }`}
+                title="Lock or unlock stock reserved for this order"
+              >
+                {order.stockLocked ? <Lock size={14} /> : <Unlock size={14} />}
+                <span>{order.stockLocked ? 'Order Locked (Release)' : 'Lock Order Stock'}</span>
               </button>
             )}
 
@@ -711,10 +746,64 @@ export const OrderDetail = () => {
             <div className="space-y-2.5 text-xs">
               <div>
                 <span className="text-slate-400 text-[10px] block">Selected Delivery Mode</span>
-                <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-900 font-bold rounded-lg mt-0.5">
-                  {order.deliveryMode || 'FPO Delivery'}
+                <span className="inline-block px-2.5 py-1 bg-sky-50 border border-sky-200 text-sky-950 font-bold rounded-lg mt-0.5">
+                  {order.deliveryMode || order.deliveryType || 'Courier Delivery'}
                 </span>
               </div>
+
+              {!(order.deliveryMode || order.deliveryType || '').toLowerCase().includes('pickup') && (
+                (() => {
+                  const firstItem = order.items?.[0] || {};
+                  const sup = suppliers.find(
+                    s => s.id === firstItem.supplierId || s.name === firstItem.supplierName || s.name === firstItem.sellerName
+                  );
+                  const sName = sup?.name || firstItem.supplierName || firstItem.sellerName || 'Member Farmer';
+                  const sPhone = sup?.mobile || '+91 94432 77101';
+                  return (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+                      <span className="text-[10px] font-extrabold uppercase text-amber-800 block">
+                        FPO Dispatch Action: Call Seller to Send Courier
+                      </span>
+                      <p className="text-xs text-slate-800 font-semibold">
+                        Seller: {sName} (<span className="font-mono">{sPhone}</span>)
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <a
+                          href={`tel:${sPhone.replace(/\s+/g, '')}`}
+                          className="flex-1 py-1.5 px-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold rounded-lg text-[11px] flex items-center justify-center space-x-1 transition"
+                        >
+                          <PhoneCall size={12} />
+                          <span>Call Seller Now</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCommsConfig({
+                              isOpen: true,
+                              title: `Notify Seller to Send Courier (${order.id})`,
+                              subtitle: `Seller: ${sName} • ${sPhone}`,
+                              recipientName: sName,
+                              recipientPhone: sPhone,
+                              recipientRole: 'Supplier',
+                              defaultMessage: buildSellerCourierDispatchMessage({
+                                order,
+                                supplier: sup,
+                                fpoName: fpo?.shortTitle || fpo?.name
+                              }),
+                              dcId: deliveryChallan?.id || '',
+                              entityId: order.id
+                            })
+                          }
+                          className="flex-1 py-1.5 px-2.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold rounded-lg text-[11px] flex items-center justify-center space-x-1 transition"
+                        >
+                          <MessageSquare size={12} />
+                          <span>SMS / WA Courier</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()
+              )}
 
               <div>
                 <span className="text-slate-400 text-[10px] block">Delivery Charges (Decision D10)</span>

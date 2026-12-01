@@ -1,9 +1,9 @@
 import {
   initialCategories,
-  initialProducts,
   initialBuyerUser,
   initialBuyerOrders
 } from '../data/dummyData';
+import { initialProducts } from '../../shared/data/initialData';
 
 export const BUYER_STORAGE_KEYS = {
   AUTH: 'vb_platform_auth_buyer',

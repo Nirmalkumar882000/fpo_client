@@ -37,7 +37,7 @@ export const WholesaleOrders = () => {
   const inStockProducts = products.filter(p => (Number(p.availableQuantity) || 0) > 0 && p.status === 'Published');
   const [lineItems, setLineItems] = useState([]);
   const [poNumber, setPoNumber] = useState(`PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
-  const [deliveryMode, setDeliveryMode] = useState('FPO Delivery');
+  const [deliveryMode, setDeliveryMode] = useState('Courier Delivery');
   const [neededByDate, setNeededByDate] = useState('');
   const [paymentMode, setPaymentMode] = useState('Wholesale Credit (Net 30)');
   const [notes, setNotes] = useState('');
@@ -79,7 +79,7 @@ export const WholesaleOrders = () => {
 
   const baseSubtotal = enrichedLines.reduce((s, l) => s + l.pricing.lineBaseTotal, 0);
   const wholesaleRebate = enrichedLines.reduce((s, l) => s + l.pricing.wholesaleSavings, 0);
-  const deliveryCharges = deliveryMode === 'Buyer Pickup from Supplier Site' ? 0 : (deliveryMode === 'Supplier Direct Delivery' ? 400 : 350);
+  const deliveryCharges = deliveryMode === 'Buyer Pickup from Supplier Site' ? 0 : 350;
 
   const gstSummary = calculateOrderGstSummary({
     items: enrichedLines.map(l => ({
@@ -390,9 +390,8 @@ export const WholesaleOrders = () => {
                 onChange={(e) => setDeliveryMode(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
               >
-                <option value="FPO Delivery">FPO Central Logistics (+₹350)</option>
-                <option value="Buyer Pickup from Supplier Site">Buyer Self-Pickup (₹0 D10)</option>
-                <option value="Supplier Direct Delivery">Supplier Direct (+₹400)</option>
+                <option value="Courier Delivery">Courier Delivery (+₹350)</option>
+                <option value="Buyer Pickup from Supplier Site">Self Pickup (₹0 Free D10)</option>
               </select>
             </div>
             <div>

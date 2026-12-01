@@ -13,16 +13,34 @@ import {
   ShieldCheck,
   AlertCircle,
   MessageSquare,
-  Building2
+  Building2,
+  Lock,
+  Unlock,
+  PhoneCall
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
-import { buildWholesaleOrderConfirmationMessage, buildWholesaleCreditSettlementMessage } from '../../../shared/utils/communicationService';
+import {
+  buildWholesaleOrderConfirmationMessage,
+  buildWholesaleCreditSettlementMessage,
+  buildSellerCourierDispatchMessage
+} from '../../../shared/utils/communicationService';
 
 export const OrdersList = () => {
-  const { orders, fpo, confirmOrder, verifyPayment, cancelOrder, generateDeliveryChallan, markOrderDelivered, settleWholesaleCreditOrder } = useApp();
+  const {
+    orders,
+    suppliers = [],
+    fpo,
+    confirmOrder,
+    toggleOrderStockLock,
+    verifyPayment,
+    cancelOrder,
+    generateDeliveryChallan,
+    markOrderDelivered,
+    settleWholesaleCreditOrder
+  } = useApp();
   const navigate = useNavigate();
 
   const [channelFilter, setChannelFilter] = useState('All'); // 'All' | 'Wholesale B2B' | 'Retail' | 'Credit Due'
@@ -73,6 +91,34 @@ export const OrdersList = () => {
       deliveryMethod
     });
     setIsDcModalOpen(false);
+  };
+
+  const getOrderSupplier = (order) => {
+    const firstItem = order?.items?.[0] || {};
+    return (
+      suppliers.find(
+        s => s.id === firstItem.supplierId || s.name === firstItem.supplierName || s.name === firstItem.sellerName
+      ) || suppliers[0]
+    );
+  };
+
+  const openSellerCourierComms = (order) => {
+    const sup = getOrderSupplier(order);
+    setCommsConfig({
+      isOpen: true,
+      title: `Call / Notify Seller to Send Courier (${order.id})`,
+      subtitle: `Seller: ${sup?.name || order.items?.[0]?.sellerName || 'Supplier'} • Mode: ${order.deliveryMode || 'Courier Delivery'}`,
+      recipientName: sup?.name || order.items?.[0]?.sellerName || 'Seller',
+      recipientPhone: sup?.mobile || '+91 97512 33412',
+      recipientRole: 'Supplier',
+      defaultMessage: buildSellerCourierDispatchMessage({
+        order,
+        supplier: sup,
+        fpoName: fpo?.shortTitle || fpo?.name
+      }),
+      flowTag: 'Seller Courier Dispatch',
+      entityId: order.id
+    });
   };
 
   const columns = [
@@ -164,7 +210,7 @@ export const OrdersList = () => {
       }
     },
     {
-      header: 'Order Lifecycle Status',
+      header: 'Order Lifecycle & Lock Status',
       accessor: 'orderStatus',
       render: (row) => {
         let badge = 'bg-slate-100 text-slate-700';
@@ -173,10 +219,99 @@ export const OrdersList = () => {
         if (row.orderStatus === 'Delivered') badge = 'bg-emerald-50 text-emerald-800';
         if (row.orderStatus === 'Cancelled') badge = 'bg-rose-50 text-rose-800';
 
+        const isDone = row.orderStatus === 'Delivered' || row.orderStatus === 'Cancelled';
         return (
-          <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${badge}`}>
-            {row.orderStatus}
-          </span>
+          <div className="space-y-1">
+            <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${badge}`}>
+              {row.orderStatus}
+            </span>
+            <div>
+              {row.stockReduced ? (
+                <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                  <Lock size={10} />
+                  <span>Deducted (DC)</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isDone}
+                  onClick={() => toggleOrderStockLock(row.id)}
+                  className={`inline-flex items-center space-x-1 text-[10px] font-bold px-2 py-0.5 rounded border transition ${
+                    row.stockLocked
+                      ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                      : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
+                  } ${isDone ? 'opacity-60 cursor-default' : 'cursor-pointer'}`}
+                  title={isDone ? 'Order finalized' : 'Click to Lock or Release Reserved Stock for this Order'}
+                >
+                  {row.stockLocked ? <Lock size={10} /> : <Unlock size={10} />}
+                  <span>{row.stockLocked ? 'Stock Locked' : 'Unlocked • Lock Now'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      }
+    },
+    {
+      header: 'Delivery Mode & Seller Courier',
+      accessor: 'deliveryMode',
+      render: (row) => {
+        const modeText = row.deliveryMode || row.deliveryType || 'Courier Delivery';
+        const isPickup = modeText.toLowerCase().includes('pickup');
+        const firstItem = row.items?.[0] || {};
+        const sup = suppliers.find(
+          s => s.id === firstItem.supplierId || s.name === firstItem.supplierName || s.name === firstItem.sellerName
+        );
+        const sellerPhone = sup?.mobile || '+91 94432 77101';
+        const sellerName = sup?.name || firstItem.supplierName || firstItem.sellerName || 'Member Farmer';
+
+        return (
+          <div className="text-xs space-y-1">
+            <span className={`inline-block px-2 py-0.5 rounded font-bold text-[10px] ${
+              isPickup
+                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                : 'bg-sky-50 text-sky-900 border border-sky-200'
+            }`}>
+              {isPickup ? 'Self Pickup (₹0)' : modeText}
+            </span>
+
+            {!isPickup && row.orderStatus !== 'Cancelled' && (
+              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                <a
+                  href={`tel:${sellerPhone.replace(/\s+/g, '')}`}
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded text-[10px] font-bold transition"
+                  title={`Call ${sellerName} (${sellerPhone}) to send courier`}
+                >
+                  <PhoneCall size={10} />
+                  <span>Call Seller</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCommsConfig({
+                      isOpen: true,
+                      title: `Send Courier Dispatch Request to Seller (${row.id})`,
+                      subtitle: `Seller: ${sellerName} (${sellerPhone}) • Mode: ${modeText}`,
+                      recipientName: sellerName,
+                      recipientPhone: sellerPhone,
+                      defaultMessage: buildSellerCourierDispatchMessage({
+                        order: row,
+                        supplier: sup,
+                        fpoName: fpo?.shortTitle || fpo?.name
+                      }),
+                      flowTag: 'Seller Courier Dispatch',
+                      entityId: row.id
+                    })
+                  }
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-[#128C7E]/15 hover:bg-[#128C7E]/25 text-[#075E54] rounded text-[10px] font-bold transition"
+                  title="Send Courier Dispatch SMS / WhatsApp to Seller"
+                >
+                  <Truck size={10} />
+                  <span>Send Courier</span>
+                </button>
+              </div>
+            )}
+          </div>
         );
       }
     },
@@ -526,7 +661,7 @@ export const OrdersList = () => {
         subtitle={commsConfig.subtitle}
         recipientName={commsConfig.recipientName}
         recipientPhone={commsConfig.recipientPhone}
-        recipientRole="Buyer"
+        recipientRole={commsConfig.recipientRole || 'Buyer'}
         defaultMessage={commsConfig.defaultMessage}
         flowTag={commsConfig.flowTag}
         entityId={commsConfig.entityId}

@@ -51,11 +51,11 @@ export const Checkout = () => {
   const [poNumber, setPoNumber] = useState(isWholesaleOrder ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : '');
   const [buyerGstNumber, setBuyerGstNumber] = useState(activeClient?.gstNumber || user?.gstNumber || '');
 
-  // Delivery Option (Flow F08 & Decision D10)
-  const [deliveryOption, setDeliveryOption] = useState('FPO Delivery');
+  // Delivery Option: Show ONLY Courier Delivery or Self Pickup
+  const [deliveryOption, setDeliveryOption] = useState('Courier Delivery');
 
-  // Decision D10: Buyer pickup from supplier site has ZERO delivery charges
-  const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : (deliveryOption === 'Supplier Direct Delivery' ? 400 : 350);
+  // Decision D10: Buyer self-pickup has ZERO delivery charges; Courier Delivery is ₹350
+  const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : 350;
   const netSubtotal = finalSubtotal !== undefined ? finalSubtotal : subtotal;
 
   // Flow F08 Step 5: Order total = items (with wholesale slab pricing if applicable) + delivery charge + GST
@@ -250,10 +250,10 @@ export const Checkout = () => {
             </h2>
 
             <div className="space-y-3">
-              {/* Option 1: FPO Delivery */}
+              {/* Option 1: Courier Delivery */}
               <label
                 className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between ${
-                  deliveryOption === 'FPO Delivery'
+                  deliveryOption === 'Courier Delivery'
                     ? 'border-emerald-600 bg-emerald-50/50'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
@@ -262,24 +262,24 @@ export const Checkout = () => {
                   <input
                     type="radio"
                     name="delivery"
-                    value="FPO Delivery"
-                    checked={deliveryOption === 'FPO Delivery'}
-                    onChange={() => setDeliveryOption('FPO Delivery')}
+                    value="Courier Delivery"
+                    checked={deliveryOption === 'Courier Delivery'}
+                    onChange={() => setDeliveryOption('Courier Delivery')}
                     className="mt-1 text-emerald-600 focus:ring-emerald-500"
                   />
                   <div>
                     <span className="font-bold text-slate-900 text-xs block">
-                      FPO Central Logistics Delivery
+                      Courier Delivery
                     </span>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      FPO vehicle collects produce and delivers directly to your doorstep.
+                      FPO coordinates with the seller / dispatch partner to send your produce via courier to your address.
                     </p>
                   </div>
                 </div>
                 <span className="font-bold text-slate-900 text-xs shrink-0">+₹350</span>
               </label>
 
-              {/* Option 2: Buyer Pickup (DECISION D10: ZERO CHARGES) */}
+              {/* Option 2: Self Pickup (DECISION D10: ZERO CHARGES) */}
               <label
                 className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between ${
                   deliveryOption === 'Buyer Pickup from Supplier Site'
@@ -299,47 +299,18 @@ export const Checkout = () => {
                   <div>
                     <div className="flex items-center space-x-2">
                       <span className="font-bold text-slate-900 text-xs">
-                        Buyer Self-Pickup from Farm / Hub
+                        Self Pickup
                       </span>
                       <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.2 rounded-full">
                         FREE (Decision D10)
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Pickup location: {cartItems[0]?.product?.pickupAddress || 'Supplier Site'}
+                      Collect directly at ₹0 charge from: {cartItems[0]?.product?.pickupAddress || 'Farm / FPO Hub'}
                     </p>
                   </div>
                 </div>
                 <span className="font-bold text-emerald-800 text-xs shrink-0">₹0</span>
-              </label>
-
-              {/* Option 3: Supplier Delivery */}
-              <label
-                className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between ${
-                  deliveryOption === 'Supplier Direct Delivery'
-                    ? 'border-emerald-600 bg-emerald-50/50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-start space-x-3">
-                  <input
-                    type="radio"
-                    name="delivery"
-                    value="Supplier Direct Delivery"
-                    checked={deliveryOption === 'Supplier Direct Delivery'}
-                    onChange={() => setDeliveryOption('Supplier Direct Delivery')}
-                    className="mt-1 text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-900 text-xs block">
-                      Supplier Direct Farm Delivery
-                    </span>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Direct transport by registered grower.
-                    </p>
-                  </div>
-                </div>
-                <span className="font-bold text-slate-900 text-xs shrink-0">+₹400</span>
               </label>
             </div>
           </div>

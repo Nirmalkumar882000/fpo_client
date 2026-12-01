@@ -600,20 +600,37 @@ export const AppProvider = ({ children }) => {
         };
         storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
 
-        // Record supplier payable in accounts (F19 / F24)
+        // Record supplier payable in accounts (F19 / F24) with Scenario B Cost vs Selling Price & Payment Cycle Due Date
         const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] };
-        const payableAmount = Number(goodQuantity) * offer.agreedPrice;
+        const matchedSup = suppliers.find(s => s.id === offer.supplierId || s.name === offer.supplierName);
+        const cycleLabel = matchedSup?.agreedPaymentCycle || 'Net 15 Days';
+        const cycleDays = Number(matchedSup?.paymentCycleDays ?? 15);
+        const receivedDate = new Date();
+        const dueDate = new Date(receivedDate.getTime() + cycleDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const sellingUnitRate = offer.salesPrice || Math.round(offer.agreedPrice * 1.3);
+        const payableAmount = Number(goodQuantity) * Number(offer.agreedPrice || 0);
+
         currentLedgers.supplierLedger.unshift({
           id: `SL-${Date.now()}`,
-          date: new Date().toISOString().split('T')[0],
+          date: receivedDate.toISOString().split('T')[0],
           supplierId: offer.supplierId,
           supplierName: offer.supplierName,
           scenario: 'Scenario B',
-          description: `Procured ${goodQuantity} ${offer.unit} ${offer.productName} at ₹${offer.agreedPrice}/${offer.unit}`,
+          productId: invRecord.productId,
+          productName: invRecord.productName,
+          quantity: Number(goodQuantity),
+          unit: offer.unit,
+          baseCostPrice: Number(offer.agreedPrice || 0),
+          sellingPrice: Number(sellingUnitRate),
+          fpoMarginPerUnit: Number(sellingUnitRate) - Number(offer.agreedPrice || 0),
+          agreedPaymentCycle: cycleLabel,
+          paymentCycleDays: cycleDays,
+          paymentDueDate: dueDate,
+          description: `Procured ${goodQuantity} ${offer.unit} ${offer.productName} at Base Cost ₹${offer.agreedPrice}/${offer.unit} (Selling ₹${sellingUnitRate}/${offer.unit})`,
           creditAmount: payableAmount,
           debitAmount: 0,
           balance: payableAmount,
-          status: 'Accounts Payable - Upcoming Due'
+          status: cycleDays === 0 ? 'Accounts Payable - Due Immediately' : 'Accounts Payable - Cycle Scheduled'
         });
         storageService.setData(STORAGE_KEYS.LEDGERS, currentLedgers);
 
@@ -1081,24 +1098,75 @@ export const AppProvider = ({ children }) => {
     );
   };
 
+  const toggleOrderStockLock = (orderId) => {
+    const order = orders.find(o => o.id === orderId);
+    if (!order) return;
+
+    if (order.stockReduced) {
+      showToast(`Order ${orderId} physical stock was already reduced at Delivery Challan (${order.deliveryChallanId}).`, 'warning');
+      return;
+    }
+
+    const nextLocked = !order.stockLocked;
+    (order.items || []).forEach(item => {
+      if (nextLocked) {
+        lockStockForItem(item.productId, item.quantity);
+      } else {
+        releaseStockForItem(item.productId, item.quantity);
+      }
+    });
+
+    const timeline = [
+      ...(order.timeline || []),
+      {
+        status: nextLocked ? 'Order Stock Locked' : 'Order Lock Released',
+        time: new Date().toISOString(),
+        note: nextLocked
+          ? 'FPO Staff locked inventory quantities exclusively for this order.'
+          : 'FPO Staff unlocked reserved stock back to available pool.'
+      }
+    ];
+
+    storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
+      stockLocked: nextLocked,
+      timeline
+    });
+
+    reloadAll();
+    showToast(
+      nextLocked
+        ? `Order ${orderId} stock LOCKED successfully.`
+        : `Order ${orderId} stock lock RELEASED.`,
+      nextLocked ? 'success' : 'warning'
+    );
+  };
+
   const confirmOrder = (orderId) => {
     const order = orders.find(o => o.id === orderId);
     if (!order) return;
+
+    // Ensure stock is locked upon order confirmation
+    if (!order.stockLocked && !order.stockReduced) {
+      (order.items || []).forEach(item => {
+        lockStockForItem(item.productId, item.quantity);
+      });
+    }
 
     const timeline = order.timeline || [];
     timeline.push({
       status: 'Order Confirmed',
       time: new Date().toISOString(),
-      note: 'FPO Staff confirmed order and validated stock'
+      note: 'FPO Staff confirmed order and ensured stock is locked'
     });
 
     storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
       orderStatus: 'Confirmed',
+      stockLocked: true,
       timeline
     });
 
     reloadAll();
-    showToast(`Order ${orderId} confirmed.`);
+    showToast(`Order ${orderId} confirmed & stock locked.`);
   };
 
   const verifyPayment = (orderId, verified = true) => {
@@ -1321,26 +1389,48 @@ export const AppProvider = ({ children }) => {
       });
     }
 
-    // Trigger settlement ledger update (F14)
-    if (order.scenario === 'Scenario A') {
-      const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] };
-      const item = order.items[0];
-      if (item) {
-        const payable = item.supplierPrice * item.quantity;
-        const comm = (item.unitPrice - item.supplierPrice) * item.quantity;
+    // Trigger settlement ledger update (F14 & F24)
+    const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] };
+    const item = order.items[0];
+    if (item) {
+      const qty = Number(item.quantity) || 1;
+      const sellRate = Number(item.unitPrice || item.price || 0);
+      const baseCostRate = Number(item.supplierPrice || item.agreedSupplierPrice || item.purchasePrice || 0);
+      const orderTotal = Number(order.grandTotal || sellRate * qty);
+      const payable = baseCostRate * qty;
+      const comm = Math.max(0, (sellRate - baseCostRate) * qty);
+      const buyerPaidDone =
+        order.paymentStatus === 'Paid' ||
+        order.paymentStatus === 'Verified' ||
+        order.paymentStatus === 'COD';
+      const supObj = suppliers.find(s => s.id === item.supplierId || s.name === item.supplierName);
+      const cycleDays = Number(supObj?.paymentCycleDays ?? 7);
+      const dueDateObj = new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000);
 
+      if (order.scenario === 'Scenario A') {
         currentLedgers.supplierLedger.unshift({
           id: `SL-${Date.now()}`,
           date: new Date().toISOString().split('T')[0],
-          supplierId: item.supplierId,
-          supplierName: item.supplierName,
+          supplierId: item.supplierId || supObj?.id,
+          supplierName: item.supplierName || supObj?.name,
           scenario: 'Scenario A',
           orderId: order.id,
-          description: `Delivered ${item.quantity} ${item.unit} ${item.productName} to ${order.buyer.name}`,
+          productName: item.productName,
+          quantity: qty,
+          unit: item.unit,
+          baseCostPrice: baseCostRate,
+          sellingPrice: sellRate,
+          buyerPaymentStatus: order.paymentStatus || 'Paid',
+          buyerPaymentCompleted: buyerPaidDone,
+          orderTotal: orderTotal,
+          commissionObtained: comm,
+          description: `Delivered ${qty} ${item.unit} ${item.productName} to ${order.buyer?.name || order.buyerName}`,
           creditAmount: payable,
           debitAmount: 0,
           balance: payable,
-          status: 'Payable (Buyer Payment Settled)'
+          agreedPaymentCycle: supObj?.agreedPaymentCycle || 'Immediate on Buyer Settlement',
+          paymentDueDate: dueDateObj.toISOString().split('T')[0],
+          status: buyerPaidDone ? 'Payable (Buyer Payment Complete)' : 'Awaiting Buyer Settlement'
         });
 
         currentLedgers.fpoCommissionLedger.unshift({
@@ -1348,14 +1438,28 @@ export const AppProvider = ({ children }) => {
           date: new Date().toISOString().split('T')[0],
           orderId: order.id,
           scenario: 'Scenario A',
-          salesAmount: item.unitPrice * item.quantity,
+          salesAmount: orderTotal,
           supplierPayable: payable,
           commissionEarned: comm,
-          status: 'Realized'
+          buyerPaymentStatus: order.paymentStatus || 'Paid',
+          status: buyerPaidDone ? 'Realized' : 'Pending Buyer Payment'
         });
-
-        storageService.setData(STORAGE_KEYS.LEDGERS, currentLedgers);
+      } else {
+        // Scenario B: Record selling price vs base cost & supplier cycle check
+        currentLedgers.fpoCommissionLedger.unshift({
+          id: `FCL-${Date.now()}`,
+          date: new Date().toISOString().split('T')[0],
+          orderId: order.id,
+          scenario: 'Scenario B',
+          salesAmount: orderTotal,
+          supplierPayable: payable,
+          commissionEarned: comm,
+          agreedPaymentCycle: supObj?.agreedPaymentCycle || 'Net 15 Days',
+          status: 'Realized (FPO Margin)'
+        });
       }
+
+      storageService.setData(STORAGE_KEYS.LEDGERS, currentLedgers);
     }
 
     reloadAll();
@@ -1882,6 +1986,7 @@ export const AppProvider = ({ children }) => {
         updateProductPricing,
         orders,
         createManualOrder,
+        toggleOrderStockLock,
         confirmOrder,
         verifyPayment,
         cancelOrder,

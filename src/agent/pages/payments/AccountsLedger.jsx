@@ -1,16 +1,11 @@
 import React, { useState } from 'react';
 import {
-  CreditCard,
-  IndianRupee,
-  Percent,
   CheckCircle2,
   Clock,
-  ArrowUpRight,
-  Download,
-  Send,
-  Building2,
   AlertCircle,
-  MessageSquare
+  MessageSquare,
+  TrendingUp,
+  CalendarClock
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { storageService, STORAGE_KEYS } from '../../services/storageService';
@@ -19,9 +14,48 @@ import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
 import { buildPaymentAdviceMessage } from '../../../shared/utils/communicationService';
 
+const addDaysToIso = (dateStr, days = 0) => {
+  const base = dateStr ? new Date(dateStr) : new Date();
+  if (isNaN(base.getTime())) return new Date().toISOString().split('T')[0];
+  const next = new Date(base.getTime() + Number(days || 0) * 24 * 60 * 60 * 1000);
+  return next.toISOString().split('T')[0];
+};
+
+const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = '') => {
+  if (Number(balance) <= 0 || status === 'Paid & Settled') {
+    return {
+      dueDate: addDaysToIso(receivedDate, cycleDays),
+      isDue: false,
+      label: 'Paid & Settled ✓',
+      badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+    };
+  }
+
+  const dueDate = addDaysToIso(receivedDate, cycleDays);
+  const todayStr = new Date().toISOString().split('T')[0];
+  const isDue = todayStr >= dueDate;
+
+  if (isDue) {
+    return {
+      dueDate,
+      isDue: true,
+      label: cycleDays === 0 ? 'Payment Cycle Due (Immediate)' : `Payment Cycle Due (Since ${dueDate})`,
+      badgeClass: 'bg-rose-50 text-rose-800 border border-rose-300'
+    };
+  }
+
+  const diffDays = Math.ceil((new Date(dueDate) - new Date(todayStr)) / (1000 * 60 * 60 * 24));
+  return {
+    dueDate,
+    isDue: false,
+    label: `Not Due Yet (${diffDays}d left • ${dueDate})`,
+    badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200'
+  };
+};
+
 export const AccountsLedger = () => {
-  const { ledgers, suppliers, fpo, showToast, reloadAll } = useApp();
-  const [activeLedgerTab, setActiveLedgerTab] = useState('supplier'); // 'supplier' vs 'commission'
+  const { ledgers, suppliers = [], products = [], inventory = [], orders = [], fpo, showToast, reloadAll } = useApp();
+  const [activeLedgerTab, setActiveLedgerTab] = useState('scenarioA'); // 'scenarioA' | 'scenarioB' | 'commission'
 
   const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState(null);
@@ -38,11 +72,164 @@ export const AccountsLedger = () => {
     entityId: ''
   });
 
-  const supplierEntries = ledgers?.supplierLedger || [];
-  const commissionEntries = ledgers?.fpoCommissionLedger || [];
+  const rawSupplierEntries = ledgers?.supplierLedger || [];
+  const rawCommissionEntries = ledgers?.fpoCommissionLedger || [];
 
-  const totalSupplierPayables = supplierEntries.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0);
-  const totalCommissionRealized = commissionEntries.reduce((acc, curr) => acc + (Number(curr.commissionEarned) || 0), 0);
+  // Build Scenario A Ledger Rows: Combine Scenario A supplier ledger entries + any delivered/paid Scenario A orders
+  const scenarioARowsMap = new Map();
+  rawSupplierEntries
+    .filter(e => e.scenario === 'Scenario A')
+    .forEach(entry => {
+      const matchedOrder = orders.find(o => o.id === entry.orderId);
+      const matchedProd = products.find(p => p.id === matchedOrder?.items?.[0]?.productId || p.name === entry.productName);
+      const firstItem = matchedOrder?.items?.[0] || {};
+      const qty = Number(entry.quantity || firstItem.quantity || 1);
+      const sellRate = Number(entry.sellingPrice || firstItem.unitPrice || firstItem.price || matchedProd?.salesPrice || 0);
+      const costRate = Number(entry.baseCostPrice || firstItem.supplierPrice || firstItem.agreedSupplierPrice || matchedProd?.agreedSupplierPrice || 0);
+      const orderTotal = Number(entry.orderTotal || matchedOrder?.grandTotal || (sellRate * qty) || entry.creditAmount || 0);
+      const commissionObtained = Number(
+        entry.commissionObtained ?? (sellRate > costRate ? (sellRate - costRate) * qty : Math.max(0, orderTotal - Number(entry.creditAmount || 0)))
+      );
+      const payStatus = entry.buyerPaymentStatus || matchedOrder?.paymentStatus || 'Paid';
+      const buyerPaid =
+        entry.buyerPaymentCompleted !== undefined
+          ? entry.buyerPaymentCompleted
+          : ['Paid', 'Verified', 'COD'].includes(payStatus);
+
+      scenarioARowsMap.set(entry.orderId || entry.id, {
+        ...entry,
+        buyerPaymentStatus: payStatus,
+        buyerPaymentCompleted: buyerPaid,
+        orderTotal,
+        commissionObtained
+      });
+    });
+
+  // Also ensure any live Scenario A order with buyer payment/delivery appears in Scenario A Ledger if not already in supplierLedger
+  orders
+    .filter(o => (o.scenario === 'Scenario A' || o.scenario === 'A') && o.orderStatus !== 'Cancelled')
+    .forEach(order => {
+      if (scenarioARowsMap.has(order.id)) return;
+      const item = order.items?.[0] || {};
+      const prod = products.find(p => p.id === item.productId) || {};
+      const qty = Number(item.quantity || 1);
+      const sellRate = Number(item.unitPrice || item.price || prod.salesPrice || 0);
+      const costRate = Number(item.supplierPrice || item.agreedSupplierPrice || prod.agreedSupplierPrice || Math.max(0, sellRate - 40));
+      const supplierPayable = costRate * qty;
+      const commissionObtained = Math.max(0, (sellRate - costRate) * qty);
+      const orderTotal = Number(order.grandTotal || sellRate * qty);
+      const payStatus = order.paymentStatus || 'Paid';
+      const buyerPaid = ['Paid', 'Verified', 'COD'].includes(payStatus);
+
+      scenarioARowsMap.set(order.id, {
+        id: `SL-${order.id}`,
+        date: (order.date || '').split('T')[0],
+        supplierId: item.supplierId || prod.supplierId || 'SUP-001',
+        supplierName: item.supplierName || item.sellerName || prod.sellerName || 'Member Farmer',
+        scenario: 'Scenario A',
+        orderId: order.id,
+        productName: item.productName || prod.name,
+        quantity: qty,
+        unit: item.unit || prod.unit || 'KG',
+        description: `${qty} ${item.unit || 'KG'} ${item.productName || prod.name} (${order.buyer?.name || order.buyerName})`,
+        buyerPaymentStatus: payStatus,
+        buyerPaymentCompleted: buyerPaid,
+        orderTotal,
+        commissionObtained,
+        creditAmount: supplierPayable,
+        debitAmount: 0,
+        balance: order.orderStatus === 'Delivered' ? supplierPayable : 0,
+        status: order.orderStatus === 'Delivered' ? 'Payable (Buyer Payment Complete)' : 'In Transit / Locked',
+        isVirtualOrderRow: true
+      });
+    });
+
+  const scenarioAEntries = Array.from(scenarioARowsMap.values());
+
+  // Build Scenario B Ledger Rows: Base Cost Price vs Selling Price + Seller Agreed Payment Cycle Due indicator
+  const scenarioBRowsMap = new Map();
+  rawSupplierEntries
+    .filter(e => e.scenario === 'Scenario B')
+    .forEach(entry => {
+      const sup = suppliers.find(s => s.id === entry.supplierId || s.name === entry.supplierName);
+      const matchedInv = inventory.find(i => i.scenario === 'Scenario B' && (i.supplierId === entry.supplierId || i.productId === entry.productId));
+      const matchedProd = products.find(p => p.id === (entry.productId || matchedInv?.productId)) ||
+        products.find(p => p.scenario === 'Scenario B' && p.supplierName === entry.supplierName);
+
+      const baseCostPrice = Number(entry.baseCostPrice || matchedInv?.purchasePrice || matchedProd?.purchasePrice || 0);
+      const sellingPrice = Number(entry.sellingPrice || matchedProd?.salesPrice || matchedProd?.price || 0);
+      const cycleText = entry.agreedPaymentCycle || sup?.agreedPaymentCycle || 'Net 7 Days';
+      const cycleDays = Number(entry.paymentCycleDays ?? sup?.paymentCycleDays ?? 7);
+      const dueMeta = computeCycleDueMeta(entry.date, cycleDays, entry.balance, entry.status);
+
+      scenarioBRowsMap.set(entry.id, {
+        ...entry,
+        productName: entry.productName || matchedProd?.name || matchedInv?.productName || 'FPO Warehouse Batch',
+        unit: entry.unit || matchedProd?.unit || matchedInv?.unit || 'KG',
+        baseCostPrice,
+        sellingPrice,
+        agreedPaymentCycle: cycleText,
+        paymentCycleDays: cycleDays,
+        dueMeta
+      });
+    });
+
+  // Also ensure active Scenario B inventory purchases appear so cost vs selling & due cycle are always visible
+  inventory
+    .filter(inv => inv.scenario === 'Scenario B')
+    .forEach(inv => {
+      const alreadyLinked = Array.from(scenarioBRowsMap.values()).some(
+        r => r.productId === inv.productId || (r.supplierId === inv.supplierId && r.description?.includes(inv.productName.split('(')[0].trim()))
+      );
+      if (alreadyLinked) return;
+
+      const sup = suppliers.find(s => s.id === inv.supplierId || s.name === inv.supplierName);
+      const prod = products.find(p => p.id === inv.productId) || {};
+      const baseCostPrice = Number(inv.purchasePrice || prod.purchasePrice || 0);
+      const sellingPrice = Number(prod.salesPrice || prod.price || Math.round(baseCostPrice * 1.2));
+      const qty = Number(inv.acceptedQuantity || inv.totalStock || 0);
+      const payable = baseCostPrice * qty;
+      const cycleText = sup?.agreedPaymentCycle || 'Net 15 Days';
+      const cycleDays = Number(sup?.paymentCycleDays ?? 15);
+      const recDate = inv.lastUpdated || new Date().toISOString().split('T')[0];
+      const dueMeta = computeCycleDueMeta(recDate, cycleDays, payable, 'Upcoming Due');
+
+      scenarioBRowsMap.set(inv.id, {
+        id: inv.id,
+        date: recDate,
+        supplierId: inv.supplierId,
+        supplierName: inv.supplierName,
+        scenario: 'Scenario B',
+        productId: inv.productId,
+        productName: inv.productName,
+        unit: inv.unit || 'KG',
+        quantity: qty,
+        baseCostPrice,
+        sellingPrice,
+        agreedPaymentCycle: cycleText,
+        paymentCycleDays: cycleDays,
+        dueMeta,
+        description: `Warehouse Batch ${inv.id}: ${qty} ${inv.unit || 'Unit'} ${inv.productName}`,
+        creditAmount: payable,
+        debitAmount: 0,
+        balance: payable,
+        status: dueMeta.isDue ? 'Payment Cycle Due' : 'Upcoming Due',
+        isVirtualInvRow: true
+      });
+    });
+
+  const scenarioBEntries = Array.from(scenarioBRowsMap.values());
+
+  const totalSupplierPayables = [...scenarioAEntries, ...scenarioBEntries].reduce(
+    (acc, curr) => acc + (Number(curr.balance) || 0),
+    0
+  );
+  const totalCommissionRealized = rawCommissionEntries.reduce(
+    (acc, curr) => acc + (Number(curr.commissionEarned) || 0),
+    0
+  ) + scenarioAEntries
+    .filter(e => e.isVirtualOrderRow && e.buyerPaymentCompleted)
+    .reduce((acc, curr) => acc + (Number(curr.commissionObtained) || 0), 0);
 
   const openPaymentAdviceComms = (entry) => {
     const sup = suppliers.find(s => s.id === entry.supplierId || s.name === entry.supplierName);
@@ -71,20 +258,40 @@ export const AccountsLedger = () => {
     e.preventDefault();
     if (!selectedEntry) return;
 
-    const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || ledgers;
-    const updatedSupplierLedger = (currentLedgers.supplierLedger || []).map(item =>
-      item.id === selectedEntry.id
-        ? {
-            ...item,
-            balance: 0,
-            debitAmount: item.creditAmount,
-            status: 'Paid & Settled',
-            paymentRef,
-            paymentMode,
-            paidAt: new Date().toISOString()
-          }
-        : item
-    );
+    const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] };
+    const existingList = currentLedgers.supplierLedger || [];
+    const existsInLedger = existingList.some(item => item.id === selectedEntry.id);
+
+    let updatedSupplierLedger;
+    if (existsInLedger) {
+      updatedSupplierLedger = existingList.map(item =>
+        item.id === selectedEntry.id
+          ? {
+              ...item,
+              balance: 0,
+              debitAmount: item.creditAmount,
+              status: 'Paid & Settled',
+              paymentRef,
+              paymentMode,
+              paidAt: new Date().toISOString()
+            }
+          : item
+      );
+    } else {
+      // Persist previously virtual order/inventory batch directly as Paid & Settled
+      updatedSupplierLedger = [
+        {
+          ...selectedEntry,
+          balance: 0,
+          debitAmount: selectedEntry.creditAmount,
+          status: 'Paid & Settled',
+          paymentRef,
+          paymentMode,
+          paidAt: new Date().toISOString()
+        },
+        ...existingList
+      ];
+    }
 
     storageService.setData(STORAGE_KEYS.LEDGERS, {
       ...currentLedgers,
@@ -92,75 +299,86 @@ export const AccountsLedger = () => {
     });
     reloadAll();
 
-    showToast(`Payment of ₹${selectedEntry.creditAmount.toLocaleString()} disbursed to ${selectedEntry.supplierName}. Reference: ${paymentRef}`);
+    showToast(`Payment of ₹${Number(selectedEntry.creditAmount || 0).toLocaleString()} disbursed to ${selectedEntry.supplierName}. Ref: ${paymentRef}`);
     setIsDisburseModalOpen(false);
     openPaymentAdviceComms({ ...selectedEntry, paymentRef });
   };
 
-  const supplierColumns = [
+  // SCENARIO A COLUMNS: Buyer Payment Complete, Order Total, Commission Obtained, Supplier Payable
+  const scenarioAColumns = [
     {
-      header: 'Entry ID & Date',
+      header: 'Ledger / Order Ref',
       accessor: 'id',
       render: (row) => (
         <div>
-          <span className="font-mono font-bold text-slate-800">{row.id}</span>
+          <span className="font-mono font-bold text-slate-900">{row.orderId || row.id}</span>
           <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
         </div>
       )
     },
     {
-      header: 'Supplier & Farm',
+      header: 'Supplier & Produce (Scenario A)',
       accessor: 'supplierName',
       render: (row) => (
         <div>
-          <span className="font-bold text-slate-900">{row.supplierName}</span>
-          <span className={`inline-block ml-2 px-1.5 py-0.2 rounded text-[10px] font-bold ${
-            row.scenario === 'Scenario A' ? 'bg-emerald-50 text-emerald-800' : 'bg-sky-50 text-sky-800'
+          <span className="font-bold text-slate-900 block">{row.supplierName}</span>
+          <span className="text-[11px] text-slate-500">{row.description}</span>
+        </div>
+      )
+    },
+    {
+      header: 'Payment Completed by Buyer',
+      accessor: 'buyerPaymentStatus',
+      render: (row) => (
+        <div>
+          <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+            row.buyerPaymentCompleted
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-amber-50 text-amber-800 border border-amber-200'
           }`}>
-            {row.scenario}
+            {row.buyerPaymentCompleted ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+            <span>{row.buyerPaymentCompleted ? `Completed (${row.buyerPaymentStatus})` : `Pending (${row.buyerPaymentStatus})`}</span>
           </span>
         </div>
       )
     },
     {
-      header: 'Transaction Description',
-      accessor: 'description',
+      header: 'Order Total (₹)',
+      accessor: 'orderTotal',
       render: (row) => (
-        <span className="text-xs text-slate-600 max-w-sm block">{row.description}</span>
-      )
-    },
-    {
-      header: 'Credit (Payable)',
-      accessor: 'creditAmount',
-      render: (row) => (
-        <span className="text-xs font-bold text-slate-900">
-          ₹{row.creditAmount?.toLocaleString()}
+        <span className="font-mono font-bold text-slate-900 text-xs">
+          ₹{Number(row.orderTotal || 0).toLocaleString('en-IN')}
         </span>
       )
     },
     {
-      header: 'Current Outstanding',
-      accessor: 'balance',
-      render: (row) => (
-        <span className={`text-xs font-bold ${row.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-          ₹{row.balance?.toLocaleString()}
-        </span>
-      )
-    },
-    {
-      header: 'Settlement Status',
-      accessor: 'status',
+      header: 'FPO Commission Obtained',
+      accessor: 'commissionObtained',
       render: (row) => {
-        let badge = 'bg-slate-100 text-slate-700';
-        if (row.status === 'Paid & Settled') badge = 'bg-emerald-50 text-emerald-800 border border-emerald-200';
-        if (row.status?.includes('Payable')) badge = 'bg-amber-50 text-amber-800 border border-amber-200';
-
+        const commPct = row.orderTotal > 0 ? Math.round((row.commissionObtained / row.orderTotal) * 100) : 0;
         return (
-          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${badge}`}>
-            {row.status}
-          </span>
+          <div>
+            <span className="font-mono font-extrabold text-emerald-800 text-xs block">
+              +₹{Number(row.commissionObtained || 0).toLocaleString('en-IN')}
+            </span>
+            <span className="text-[10px] text-slate-500">{commPct}% FPO Share</span>
+          </div>
         );
       }
+    },
+    {
+      header: 'Supplier Payable & Status',
+      accessor: 'balance',
+      render: (row) => (
+        <div>
+          <span className="font-mono font-bold text-slate-900 text-xs block">
+            ₹{Number(row.creditAmount || 0).toLocaleString('en-IN')}
+          </span>
+          <span className={`text-[10px] font-bold ${row.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+            {row.status}
+          </span>
+        </div>
+      )
     },
     {
       header: 'Actions',
@@ -172,13 +390,113 @@ export const AccountsLedger = () => {
               onClick={() => handleOpenDisburse(row)}
               className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-lg transition"
             >
-              Pay Supplier (F14/F24)
+              Pay Supplier (F14)
             </button>
           ) : (
             <button
               onClick={() => openPaymentAdviceComms(row)}
               className="px-2.5 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-              title="Send Payment Advice via SMS / WhatsApp Web"
+            >
+              <MessageSquare size={12} />
+              <span>Advice SMS/WA</span>
+            </button>
+          )}
+        </div>
+      )
+    }
+  ];
+
+  // SCENARIO B COLUMNS: Base Cost Price vs Selling Price + Agreed Payment Cycle Due Check
+  const scenarioBColumns = [
+    {
+      header: 'Batch / Entry & Date',
+      accessor: 'id',
+      render: (row) => (
+        <div>
+          <span className="font-mono font-bold text-slate-900">{row.id}</span>
+          <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
+        </div>
+      )
+    },
+    {
+      header: 'Supplier & Produce (Scenario B)',
+      accessor: 'supplierName',
+      render: (row) => (
+        <div>
+          <span className="font-bold text-slate-900 block">{row.supplierName}</span>
+          <span className="text-[11px] text-slate-500">{row.productName}</span>
+        </div>
+      )
+    },
+    {
+      header: 'Base Cost vs Selling Price',
+      accessor: 'baseCostPrice',
+      render: (row) => {
+        const marginUnit = Math.max(0, Number(row.sellingPrice || 0) - Number(row.baseCostPrice || 0));
+        return (
+          <div className="text-xs space-y-0.5">
+            <div className="flex items-center space-x-2">
+              <span className="text-slate-500">Base Cost:</span>
+              <strong className="font-mono text-slate-900">₹{row.baseCostPrice}/{row.unit}</strong>
+            </div>
+            <div className="flex items-center space-x-2">
+              <span className="text-slate-500">Selling Price:</span>
+              <strong className="font-mono text-emerald-800">₹{row.sellingPrice}/{row.unit}</strong>
+            </div>
+            <span className="text-[10px] font-bold text-sky-800 bg-sky-50 px-1.5 py-0.2 rounded inline-block">
+              FPO Margin: +₹{marginUnit}/{row.unit}
+            </span>
+          </div>
+        );
+      }
+    },
+    {
+      header: 'Total Payable & Balance',
+      accessor: 'creditAmount',
+      render: (row) => (
+        <div className="text-xs">
+          <span className="font-mono font-bold text-slate-900 block">
+            ₹{Number(row.creditAmount || 0).toLocaleString('en-IN')}
+          </span>
+          <span className={`text-[11px] font-bold ${row.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+            Due Bal: ₹{Number(row.balance || 0).toLocaleString('en-IN')}
+          </span>
+        </div>
+      )
+    },
+    {
+      header: 'Agreed Payment Cycle & Due Status',
+      accessor: 'agreedPaymentCycle',
+      render: (row) => (
+        <div className="text-xs space-y-1">
+          <span className="font-bold text-slate-800 flex items-center space-x-1">
+            <CalendarClock size={12} className="text-sky-700" />
+            <span>{row.agreedPaymentCycle}</span>
+          </span>
+          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold ${row.dueMeta?.badgeClass}`}>
+            {row.dueMeta?.label}
+          </span>
+        </div>
+      )
+    },
+    {
+      header: 'Actions',
+      className: 'text-right',
+      render: (row) => (
+        <div className="flex items-center justify-end space-x-1.5">
+          {row.balance > 0 ? (
+            <button
+              onClick={() => handleOpenDisburse(row)}
+              className={`px-2.5 py-1 text-white font-semibold text-xs rounded-lg transition ${
+                row.dueMeta?.isDue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'
+              }`}
+            >
+              {row.dueMeta?.isDue ? 'Pay Due Now (F24)' : 'Pay Early (F24)'}
+            </button>
+          ) : (
+            <button
+              onClick={() => openPaymentAdviceComms(row)}
+              className="px-2.5 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
             >
               <MessageSquare size={12} />
               <span>Advice SMS/WA</span>
@@ -212,7 +530,7 @@ export const AccountsLedger = () => {
       accessor: 'salesAmount',
       render: (row) => (
         <span className="font-semibold text-slate-800 text-xs">
-          ₹{row.salesAmount?.toLocaleString()}
+          ₹{Number(row.salesAmount || 0).toLocaleString()}
         </span>
       )
     },
@@ -221,7 +539,7 @@ export const AccountsLedger = () => {
       accessor: 'supplierPayable',
       render: (row) => (
         <span className="text-slate-500 text-xs">
-          ₹{row.supplierPayable?.toLocaleString()}
+          ₹{Number(row.supplierPayable || 0).toLocaleString()}
         </span>
       )
     },
@@ -230,7 +548,7 @@ export const AccountsLedger = () => {
       accessor: 'commissionEarned',
       render: (row) => (
         <span className="text-sm font-bold text-emerald-900">
-          ₹{row.commissionEarned?.toLocaleString()}
+          ₹{Number(row.commissionEarned || 0).toLocaleString()}
         </span>
       )
     },
@@ -245,77 +563,107 @@ export const AccountsLedger = () => {
     }
   ];
 
+  const tableConfig =
+    activeLedgerTab === 'scenarioA'
+      ? { columns: scenarioAColumns, data: scenarioAEntries, placeholder: 'Search Scenario A order, buyer, supplier...' }
+      : activeLedgerTab === 'scenarioB'
+        ? { columns: scenarioBColumns, data: scenarioBEntries, placeholder: 'Search Scenario B batch, supplier, cycle...' }
+        : { columns: commissionColumns, data: rawCommissionEntries, placeholder: 'Search FPO commission income records...' };
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Accounts & Financial Ledgers</h1>
+            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Accounts & Supplier Ledgers</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F14 & F24
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Supplier settlements, commission realization ledger, payment advices, and banking reconciliation.
+            Scenario A buyer payment & commission audit vs Scenario B cost-to-selling comparison and seller agreed payment cycle tracking.
           </p>
         </div>
 
         {/* Tab switch */}
-        <div className="flex items-center p-1 bg-slate-200/80 rounded-xl">
+        <div className="flex flex-wrap items-center p-1 bg-slate-200/80 rounded-xl gap-1">
           <button
-            onClick={() => setActiveLedgerTab('supplier')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
-              activeLedgerTab === 'supplier'
+            onClick={() => setActiveLedgerTab('scenarioA')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${
+              activeLedgerTab === 'scenarioA'
                 ? 'bg-white text-emerald-800 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Supplier Payables Ledger (F14 / F24)
+            Scenario A Ledger ({scenarioAEntries.length})
+          </button>
+          <button
+            onClick={() => setActiveLedgerTab('scenarioB')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${
+              activeLedgerTab === 'scenarioB'
+                ? 'bg-white text-sky-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Scenario B Cost & Cycle ({scenarioBEntries.length})
           </button>
           <button
             onClick={() => setActiveLedgerTab('commission')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${
               activeLedgerTab === 'commission'
                 ? 'bg-white text-emerald-800 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            FPO Commission Income Ledger
+            FPO Commission Ledger ({rawCommissionEntries.length})
           </button>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold uppercase text-slate-400">Total Outstanding to Suppliers</span>
+            <span className="text-xs font-bold uppercase text-slate-400">Outstanding Supplier Payables</span>
             <p className="text-2xl font-bold text-slate-900 mt-1">₹{totalSupplierPayables.toLocaleString()}</p>
-            <p className="text-[11px] text-amber-700 mt-0.5">Payable once buyer payment clears or credit term matures</p>
+            <p className="text-[11px] text-amber-700 mt-0.5">Across Scenario A & B settlements</p>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-lg">
+          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-lg">
             ₹
           </div>
         </div>
 
         <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold uppercase text-slate-400">Total FPO Commission Income Realized</span>
+            <span className="text-xs font-bold uppercase text-slate-400">FPO Commission Earned</span>
             <p className="text-2xl font-bold text-emerald-950 mt-1">₹{totalCommissionRealized.toLocaleString()}</p>
-            <p className="text-[11px] text-emerald-700 mt-0.5">Retained net margin on delivered agricultural produce</p>
+            <p className="text-[11px] text-emerald-700 mt-0.5">Realized commission income on sales</p>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-lg">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-lg">
             %
+          </div>
+        </div>
+
+        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-xs font-bold uppercase text-slate-400">Scenario B Cycle Dues Alert</span>
+            <p className="text-2xl font-bold text-rose-700 mt-1">
+              {scenarioBEntries.filter(r => r.dueMeta?.isDue).length} Due Now
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Suppliers reaching agreed payment cycle date</p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <AlertCircle size={20} />
           </div>
         </div>
       </div>
 
       {/* Ledger Table */}
       <DataTable
-        columns={activeLedgerTab === 'supplier' ? supplierColumns : commissionColumns}
-        data={activeLedgerTab === 'supplier' ? supplierEntries : commissionEntries}
-        searchPlaceholder="Search ledger records..."
+        columns={tableConfig.columns}
+        data={tableConfig.data}
+        searchPlaceholder={tableConfig.placeholder}
       />
 
       {/* Payment Disburse Modal (F14 / F24) */}
@@ -330,14 +678,14 @@ export const AccountsLedger = () => {
           <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-600">Payable Amount:</span>
-              <span className="font-bold text-emerald-950 text-base">₹{selectedEntry?.creditAmount?.toLocaleString()}</span>
+              <span className="font-bold text-emerald-950 text-base">₹{Number(selectedEntry?.creditAmount || 0).toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600">Settlement Rule:</span>
               <span className="font-semibold text-slate-800">
                 {selectedEntry?.scenario === 'Scenario A'
                   ? 'Agreed Supplier Price × Delivered Quantity'
-                  : 'FPO Purchase Price × Accepted Quality Quantity'}
+                  : `Base Cost × Accepted Qty (${selectedEntry?.agreedPaymentCycle || 'Agreed Cycle'})`}
               </span>
             </div>
           </div>

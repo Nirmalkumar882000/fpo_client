@@ -166,11 +166,12 @@ export const sanitizeProduceCatalog = (productsList = []) => {
     const needsImageFix = !prod.images?.[0] || hasForbiddenImage;
     const { price, mrp, savings, discountPercent } = computeProducePricing(prod);
 
-    if (needsImageFix || !prod.mrp || !prod.discountPercent) {
+    const updatedImages = [correctImage];
+    const imageOutOfSync = prod.image !== correctImage || prod.images?.[0] !== correctImage;
+
+    if (needsImageFix || imageOutOfSync || !prod.mrp || !prod.discountPercent) {
       wasModified = true;
     }
-
-    const updatedImages = needsImageFix ? [correctImage] : (prod.images || [correctImage]);
 
     return {
       ...prod,

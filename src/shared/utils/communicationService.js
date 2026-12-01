@@ -308,3 +308,21 @@ export const buildWholesaleQuoteApprovedMessage = ({ rfq, fpoName = 'Velaan Bay 
     `Open Buyer Portal -> Wholesale B2B Desk to accept this quote & confirm delivery!`
   ].filter(Boolean).join('\n');
 };
+
+// FPO Call / SMS / WhatsApp Seller to Send Courier for Buyer Order
+export const buildSellerCourierDispatchMessage = ({ order, supplier, fpoName = 'Velaan Bay FPO' }) => {
+  const itemsList = (order?.items || [])
+    .map((i, idx) => `${idx + 1}. ${i.productName || i.name} - ${i.quantity} ${i.unit || 'KG'}`)
+    .join('\n');
+
+  return [
+    `[${fpoName} - COURIER DISPATCH REQUEST]`,
+    `Dear ${supplier?.name || order?.items?.[0]?.sellerName || 'Seller'},`,
+    `Order ${order?.id} is CONFIRMED (${order?.deliveryMode || 'Courier Delivery'}).`,
+    `Please pack and send the following locked stock via courier today:`,
+    itemsList,
+    `Recipient Buyer: ${order?.buyer?.name || order?.buyerName || 'Customer'} (${order?.buyer?.phone || order?.buyerPhone || ''})`,
+    `Delivery Address: ${order?.deliveryAddress?.addressLine1 || order?.buyer?.address || ''}, ${order?.deliveryAddress?.city || order?.buyer?.district || ''} - ${order?.deliveryAddress?.pincode || order?.buyer?.pincode || ''}`,
+    `Please share the courier tracking number / LR slip after dispatch. Thank you - ${fpoName}`
+  ].filter(Boolean).join('\n');
+};

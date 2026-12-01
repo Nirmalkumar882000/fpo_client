@@ -56,7 +56,7 @@ export const ManualOrderEntry = () => {
 
   const [selectedProductId, setSelectedProductId] = useState(products[0]?.id || '');
   const [quantity, setQuantity] = useState(50);
-  const [deliveryMode, setDeliveryMode] = useState('FPO Delivery');
+  const [deliveryMode, setDeliveryMode] = useState('Courier Delivery');
   const [deliveryCharges, setDeliveryCharges] = useState(350);
   const [gstOption, setGstOption] = useState('auto'); // 'auto' | 0 | 5 | 12
   const [paymentMode, setPaymentMode] = useState(isWholesaleClient(initialClient) ? 'Wholesale Credit (Net 30)' : 'Cash on Delivery');
@@ -393,17 +393,14 @@ export const ManualOrderEntry = () => {
                   setDeliveryMode(e.target.value);
                   if (e.target.value === 'Buyer Pickup from Supplier Site') {
                     setDeliveryCharges(0);
-                  } else if (e.target.value === 'Supplier Direct Delivery') {
-                    setDeliveryCharges(400);
                   } else {
                     setDeliveryCharges(350);
                   }
                 }}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
-                <option value="FPO Delivery">FPO Logistics Delivery (+₹350)</option>
-                <option value="Supplier Direct Delivery">Supplier Direct Delivery (+₹400)</option>
-                <option value="Buyer Pickup from Supplier Site">Buyer Pickup from Supplier Site (₹0)</option>
+                <option value="Courier Delivery">Courier Delivery (+₹350)</option>
+                <option value="Buyer Pickup from Supplier Site">Self Pickup (₹0 Free D10)</option>
               </select>
             </div>
 

@@ -5,7 +5,6 @@ import {
   initialOffers,
   initialQcRecords,
   initialInventory,
-  initialProducts,
   initialOrders,
   initialDeliveries,
   initialInvoices,
@@ -13,6 +12,7 @@ import {
   initialLedgers,
   initialOpenDecisionsSettings
 } from '../data/initialData';
+import { initialProducts } from '../../shared/data/initialData';
 
 export const STORAGE_KEYS = {
   AUTH: 'vb_platform_auth_agent',
