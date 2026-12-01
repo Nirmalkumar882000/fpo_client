@@ -294,14 +294,14 @@ export const AccountsLedger = () => {
       updatedSupplierLedger = existingList.map(item =>
         item.id === selectedEntry.id
           ? {
-              ...item,
-              balance: 0,
-              debitAmount: item.creditAmount,
-              status: 'Paid & Settled',
-              paymentRef,
-              paymentMode,
-              paidAt: new Date().toISOString()
-            }
+            ...item,
+            balance: 0,
+            debitAmount: item.creditAmount,
+            status: 'Paid & Settled',
+            paymentRef,
+            paymentMode,
+            paidAt: new Date().toISOString()
+          }
           : item
       );
     } else {
@@ -358,11 +358,10 @@ export const AccountsLedger = () => {
       accessor: 'buyerPaymentStatus',
       render: (row) => (
         <div>
-          <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-            row.buyerPaymentCompleted
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-amber-50 text-amber-800 border border-amber-200'
-          }`}>
+          <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${row.buyerPaymentCompleted
+            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            : 'bg-amber-50 text-amber-800 border border-amber-200'
+            }`}>
             {row.buyerPaymentCompleted ? <CheckCircle2 size={11} /> : <Clock size={11} />}
             <span>{row.buyerPaymentCompleted ? `Completed (${row.buyerPaymentStatus})` : `Pending (${row.buyerPaymentStatus})`}</span>
           </span>
@@ -525,9 +524,8 @@ export const AccountsLedger = () => {
           {row.balance > 0 ? (
             <button
               onClick={() => handleOpenDisburse(row)}
-              className={`px-2.5 py-1 text-white font-semibold text-xs rounded-lg transition ${
-                row.dueMeta?.isDue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'
-              }`}
+              className={`px-2.5 py-1 text-white font-semibold text-xs rounded-lg transition ${row.dueMeta?.isDue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'
+                }`}
             >
               {row.dueMeta?.isDue ? 'Pay Due Now (F24)' : 'Pay Early (F24)'}
             </button>
@@ -638,31 +636,28 @@ export const AccountsLedger = () => {
         <div className="flex flex-wrap items-center p-1 bg-slate-200/80 rounded-xl gap-1">
           <button
             onClick={() => setActiveLedgerTab('scenarioA')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${
-              activeLedgerTab === 'scenarioA'
-                ? 'bg-white text-emerald-800 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${activeLedgerTab === 'scenarioA'
+              ? 'bg-white text-emerald-800 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             Scenario A Ledger ({scenarioAEntries.length})
           </button>
           <button
             onClick={() => setActiveLedgerTab('scenarioB')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${
-              activeLedgerTab === 'scenarioB'
-                ? 'bg-white text-sky-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${activeLedgerTab === 'scenarioB'
+              ? 'bg-white text-sky-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             Scenario B Cost & Cycle ({scenarioBEntries.length})
           </button>
           <button
             onClick={() => setActiveLedgerTab('commission')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${
-              activeLedgerTab === 'commission'
-                ? 'bg-white text-emerald-800 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${activeLedgerTab === 'commission'
+              ? 'bg-white text-emerald-800 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             FPO Commission Ledger ({rawCommissionEntries.length})
           </button>
