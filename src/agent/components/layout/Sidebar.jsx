@@ -42,96 +42,104 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
   const pendingOrdersCount = orders.filter(o => o.orderStatus === 'Pending' || o.orderStatus === 'Payment Submitted').length;
   const openComplaintsCount = complaints.filter(c => c.status === 'Under Investigation' || c.status === 'Submitted').length;
 
+  const currentRole = user?.role || 'FPO Admin';
+  const isAdmin = currentRole === 'FPO Admin' || currentRole === 'Super Admin';
+
   const navSections = [
     {
       title: 'Overview',
       items: [
-        { to: '/agent/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, flow: 'KPI' },
-        { to: '/agent/fpo-profile', label: 'FPO Profile & Config', icon: Building2, flow: 'F01' }
+        { to: '/agent/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Accounts Staff', 'Field Staff'] },
+        { to: '/agent/fpo-profile', label: 'FPO Profile & Config', icon: Building2, roles: ['FPO Admin', 'Super Admin'] }
       ]
     },
     {
       title: 'Procurement & Supply',
       items: [
-        { to: '/agent/suppliers', label: 'Suppliers Directory', icon: Users, flow: 'F01' },
+        { to: '/agent/suppliers', label: 'Suppliers Directory', icon: Users, roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] },
         {
           to: '/agent/offers',
           label: 'Produce Offers & Neg.',
           icon: FileSpreadsheet,
-          flow: 'F02-03',
           badge: pendingOffersCount,
-          badgeColor: 'bg-emerald-500'
+          badgeColor: 'bg-emerald-500',
+          roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff']
         },
         {
           to: '/agent/quality-control',
           label: 'Quality Control (QC)',
           icon: CheckCircle2,
-          flow: 'F04',
           badge: pendingQcCount,
-          badgeColor: 'bg-amber-500'
+          badgeColor: 'bg-amber-500',
+          roles: ['FPO Admin', 'Super Admin', 'QC Staff']
         },
         {
           to: '/agent/inventory',
           label: 'Inventory Matrix',
           icon: Warehouse,
-          flow: 'F05 • F19',
           badge: pendingStockReqsCount,
-          badgeColor: 'bg-amber-500'
+          badgeColor: 'bg-amber-500',
+          roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff']
         }
       ]
     },
     {
       title: 'Sales & Catalogue',
       items: [
-        { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, flow: 'F06 • F20' },
-        { to: '/agent/discounts', label: 'Discounts & Coupons', icon: Percent, flow: 'Offers' },
-        { to: '/agent/catalogue', label: 'Produce Catalogue', icon: BookOpen, flow: 'Live' },
-        { to: '/agent/clients', label: 'Clients & B2B Buyers', icon: Store, flow: 'B2B' },
+        { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
+        { to: '/agent/discounts', label: 'Discounts & Coupons', icon: Percent, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
+        { to: '/agent/catalogue', label: 'Produce Catalogue', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
+        { to: '/agent/clients', label: 'Clients & B2B Buyers', icon: Store, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
         {
           to: '/agent/orders',
           label: 'Orders Queue',
           icon: ShoppingCart,
-          flow: 'F08 • F21',
           badge: pendingOrdersCount,
-          badgeColor: 'bg-emerald-500'
+          badgeColor: 'bg-emerald-500',
+          roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Accounts Staff']
         },
         {
           to: '/agent/wholesale',
           label: 'Wholesale B2B & RFQs',
           icon: Layers,
-          flow: 'B2B RFQ',
           badge: pendingRfqsCount,
-          badgeColor: 'bg-indigo-500'
+          badgeColor: 'bg-indigo-500',
+          roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Accounts Staff']
         },
-        { to: '/agent/manual-orders', label: 'Manual Order Entry', icon: PlusCircle, flow: 'F09' }
+        { to: '/agent/manual-orders', label: 'Manual Order Entry', icon: PlusCircle, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] }
       ]
     },
     {
       title: 'Fulfilment & Accounts',
       items: [
-        { to: '/agent/delivery', label: 'Dispatch & Challans', icon: Truck, flow: 'F12 • F23' },
-        { to: '/agent/invoices', label: 'Tax Invoices & Billing', icon: FileText, flow: 'F13 • F23' },
-        { to: '/agent/accounts', label: 'Accounts & Ledgers (F14)', icon: CreditCard, flow: 'Scen A' },
-        { to: '/agent/supplier-payments', label: 'Scenario B Settlements (F24)', icon: Percent, flow: 'Cost/Cycle' },
+        { to: '/agent/delivery', label: 'Dispatch & Challans', icon: Truck, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Field Staff'] },
+        { to: '/agent/invoices', label: 'Tax Invoices & Billing', icon: FileText, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
+        { to: '/agent/accounts', label: 'Accounts & Ledgers', icon: CreditCard, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
+        { to: '/agent/supplier-payments', label: 'Supplier Settlements', icon: Percent, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
         {
           to: '/agent/complaints',
           label: 'Quality Complaints',
           icon: AlertTriangle,
-          flow: 'F15 • F25',
           badge: openComplaintsCount,
-          badgeColor: 'bg-rose-500'
+          badgeColor: 'bg-rose-500',
+          roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Field Staff']
         }
       ]
     },
     {
       title: 'Analytics & Governance',
       items: [
-        { to: '/agent/reports', label: 'Audit Reports & BI', icon: BarChart3, flow: 'BI' },
-        { to: '/agent/settings', label: 'Decisions Matrix', icon: Sliders, flow: 'C01-15' },
-        { to: '/agent/data-management', label: 'JSON Data Bridge', icon: Database, flow: 'IO' }
+        { to: '/agent/reports', label: 'Audit Reports & BI', icon: BarChart3, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
+        { to: '/agent/settings', label: 'Decisions Matrix', icon: Sliders, roles: ['FPO Admin', 'Super Admin'] },
+        { to: '/agent/data-management', label: 'JSON Data Bridge', icon: Database, roles: ['FPO Admin', 'Super Admin'] }
       ]
     }
-  ];
+  ]
+    .map(sec => ({
+      ...sec,
+      items: sec.items.filter(item => isAdmin || !item.roles || item.roles.includes(currentRole))
+    }))
+    .filter(sec => sec.items.length > 0);
 
   return (
     <aside
@@ -256,60 +264,45 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
                           : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent'
                       }`
                     }
-                    title={isCollapsed ? `${item.label} (${item.flow})` : undefined}
+                    title={isCollapsed ? item.label : undefined}
                   >
                     {({ isActive }) => (
                       <>
-                        {/* Active Left Neon Marker */}
+                        {/* Active Left Accent */}
                         {isActive && !isCollapsed && (
-                          <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
+                          <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                         )}
 
                         <div className="flex items-center space-x-3 overflow-hidden">
-                          <Icon
-                            size={18}
-                            className={`shrink-0 transition-all duration-200 group-hover:scale-110 ${
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all duration-200 ${
                               isActive
-                                ? 'text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]'
-                                : 'text-slate-400 group-hover:text-emerald-400'
+                                ? 'bg-emerald-500/20 text-emerald-300 shadow-inner'
+                                : 'text-slate-400 group-hover:text-emerald-300 group-hover:bg-white/[0.04]'
                             }`}
-                          />
+                          >
+                            <Icon size={16} />
+                          </div>
                           {!isCollapsed && (
-                            <span className="truncate tracking-tight font-medium group-hover:text-white">
+                            <span className={`truncate tracking-tight text-[12.5px] ${isActive ? 'font-semibold text-white' : 'font-medium text-slate-300 group-hover:text-white'}`}>
                               {item.label}
                             </span>
                           )}
                         </div>
 
-                        {!isCollapsed && (
-                          <div className="flex items-center space-x-1.5 shrink-0">
-                            {/* Flow Code Micro-Pill */}
-                            <span
-                              className={`text-[9.5px] font-mono px-1.5 py-0.5 rounded font-semibold transition-colors ${
-                                isActive
-                                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 shadow-xs'
-                                  : 'bg-slate-800/80 text-slate-400 border border-slate-700/40 group-hover:text-emerald-300 group-hover:border-emerald-700/50'
-                              }`}
-                            >
-                              {item.flow}
-                            </span>
-
-                            {/* Notification Counter Badge */}
-                            {item.badge > 0 && (
-                              <span
-                                className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold text-white shadow-sm flex items-center justify-center min-w-[18px] animate-pulse ${
-                                  item.badgeColor || 'bg-emerald-600'
-                                }`}
-                              >
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
+                        {!isCollapsed && item.badge > 0 && (
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold text-white shadow-sm flex items-center justify-center min-w-[20px] shrink-0 ${
+                              item.badgeColor || 'bg-emerald-600'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
                         )}
 
                         {/* Collapsed Dot Badge */}
                         {isCollapsed && item.badge > 0 && (
-                          <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-[#05130d] shadow-[0_0_6px_#fbbf24]" />
+                          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 border border-[#05130d] shadow-[0_0_6px_#fbbf24]" />
                         )}
                       </>
                     )}
