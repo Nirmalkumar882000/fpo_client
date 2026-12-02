@@ -167,7 +167,29 @@ export const Cart = () => {
                       >
                         <Minus size={14} />
                       </button>
-                      <span className="w-8 text-center text-xs font-bold text-slate-900">{quantity}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={liveAvailableQty}
+                        value={quantity}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '') return;
+                          const parsed = parseInt(raw, 10);
+                          if (isNaN(parsed) || parsed < 1) {
+                            updateQuantity(product.id, 1);
+                            return;
+                          }
+                          if (parsed > liveAvailableQty) {
+                            showToast(`System limit: Only ${liveAvailableQty} ${product.unit || 'KG'} available in stock!`, 'warning');
+                            updateQuantity(product.id, liveAvailableQty);
+                            return;
+                          }
+                          updateQuantity(product.id, parsed);
+                        }}
+                        aria-label="Quantity"
+                        className="w-14 text-center text-xs font-bold text-slate-900 bg-transparent focus:outline-none focus:bg-white rounded py-1 font-mono"
+                      />
                       <button
                         type="button"
                         onClick={() => {

@@ -18,6 +18,30 @@ export const CartProvider = ({ children }) => {
     return buyerStorageService.getData(BUYER_STORAGE_KEYS.CART) || [];
   });
 
+  const [liveDiscounts, setLiveDiscounts] = useState(() => {
+    const stored = buyerStorageService.getData(BUYER_STORAGE_KEYS.DISCOUNTS);
+    return Array.isArray(stored) && stored.length > 0 ? stored : AVAILABLE_COUPONS;
+  });
+
+  useEffect(() => {
+    const syncDiscounts = () => {
+      const stored = buyerStorageService.getData(BUYER_STORAGE_KEYS.DISCOUNTS);
+      if (Array.isArray(stored)) {
+        setLiveDiscounts(stored);
+      }
+    };
+    window.addEventListener('velaan_storage_update', syncDiscounts);
+    window.addEventListener('velaan_buyer_storage_update', syncDiscounts);
+    window.addEventListener('storage', syncDiscounts);
+    return () => {
+      window.removeEventListener('velaan_storage_update', syncDiscounts);
+      window.removeEventListener('velaan_buyer_storage_update', syncDiscounts);
+      window.removeEventListener('storage', syncDiscounts);
+    };
+  }, []);
+
+  const activeAvailableCoupons = liveDiscounts.filter(d => d.isActive !== false);
+
   const [appliedCoupon, setAppliedCoupon] = useState(() => {
     try {
       const saved = sessionStorage.getItem('vb_applied_coupon');
@@ -160,13 +184,16 @@ export const CartProvider = ({ children }) => {
   const wholesaleSavings = enrichedCartItems.reduce((acc, curr) => acc + curr.pricing.wholesaleSavings, 0);
   const subtotal = enrichedCartItems.reduce((acc, curr) => acc + curr.pricing.lineEffectiveTotal, 0);
 
-  // Real-time e-commerce discount calculations
+  // Real-time e-commerce discount calculations (respects maxDiscount cap if set)
   let discountAmount = 0;
   if (appliedCoupon && subtotal > 0) {
     if (appliedCoupon.type === 'PERCENT') {
-      discountAmount = Math.round((subtotal * appliedCoupon.value) / 100);
+      const rawPct = Math.round((subtotal * appliedCoupon.value) / 100);
+      discountAmount = Number(appliedCoupon.maxDiscount) > 0
+        ? Math.min(rawPct, Number(appliedCoupon.maxDiscount))
+        : rawPct;
     } else if (appliedCoupon.type === 'FLAT') {
-      discountAmount = Math.min(subtotal, appliedCoupon.value);
+      discountAmount = Math.min(subtotal, Number(appliedCoupon.value));
     }
   }
 
@@ -174,18 +201,23 @@ export const CartProvider = ({ children }) => {
 
   const applyCoupon = (rawCode) => {
     const code = (rawCode || '').trim().toUpperCase();
-    const match = AVAILABLE_COUPONS.find(c => c.code === code);
+    const match = activeAvailableCoupons.find(c => c.code === code);
     if (!match) {
-      showToast(`Invalid coupon "${code}". Try "FARMDIRECT10"`, 'error');
+      showToast(`Invalid or inactive coupon "${code}". Check available offers.`, 'error');
       return false;
     }
-    if (subtotal < match.minOrder) {
+    if (subtotal < Number(match.minOrder || 0)) {
       showToast(`Coupon "${code}" requires minimum order of ₹${match.minOrder}`, 'warning');
+      return false;
+    }
+    if ((match.scope || '').toLowerCase().includes('wholesale') && !isWholesaleAccount) {
+      showToast(`Coupon "${code}" is valid for Wholesale B2B accounts only.`, 'warning');
       return false;
     }
     setAppliedCoupon(match);
     sessionStorage.setItem('vb_applied_coupon', JSON.stringify(match));
-    const saved = match.type === 'PERCENT' ? Math.round((subtotal * match.value) / 100) : match.value;
+    const rawSaved = match.type === 'PERCENT' ? Math.round((subtotal * match.value) / 100) : Number(match.value);
+    const saved = match.type === 'PERCENT' && Number(match.maxDiscount) > 0 ? Math.min(rawSaved, Number(match.maxDiscount)) : rawSaved;
     showToast(`Coupon "${code}" applied! You save ₹${saved.toLocaleString()}`, 'success');
     return true;
   };
@@ -215,7 +247,7 @@ export const CartProvider = ({ children }) => {
         discountAmount,
         applyCoupon,
         removeCoupon,
-        availableCoupons: AVAILABLE_COUPONS,
+        availableCoupons: activeAvailableCoupons,
         toasts,
         showToast,
         removeToast

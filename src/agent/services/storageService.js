@@ -34,6 +34,7 @@ export const STORAGE_KEYS = {
   NOTIFICATIONS: 'vb_platform_notifications',
   STOCK_REQUESTS: 'vb_platform_stock_requests',
   WHOLESALE_RFQS: 'vb_platform_wholesale_rfqs',
+  DISCOUNTS: 'vb_platform_discounts',
   LAST_SYNC: 'vb_platform_last_sync'
 };
 

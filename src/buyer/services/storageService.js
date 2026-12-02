@@ -18,6 +18,7 @@ export const BUYER_STORAGE_KEYS = {
   WISHLIST: 'vb_platform_wishlist',
   STOCK_REQUESTS: 'vb_platform_stock_requests',
   WHOLESALE_RFQS: 'vb_platform_wholesale_rfqs',
+  DISCOUNTS: 'vb_platform_discounts',
   NOTIFICATIONS: 'vb_platform_notifications',
   SETTINGS: 'vb_platform_settings',
   LAST_CATALOGUE_IMPORT: 'vb_platform_last_catalogue_import'

@@ -13,6 +13,7 @@ import { CreateOffer } from '../pages/offers/CreateOffer';
 import { QualityControlList } from '../pages/quality-control/QualityControlList';
 import { InventoryManagement } from '../pages/inventory/InventoryManagement';
 import { PricingManagement } from '../pages/pricing/PricingManagement';
+import { DiscountManagement } from '../pages/pricing/DiscountManagement';
 import { CatalogueList } from '../pages/products/CatalogueList';
 import { ClientsList } from '../pages/clients/ClientsList';
 import { OrdersList } from '../pages/orders/OrdersList';
@@ -69,8 +70,9 @@ export const AppRoutes = () => {
         <Route path="inventory/supplier-stock" element={<InventoryManagement />} />
         <Route path="inventory/fpo-stock" element={<InventoryManagement />} />
 
-        {/* Pricing, Catalogue & Clients */}
+        {/* Pricing, Discounts, Catalogue & Clients */}
         <Route path="pricing" element={<PricingManagement />} />
+        <Route path="discounts" element={<DiscountManagement />} />
         <Route path="catalogue" element={<CatalogueList />} />
         <Route path="products" element={<CatalogueList />} />
         <Route path="clients" element={<ClientsList />} />

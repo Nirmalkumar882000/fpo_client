@@ -288,7 +288,29 @@ export const ProductDetail = () => {
                   >
                     <Minus size={15} />
                   </button>
-                  <span className="w-12 text-center font-bold text-sm text-slate-900">{quantity}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxAddable}
+                    value={quantity}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') return;
+                      const parsed = parseInt(raw, 10);
+                      if (isNaN(parsed) || parsed < 1) {
+                        setQuantity(1);
+                        return;
+                      }
+                      if (parsed > maxAddable) {
+                        showToast(`System limit: Only ${maxAddable} ${product.unit || 'KG'} available to add!`, 'warning');
+                        setQuantity(maxAddable);
+                        return;
+                      }
+                      setQuantity(parsed);
+                    }}
+                    aria-label="Quantity"
+                    className="w-16 text-center font-bold text-sm text-slate-900 bg-transparent focus:outline-none focus:bg-slate-50 rounded py-1 font-mono"
+                  />
                   <button
                     type="button"
                     onClick={() => {

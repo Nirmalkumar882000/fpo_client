@@ -182,7 +182,29 @@ export const QuickViewModal = ({ product, isOpen, onClose }) => {
                       >
                         <Minus size={13} />
                       </button>
-                      <span className="px-3 text-xs font-bold font-mono text-slate-800">{quantity}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={maxAddable}
+                        value={quantity}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '') return;
+                          const parsed = parseInt(raw, 10);
+                          if (isNaN(parsed) || parsed < 1) {
+                            setQuantity(1);
+                            return;
+                          }
+                          if (parsed > maxAddable) {
+                            showToast(`System limit: Only ${maxAddable} ${product.unit || 'KG'} available to add!`, 'warning');
+                            setQuantity(maxAddable);
+                            return;
+                          }
+                          setQuantity(parsed);
+                        }}
+                        aria-label="Quantity"
+                        className="w-14 text-center text-xs font-bold font-mono text-slate-800 bg-transparent focus:outline-none focus:bg-white rounded py-1"
+                      />
                       <button
                         type="button"
                         onClick={() => {

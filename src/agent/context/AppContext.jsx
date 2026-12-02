@@ -117,6 +117,18 @@ export const AppProvider = ({ children }) => {
   const [notifications, setNotifications] = useState(() => storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
   const [stockRequests, setStockRequests] = useState(() => storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
   const [wholesaleRfqs, setWholesaleRfqs] = useState(() => storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
+  const [discounts, setDiscounts] = useState(() => {
+    const existing = storageService.getData(STORAGE_KEYS.DISCOUNTS);
+    if (Array.isArray(existing) && existing.length > 0) return existing;
+    const defaults = [
+      { id: 'DISC-01', code: 'FARMDIRECT10', description: '10% Instant Discount on Farm Fresh Produce', type: 'PERCENT', value: 10, maxDiscount: 500, minOrder: 0, scope: 'All Buyers', isActive: true, expiryDate: '2026-12-31' },
+      { id: 'DISC-02', code: 'VELAAN100', description: 'Flat ₹100 OFF on Orders Above ₹1,000', type: 'FLAT', value: 100, maxDiscount: 100, minOrder: 1000, scope: 'All Buyers', isActive: true, expiryDate: '2026-12-31' },
+      { id: 'DISC-03', code: 'PALMYRA20', description: '20% Special Discount on Palmyra Heritage', type: 'PERCENT', value: 20, maxDiscount: 1000, minOrder: 500, scope: 'Category: Palmyra Products', isActive: true, expiryDate: '2026-12-31' },
+      { id: 'DISC-04', code: 'WHOLESALE5', description: '5% Extra B2B Wholesale Bulk Discount', type: 'PERCENT', value: 5, maxDiscount: 2500, minOrder: 2500, scope: 'Wholesale B2B Only', isActive: true, expiryDate: '2026-12-31' }
+    ];
+    storageService.setData(STORAGE_KEYS.DISCOUNTS, defaults);
+    return defaults;
+  });
 
   // Toast notification state
   const [toasts, setToasts] = useState([]);
@@ -153,6 +165,8 @@ export const AppProvider = ({ children }) => {
     setNotifications(storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
     setStockRequests(storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
     setWholesaleRfqs(storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
+    const storedDiscounts = storageService.getData(STORAGE_KEYS.DISCOUNTS);
+    if (Array.isArray(storedDiscounts)) setDiscounts(storedDiscounts);
   };
 
   // Log outgoing or simulated SMS / WhatsApp Web / In-App communications
@@ -1702,6 +1716,55 @@ export const AppProvider = ({ children }) => {
     showToast('Open Decisions configuration saved.');
   };
 
+  // Agent Discount & Coupon Management (Add, Update, Delete, Toggle) -> Live Synced to Buyer Portal
+  const addDiscount = (discData) => {
+    const newDisc = {
+      ...discData,
+      id: `DISC-${Date.now().toString().slice(-5)}`,
+      code: (discData.code || '').trim().toUpperCase(),
+      value: Number(discData.value) || 0,
+      minOrder: Number(discData.minOrder) || 0,
+      maxDiscount: Number(discData.maxDiscount) || 0,
+      isActive: discData.isActive !== false,
+      createdAt: new Date().toISOString()
+    };
+    const current = storageService.getData(STORAGE_KEYS.DISCOUNTS) || discounts;
+    const updated = [newDisc, ...current];
+    storageService.setData(STORAGE_KEYS.DISCOUNTS, updated);
+    setDiscounts(updated);
+    showToast(`Discount "${newDisc.code}" added & synced to Buyer Portal!`);
+    return newDisc;
+  };
+
+  const updateDiscount = (id, updates) => {
+    const current = storageService.getData(STORAGE_KEYS.DISCOUNTS) || discounts;
+    const updated = current.map(d =>
+      d.id === id
+        ? {
+            ...d,
+            ...updates,
+            code: updates.code ? updates.code.trim().toUpperCase() : d.code,
+            value: updates.value !== undefined ? Number(updates.value) : d.value,
+            minOrder: updates.minOrder !== undefined ? Number(updates.minOrder) : d.minOrder,
+            maxDiscount: updates.maxDiscount !== undefined ? Number(updates.maxDiscount) : d.maxDiscount,
+            updatedAt: new Date().toISOString()
+          }
+        : d
+    );
+    storageService.setData(STORAGE_KEYS.DISCOUNTS, updated);
+    setDiscounts(updated);
+    showToast('Discount updated & synced to Buyer Portal!');
+    return true;
+  };
+
+  const deleteDiscount = (id) => {
+    const current = storageService.getData(STORAGE_KEYS.DISCOUNTS) || discounts;
+    const updated = current.filter(d => d.id !== id);
+    storageService.setData(STORAGE_KEYS.DISCOUNTS, updated);
+    setDiscounts(updated);
+    showToast('Discount removed.', 'warning');
+  };
+
   // C12: Fulfill Buyer "Notify Me" Request & Restock Product / Inventory
   const fulfillStockRequestAndRestock = (requestId, { restockQuantity, notes = '' }) => {
     const reqList = storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || [];
@@ -2037,6 +2100,10 @@ export const AppProvider = ({ children }) => {
         approveWholesaleRfq,
         convertRfqToOrder,
         settleWholesaleCreditOrder,
+        discounts,
+        addDiscount,
+        updateDiscount,
+        deleteDiscount,
         toasts,
         showToast,
         removeToast,

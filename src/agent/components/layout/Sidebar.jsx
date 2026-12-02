@@ -84,6 +84,7 @@ export const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
       title: 'Sales & Catalogue',
       items: [
         { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, flow: 'F06 • F20' },
+        { to: '/agent/discounts', label: 'Discounts & Coupons', icon: Percent, flow: 'Offers' },
         { to: '/agent/catalogue', label: 'Produce Catalogue', icon: BookOpen, flow: 'Live' },
         { to: '/agent/clients', label: 'Clients & B2B Buyers', icon: Store, flow: 'B2B' },
         {
