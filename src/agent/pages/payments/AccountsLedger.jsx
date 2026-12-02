@@ -8,6 +8,7 @@ import {
   CalendarClock
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { formatDate } from '../../../shared/utils/dateFormat';
 import { storageService, STORAGE_KEYS } from '../../services/storageService';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
@@ -39,7 +40,7 @@ const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = 
     return {
       dueDate,
       isDue: true,
-      label: cycleDays === 0 ? 'Payment Cycle Due (Immediate)' : `Payment Cycle Due (Since ${dueDate})`,
+      label: cycleDays === 0 ? 'Payment Cycle Due (Immediate)' : `Payment Cycle Due (Since ${formatDate(dueDate)})`,
       badgeClass: 'bg-rose-50 text-rose-800 border border-rose-300'
     };
   }
@@ -48,7 +49,7 @@ const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = 
   return {
     dueDate,
     isDue: false,
-    label: `Not Due Yet (${diffDays}d left • ${dueDate})`,
+    label: `Not Due Yet (${diffDays}d left • ${formatDate(dueDate)})`,
     badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200'
   };
 };
@@ -483,6 +484,31 @@ export const AccountsLedger = () => {
             <span className="text-[10px] font-bold text-sky-800 bg-sky-50 px-1.5 py-0.2 rounded inline-block">
               FPO Margin: +₹{marginUnit}/{row.unit}
             </span>
+          </div>
+        );
+      }
+    },
+    {
+      header: 'Profit / Loss',
+      accessor: 'sellingPrice',
+      render: (row) => {
+        const profitUnit = Number(row.sellingPrice || 0) - Number(row.baseCostPrice || 0);
+        const qty = Number(row.quantity) || 1;
+        const totalProfit = profitUnit * qty;
+        const isProfit = profitUnit >= 0;
+        return (
+          <div className="text-xs space-y-0.5">
+            <span className={`font-mono font-bold block ${isProfit ? 'text-emerald-700' : 'text-rose-600'}`}>
+              {isProfit ? '+' : '-'}₹{Math.abs(profitUnit).toLocaleString('en-IN')}/{row.unit || 'Unit'}
+            </span>
+            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded inline-block ${isProfit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+              {isProfit ? 'Profit' : 'Loss'} ({isProfit ? '+' : '-'}₹{Math.abs(totalProfit).toLocaleString('en-IN')})
+            </span>
+            {Number(row.transportCharges || 0) > 0 && (
+              <span className="text-[10px] text-slate-500 block">
+                Transport: ₹{Number(row.transportCharges).toLocaleString('en-IN')}
+              </span>
+            )}
           </div>
         );
       }

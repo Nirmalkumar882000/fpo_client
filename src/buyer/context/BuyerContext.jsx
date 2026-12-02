@@ -11,7 +11,7 @@ const loadAndHealBuyerProducts = () => {
   if (wasModified) {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, healed);
   }
-  return healed;
+  return healed.filter(p => p.status === 'Published');
 };
 
 const BuyerContext = createContext(null);

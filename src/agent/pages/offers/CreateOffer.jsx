@@ -85,7 +85,7 @@ export const CreateOffer = () => {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
             <Info size={16} className="text-emerald-700" />
-            <span>Step 1: Select Business Trading Scenario (Decision D02)</span>
+            <span>Step 1: Select Supplier Deal Type (F02)</span>
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

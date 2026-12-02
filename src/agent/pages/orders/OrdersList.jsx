@@ -16,12 +16,14 @@ import {
   Building2,
   Lock,
   Unlock,
-  PhoneCall
+  PhoneCall,
+  Printer
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { formatDate } from '../../../shared/utils/dateFormat';
 import {
   buildWholesaleOrderConfirmationMessage,
   buildWholesaleCreditSettlementMessage,
@@ -202,7 +204,7 @@ export const OrdersList = () => {
             </span>
             {row.creditDueDate && row.paymentStatus === 'Credit Approved - Due Net 30' && (
               <span className="block text-[10px] text-indigo-700 font-semibold mt-0.5">
-                Due: {new Date(row.creditDueDate).toLocaleDateString('en-IN')}
+                Due: {formatDate(row.creditDueDate)}
               </span>
             )}
           </div>
@@ -308,6 +310,55 @@ export const OrdersList = () => {
                 >
                   <Truck size={10} />
                   <span>Send Courier</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const buyerName = row.buyerName || 'Valued Buyer';
+                    const buyerPhone = row.buyerPhone || '+91 98422 11009';
+                    const courierCo = row.courierCompany || 'ST Courier / Professional Couriers';
+                    const eta = row.courierEta || '2-3 Business Days';
+                    setCommsConfig({
+                      isOpen: true,
+                      title: `Send Courier Details SMS to Buyer (${row.id})`,
+                      subtitle: `Buyer: ${buyerName} (${buyerPhone}) • Courier: ${courierCo}`,
+                      recipientName: buyerName,
+                      recipientPhone: buyerPhone,
+                      defaultMessage: `[${fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'} - Courier Dispatched]\nDear ${buyerName},\nYour order ${row.id} has been dispatched via ${courierCo}.\nEstimated Delivery (ETA): ${eta}.\nDelivery Address: ${row.deliveryAddress || 'As per order'}.\nThank you for shopping with us!`,
+                      flowTag: 'Buyer Courier SMS',
+                      entityId: row.id
+                    });
+                  }}
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded text-[10px] font-bold transition"
+                  title="Send Courier Company & ETA SMS to Buyer"
+                >
+                  <MessageSquare size={10} />
+                  <span>Buyer SMS</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const win = window.open('', '_blank', 'width=520,height=420');
+                    if (!win) return;
+                    win.document.write(`
+                      <html><head><title>Courier Address Label - ${row.id}</title>
+                      <style>body{font-family:sans-serif;padding:24px;color:#0f172a} .box{border:2px dashed #334155;padding:20px;border-radius:12px} h2{margin:0 0 8px 0;font-size:18px} p{margin:4px 0;font-size:14px} .tag{display:inline-block;background:#e2e8f0;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:bold;margin-bottom:10px}</style>
+                      </head><body><div class="box">
+                        <div class="tag">${modeText} • ${row.id}</div>
+                        <h2>TO: ${row.buyerName || 'Buyer'}</h2>
+                        <p><strong>Phone:</strong> ${row.buyerPhone || 'N/A'}</p>
+                        <p><strong>Address:</strong> ${row.deliveryAddress || 'N/A'}</p>
+                        <hr style="margin:14px 0;border:none;border-top:1px solid #cbd5e1" />
+                        <p style="font-size:12px;color:#475569"><strong>From:</strong> ${fpo?.name || 'Velaan Bay FPO'}</p>
+                      </div><script>window.print();</script></body></html>
+                    `);
+                    win.document.close();
+                  }}
+                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[10px] font-bold transition"
+                  title="Print Buyer Address Label"
+                >
+                  <Printer size={10} />
+                  <span>Print Label</span>
                 </button>
               </div>
             )}

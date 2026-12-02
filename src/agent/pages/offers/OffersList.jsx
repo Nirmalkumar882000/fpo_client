@@ -450,16 +450,13 @@ export const OffersList = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Proposed Buyer Sales Price (₹/{selectedOffer?.unit})
+                Current Selling Price (Price Tag)
               </label>
-              <input
-                type="number"
-                value={salesPrice}
-                onChange={(e) => setSalesPrice(Number(e.target.value))}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+              <div className="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-bold text-slate-700">
+                ₹{salesPrice}/{selectedOffer?.unit}
+              </div>
               <span className="text-[10px] text-slate-400 mt-1 block">
-                FPO Commission / Margin: ₹{salesPrice - negotiatedPrice}/{selectedOffer?.unit}
+                FPO Margin vs Agreed Rate: ₹{salesPrice - negotiatedPrice}/{selectedOffer?.unit}
               </span>
             </div>
           </div>
@@ -654,8 +651,8 @@ export const OffersList = () => {
             </div>
           </div>
 
-          {f16Form.routeType === 'FPO Pickup' && (
-            <div className="grid grid-cols-2 gap-3">
+          <div className={`grid ${f16Form.routeType === 'FPO Pickup' ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
+            {f16Form.routeType === 'FPO Pickup' && (
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">FPO Vehicle #</label>
                 <input
@@ -666,17 +663,18 @@ export const OffersList = () => {
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
                 />
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Est. Transport Charge (₹)</label>
-                <input
-                  type="number"
-                  value={f16Form.transportCharges}
-                  onChange={(e) => setF16Form({ ...f16Form, transportCharges: Number(e.target.value) })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
-                />
-              </div>
+            )}
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">FPO-to-Supplier Transport Charge (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={f16Form.transportCharges}
+                onChange={(e) => setF16Form({ ...f16Form, transportCharges: Number(e.target.value) })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
+              />
             </div>
-          )}
+          </div>
 
           <div>
             <label className="block font-semibold text-slate-700 mb-1">Sourcing & Route Instructions</label>
