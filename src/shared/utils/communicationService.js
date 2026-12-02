@@ -34,7 +34,7 @@ export const buildOfferAgreedMessage = (offer, supplier, fpoName = 'Velaan Bay F
     `[${fpoName} - Price Agreed (F03)]`,
     `Dear ${offer.supplierName || supplier?.name || 'Supplier'},`,
     `Your supply offer ${offer.id} for ${offer.productName} (${offer.quantity} ${offer.unit}) under ${offer.scenario} is APPROVED.`,
-    `Agreed Rate: Rs.${rate}/${offer.unit}`,
+    `Agreed Rate: ₹${rate}/${offer.unit}`,
     routeNote,
     offer.negotiationNotes ? `Remarks: ${offer.negotiationNotes}` : '',
     `Thank you - ${fpoName}`
