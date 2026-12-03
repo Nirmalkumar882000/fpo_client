@@ -9,7 +9,8 @@ import {
   Smartphone,
   MessageSquare,
   ClipboardCheck,
-  IndianRupee
+  IndianRupee,
+  Eye
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
@@ -19,6 +20,8 @@ import {
   buildOfferAgreedMessage,
   buildOfferRejectedMessage
 } from '../../../shared/utils/communicationService';
+import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
+import { formatDate } from '../../../shared/utils/dateFormat';
 
 const QC_STAFF_OPTIONS = [
   'M. Thangavel (QC Officer)',
@@ -39,6 +42,9 @@ export const OffersList = () => {
     showToast
   } = useApp();
   const navigate = useNavigate();
+
+  // Offer View Detail Modal
+  const [viewOffer, setViewOffer] = useState(null);
 
   // Negotiation Modal (F03 Steps 1-5)
   const [selectedOffer, setSelectedOffer] = useState(null);
@@ -300,6 +306,16 @@ export const OffersList = () => {
         const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
         return (
           <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setViewOffer(row)}
+              className="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs rounded-xl shadow-2xs transition"
+              title="View Complete Offer Details"
+            >
+              <Eye size={13} />
+              <span>View</span>
+            </button>
+
             {row.status !== 'Accepted' && row.status !== 'QC Failed' && row.status !== 'Closed - Not Agreed' && (
               <button
                 onClick={() => handleOpenNegotiate(row)}
@@ -710,6 +726,121 @@ export const OffersList = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Offer Full Detail View Modal */}
+      <Modal
+        isOpen={Boolean(viewOffer)}
+        onClose={() => setViewOffer(null)}
+        title={`Offer Details • ${viewOffer?.id || ''}`}
+        subtitle={`${viewOffer?.productName || ''} • ${viewOffer?.scenario || ''}`}
+      >
+        {viewOffer && (
+          <div className="space-y-4 text-xs">
+            {/* Produce Header Card */}
+            <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-[#f4f8f7] border border-slate-200/80">
+              <img
+                src={resolveProduceImage(viewOffer, viewOffer.category)}
+                alt={viewOffer.productName}
+                onError={(e) => {
+                  e.currentTarget.src = resolveProduceImage(viewOffer.productName, viewOffer.category);
+                }}
+                className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-heading font-bold text-sm text-slate-900">
+                    {viewOffer.productName}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#0f766e]/10 text-[#0f766e]">
+                    {viewOffer.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  {viewOffer.category} • {viewOffer.variety}
+                </p>
+                <p className="text-[11px] font-mono text-slate-500">
+                  Qty: <strong className="text-slate-900">{viewOffer.quantity} {viewOffer.unit}</strong> • Harvest: {formatDate(viewOffer.harvestDate)}
+                </p>
+              </div>
+            </div>
+
+            {/* Supplier & Farm */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Supplier & Location</span>
+                <p className="font-bold text-slate-900">{viewOffer.supplierName}</p>
+                <p className="text-[11px] text-slate-500">{viewOffer.farmLocation || getSupplierObj(viewOffer)?.farmLocation || 'Tamil Nadu'}</p>
+                <p className="text-[11px] font-mono text-slate-500">{getSupplierObj(viewOffer)?.mobile || '+91 94431 82740'}</p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pricing Summary</span>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Supplier Expected:</span>
+                  <span className="font-mono font-bold text-slate-800">₹{viewOffer.supplierExpectedPrice || viewOffer.askPrice || 0}/{viewOffer.unit}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Agreed Rate:</span>
+                  <span className="font-mono font-bold text-[#0f766e]">
+                    {viewOffer.agreedPrice ? `₹${viewOffer.agreedPrice}/${viewOffer.unit}` : 'Pending'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Total Value:</span>
+                  <span className="font-mono font-bold text-slate-900">
+                    ₹{((Number(viewOffer.agreedPrice || viewOffer.supplierExpectedPrice) || 0) * (Number(viewOffer.quantity) || 0)).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Quality, Routing & Notes */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500 shrink-0">Deal Type:</span>
+                <span className="font-bold text-slate-800">{viewOffer.scenario}</span>
+              </div>
+              {viewOffer.expectedQuality && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">Quality Spec:</span>
+                  <span className="font-medium text-slate-800 text-right">{viewOffer.expectedQuality}</span>
+                </div>
+              )}
+              {viewOffer.assignedQcStaff && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">Assigned QC Staff:</span>
+                  <span className="font-bold text-indigo-800">{viewOffer.assignedQcStaff}</span>
+                </div>
+              )}
+              {viewOffer.sourcingRoute && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">F16 Route:</span>
+                  <span className="font-bold text-sky-900">
+                    {viewOffer.sourcingRoute} {viewOffer.vehicleNumber ? `(${viewOffer.vehicleNumber})` : ''}
+                    {Number(viewOffer.transportCharges) > 0 ? ` • Transport ₹${viewOffer.transportCharges}` : ''}
+                  </span>
+                </div>
+              )}
+              {(viewOffer.negotiationNotes || viewOffer.rejectionReason) && (
+                <div className="pt-1.5 border-t border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Notes / Remarks</span>
+                  <p className="text-slate-700 mt-0.5">{viewOffer.rejectionReason || viewOffer.negotiationNotes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setViewOffer(null)}
+                className="px-4 py-2 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-bold rounded-xl text-xs transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Reusable SMS / WhatsApp Web Dispatch Modal */}
