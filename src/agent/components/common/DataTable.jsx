@@ -95,7 +95,7 @@ export const DataTable = ({
               paginatedData.map((row, rowIdx) => (
                 <tr key={row.id || rowIdx} className="hover:bg-[#f4f8f7] transition">
                   {columns.map((col, colIdx) => (
-                    <td key={colIdx} className={`px-3 py-2.5 align-middle break-words max-w-[230px] ${col.className || ''}`}>
+                    <td key={colIdx} className={`px-3 py-2.5 align-middle break-words ${col.className?.includes('text-right') ? 'whitespace-nowrap' : 'max-w-[220px]'} ${col.className || ''}`}>
                       {col.render ? col.render(row) : row[col.accessor]}
                     </td>
                   ))}
