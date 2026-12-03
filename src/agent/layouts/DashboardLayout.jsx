@@ -19,11 +19,7 @@ export const DashboardLayout = () => {
       <Navbar isCollapsed={isCollapsed} />
 
       {/* Main Content Area */}
-      <main
-        className={`flex-1 transition-all duration-300 pt-16 px-6 py-6 pb-16 ${
-          isCollapsed ? 'ml-20' : 'ml-72'
-        }`}
-      >
+      <main className="flex-1 transition-all duration-300 pt-16 px-4 sm:px-6 py-6 pb-16 ml-0 lg:ml-64">
         <div className="max-w-7xl mx-auto">
           <Outlet />
         </div>
