@@ -278,14 +278,14 @@ export const OrdersList = () => {
             </span>
 
             {!isPickup && row.orderStatus !== 'Cancelled' && (
-              <div className="grid grid-cols-2 gap-1.5 pt-0.5 min-w-[185px]">
+              <div className="grid grid-cols-2 gap-1 pt-0.5 w-max">
                 <a
                   href={`tel:${sellerPhone.replace(/\s+/g, '')}`}
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded text-[10px] font-bold transition"
+                  className="inline-flex items-center justify-center space-x-1 px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded text-[10px] font-bold transition whitespace-nowrap"
                   title={`Call ${sellerName} (${sellerPhone}) to send courier`}
                 >
                   <PhoneCall size={10} />
-                  <span>Call Seller</span>
+                  <span>Call</span>
                 </a>
                 <button
                   type="button"
@@ -305,17 +305,17 @@ export const OrdersList = () => {
                       entityId: row.id
                     })
                   }
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-[#128C7E]/15 hover:bg-[#128C7E]/25 text-[#075E54] rounded text-[10px] font-bold transition"
+                  className="inline-flex items-center justify-center space-x-1 px-2 py-0.5 bg-[#128C7E]/15 hover:bg-[#128C7E]/25 text-[#075E54] rounded text-[10px] font-bold transition whitespace-nowrap"
                   title="Send Courier Dispatch SMS / WhatsApp to Seller"
                 >
                   <Truck size={10} />
-                  <span>Send Courier</span>
+                  <span>Courier</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    const buyerName = row.buyerName || 'Valued Buyer';
-                    const buyerPhone = row.buyerPhone || '+91 98422 11009';
+                    const buyerName = row.buyer?.name || row.buyerName || 'Valued Buyer';
+                    const buyerPhone = row.buyer?.phone || row.buyerPhone || '+91 98422 11009';
                     const courierCo = row.courierCompany || 'ST Courier / Professional Couriers';
                     const eta = row.courierEta || '2-3 Business Days';
                     setCommsConfig({
@@ -324,16 +324,16 @@ export const OrdersList = () => {
                       subtitle: `Buyer: ${buyerName} (${buyerPhone}) • Courier: ${courierCo}`,
                       recipientName: buyerName,
                       recipientPhone: buyerPhone,
-                      defaultMessage: `[${fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'} - Courier Dispatched]\nDear ${buyerName},\nYour order ${row.id} has been dispatched via ${courierCo}.\nEstimated Delivery (ETA): ${eta}.\nDelivery Address: ${row.deliveryAddress || 'As per order'}.\nThank you for shopping with us!`,
+                      defaultMessage: `[${fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'} - Courier Dispatched]\nDear ${buyerName},\nYour order ${row.id} has been dispatched via ${courierCo}.\nEstimated Delivery (ETA): ${eta}.\nDelivery Address: ${row.buyer?.address || row.deliveryAddress || 'As per order'}.\nThank you for shopping with us!`,
                       flowTag: 'Buyer Courier SMS',
                       entityId: row.id
                     });
                   }}
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded text-[10px] font-bold transition"
+                  className="inline-flex items-center justify-center space-x-1 px-2 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded text-[10px] font-bold transition whitespace-nowrap"
                   title="Send Courier Company & ETA SMS to Buyer"
                 >
                   <MessageSquare size={10} />
-                  <span>Buyer SMS</span>
+                  <span>SMS</span>
                 </button>
                 <button
                   type="button"
@@ -376,11 +376,11 @@ export const OrdersList = () => {
                     `);
                     win.document.close();
                   }}
-                  className="inline-flex items-center space-x-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[10px] font-bold transition"
+                  className="inline-flex items-center justify-center space-x-1 px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[10px] font-bold transition"
                   title="Print Buyer Address Label"
                 >
                   <Printer size={10} />
-                  <span>Print Label</span>
+                  <span>Label</span>
                 </button>
               </div>
             )}

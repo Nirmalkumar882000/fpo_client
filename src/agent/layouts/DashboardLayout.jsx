@@ -20,7 +20,7 @@ export const DashboardLayout = () => {
 
       {/* Main Content Area */}
       <main
-        className={`flex-1 transition-all duration-300 pt-16 px-4 sm:px-6 py-6 ml-0 ${
+        className={`flex-1 min-w-0 transition-all duration-300 pt-16 px-4 sm:px-6 py-6 ml-0 ${
           isCollapsed ? 'lg:ml-16' : 'lg:ml-[304px]'
         }`}
       >

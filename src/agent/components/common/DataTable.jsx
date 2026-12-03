@@ -72,12 +72,12 @@ export const DataTable = ({
       </div>
 
       {/* Table Content */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px] text-[#081E24]">
-          <thead className="bg-[#EAF6F0] border-b border-[#C8E4D6] text-[11px] font-bold text-[#00353E] uppercase tracking-wider">
+      <div className="w-full overflow-x-auto">
+        <table className="w-full text-left text-xs text-[#081E24]">
+          <thead className="bg-[#EAF6F0] border-b border-[#C8E4D6] text-[10.5px] font-bold text-[#00353E] uppercase tracking-wider">
             <tr>
               {columns.map((col, idx) => (
-                <th key={idx} className={`px-4 py-3 whitespace-nowrap ${col.className || ''}`}>
+                <th key={idx} className={`px-3 py-2.5 whitespace-nowrap ${col.className || ''}`}>
                   {col.header}
                 </th>
               ))}
@@ -95,7 +95,7 @@ export const DataTable = ({
               paginatedData.map((row, rowIdx) => (
                 <tr key={row.id || rowIdx} className="hover:bg-[#f4f8f7] transition">
                   {columns.map((col, colIdx) => (
-                    <td key={colIdx} className={`px-4 py-3 align-middle break-words max-w-[260px] ${col.className || ''}`}>
+                    <td key={colIdx} className={`px-3 py-2.5 align-middle break-words max-w-[230px] ${col.className || ''}`}>
                       {col.render ? col.render(row) : row[col.accessor]}
                     </td>
                   ))}
