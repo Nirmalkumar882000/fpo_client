@@ -47,15 +47,15 @@ export const EcommerceTicker = () => {
   const current = announcements[currentIndex];
 
   return (
-    <div className="bg-gradient-to-r from-emerald-950 via-[#0a271b] to-emerald-950 text-white border-y border-emerald-800/40 py-2 px-4 overflow-hidden">
+    <div className="bg-[#DFF1E8] text-[#081E24] border-y border-[#C8E4D6] py-2 px-4 overflow-hidden">
       <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
         {/* Left Live Badge */}
-        <div className="flex items-center space-x-2 shrink-0 pr-4 border-r border-emerald-800/60 hidden sm:flex">
+        <div className="flex items-center space-x-2 shrink-0 pr-4 border-r border-[#C8E4D6] hidden sm:flex">
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#007D6B] opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#007D6B]"></span>
           </span>
-          <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 font-mono">
+          <span className="text-[10px] font-black uppercase tracking-widest text-[#007D6B] font-mono">
             LIVE MARKETPLACE FEED
           </span>
         </div>
@@ -63,14 +63,14 @@ export const EcommerceTicker = () => {
         {/* Sliding Announcement Content */}
         <div className="flex-1 px-2 sm:px-4 flex items-center justify-center sm:justify-start space-x-2 overflow-hidden">
           <span className="text-base shrink-0">{current.icon}</span>
-          <span className="bg-emerald-900/90 text-emerald-300 border border-emerald-700/50 text-[9.5px] font-extrabold uppercase px-2 py-0.5 rounded shrink-0">
+          <span className="bg-[#007D6B] text-white text-[9.5px] font-extrabold uppercase px-2 py-0.5 rounded-md shrink-0">
             {current.tag}
           </span>
-          <p className="text-slate-200 text-xs truncate max-w-xl">
+          <p className="text-[#081E24] font-medium text-xs truncate max-w-xl">
             {current.text}
           </p>
-          <span className="bg-rose-950/80 text-rose-300 border border-rose-700/50 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 hidden md:inline-flex items-center space-x-1">
-            <Flame size={10} className="fill-rose-400 text-rose-400" />
+          <span className="bg-[#F5AE39]/25 text-[#081E24] border border-[#F5AE39]/50 text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 hidden md:inline-flex items-center space-x-1">
+            <Flame size={10} className="fill-[#b45309] text-[#b45309]" />
             <span>{current.highlight}</span>
           </span>
         </div>

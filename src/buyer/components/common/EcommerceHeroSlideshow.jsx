@@ -107,7 +107,7 @@ export const EcommerceHeroSlideshow = () => {
 
   return (
     <div
-      className="relative rounded-3xl overflow-hidden bg-slate-950 text-white shadow-2xl border border-emerald-900/40"
+      className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#EAF6F0] via-[#DFF1E8] to-[#D2ECE0] text-[#081E24] shadow-sm border border-[#C8E4D6]"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -118,7 +118,7 @@ export const EcommerceHeroSlideshow = () => {
           alt={active.title}
           className="w-full h-full object-cover opacity-25 scale-105 transition-all duration-1000 ease-out"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#031109] via-[#051a0f]/90 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#EAF6F0]/95 via-[#DFF1E8]/85 to-transparent" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-emerald-600/20 via-transparent to-transparent" />
       </div>
 
@@ -143,39 +143,39 @@ export const EcommerceHeroSlideshow = () => {
           </div>
 
           {/* Slide Title */}
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight text-white drop-shadow-sm">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight text-[#00353E]">
             {active.title}
           </h2>
 
-          <p className="text-xs sm:text-sm text-emerald-200/90 font-medium leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#007D6B] font-semibold leading-relaxed">
             {active.subtitle}
           </p>
 
-          <p className="text-xs text-slate-300 leading-relaxed line-clamp-2 max-w-xl">
+          <p className="text-xs text-[#081E24]/80 leading-relaxed line-clamp-2 max-w-xl">
             {active.description}
           </p>
 
           {/* Real-time E-Commerce Price Difference Box */}
-          <div className="inline-flex flex-wrap items-center gap-4 p-3.5 bg-black/40 backdrop-blur-md rounded-2xl border border-emerald-500/30 shadow-lg">
+          <div className="inline-flex flex-wrap items-center gap-4 p-3.5 bg-white/90 backdrop-blur-md rounded-2xl border border-[#C8E4D6] shadow-sm">
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">FPO Direct Sale Price</span>
+              <span className="text-[10px] uppercase font-bold text-slate-500 block">FPO Direct Sale Price</span>
               <div className="flex items-baseline space-x-2">
-                <span className="text-2xl font-black text-emerald-400 font-mono">
+                <span className="text-2xl font-black text-[#007D6B] font-mono">
                   ₹{active.fpoPrice.toLocaleString()}
                 </span>
-                <span className="text-xs text-slate-300">/{active.unit}</span>
+                <span className="text-xs text-[#081E24]/70">/{active.unit}</span>
                 <span className="text-sm text-slate-400 line-through font-mono">
                   ₹{active.mrp.toLocaleString()}
                 </span>
               </div>
             </div>
 
-            <div className="h-9 w-px bg-emerald-800/60 hidden sm:block" />
+            <div className="h-9 w-px bg-[#C8E4D6] hidden sm:block" />
 
             <div>
-              <span className="text-[10px] uppercase font-bold text-amber-400 block">Instant Savings</span>
-              <span className="text-xs font-bold text-white flex items-center space-x-1">
-                <Sparkles size={13} className="text-amber-400" />
+              <span className="text-[10px] uppercase font-bold text-[#b45309] block">Instant Savings</span>
+              <span className="text-xs font-bold text-[#081E24] flex items-center space-x-1">
+                <Sparkles size={13} className="text-[#F5AE39]" />
                 <span>You Save ₹{active.savings}/{active.unit}</span>
               </span>
             </div>
@@ -185,14 +185,14 @@ export const EcommerceHeroSlideshow = () => {
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               to={active.linkTo}
-              className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center space-x-2"
+              className="px-6 py-3 bg-[#007D6B] hover:bg-[#006657] text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition flex items-center space-x-2"
             >
               <span>{active.ctaText}</span>
               <ArrowRight size={15} />
             </Link>
 
-            <span className="text-xs text-slate-300 hidden sm:inline">
-              Producer: <strong className="text-white">{active.producer}</strong>
+            <span className="text-xs text-[#081E24]/70 hidden sm:inline">
+              Producer: <strong className="text-[#00353E]">{active.producer}</strong>
             </span>
           </div>
         </div>

@@ -49,3 +49,14 @@
     display: none !important;
   }
 }
+
+/* Uniform user-friendly table action buttons across Agent & Buyer portals */
+table td button {
+  border-radius: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 150ms ease;
+}
+table td button:active {
+  transform: scale(0.98);
+}

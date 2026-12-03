@@ -8,7 +8,8 @@ import {
   UserCheck,
   Smartphone,
   MessageSquare,
-  ClipboardCheck
+  ClipboardCheck,
+  IndianRupee
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
@@ -298,20 +299,21 @@ export const OffersList = () => {
             {row.status !== 'Accepted' && row.status !== 'QC Failed' && row.status !== 'Closed - Not Agreed' && (
               <button
                 onClick={() => handleOpenNegotiate(row)}
-                className="px-2.5 py-1 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs rounded-lg transition"
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-[#EAF6F0] text-[#007D6B] border border-[#C8E4D6] hover:bg-[#D2ECE0] font-semibold text-xs rounded-xl shadow-2xs transition"
                 title="Negotiate Price (F03)"
               >
-                Negotiate Price
+                <IndianRupee size={13} />
+                <span>Negotiate Price</span>
               </button>
             )}
 
             {(row.status === 'Price Agreed' || row.status === 'Closed - Not Agreed') && (
               <button
                 onClick={() => handleOpenCommsForOffer(row)}
-                className="px-2 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 font-semibold text-xs rounded-xl shadow-2xs transition"
                 title="Send SMS / WhatsApp Web to Supplier (F03 Step 5)"
               >
-                <MessageSquare size={12} />
+                <MessageSquare size={13} />
                 <span>SMS / WA</span>
               </button>
             )}
@@ -320,19 +322,19 @@ export const OffersList = () => {
               <>
                 <button
                   onClick={() => handleOpenQcAssign(row)}
-                  className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-semibold text-xs rounded-xl shadow-2xs transition"
                   title="Assign QC Staff before QC Stage (F04 Step 1)"
                 >
-                  <UserCheck size={12} />
+                  <UserCheck size={13} />
                   <span>{row.assignedQcStaff ? 'Reassign QC' : 'Assign QC'}</span>
                 </button>
 
                 <button
                   onClick={() => navigate(`/agent/quality-control?offerId=${row.id}&mobile=true`)}
-                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-[#F5AE39] hover:bg-[#e59e28] text-[#081E24] font-bold text-xs rounded-xl shadow-xs transition"
                   title="Open Mobile QC Screen (F04)"
                 >
-                  <Smartphone size={12} />
+                  <Smartphone size={13} />
                   <span>Start QC</span>
                 </button>
               </>
@@ -342,10 +344,10 @@ export const OffersList = () => {
               <>
                 <button
                   onClick={() => handleOpenF16Modal(row)}
-                  className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+                  className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-[#007D6B] hover:bg-[#006657] text-white font-semibold text-xs rounded-xl shadow-xs transition"
                   title="F03 Step 4 No -> F16 Choose Sourcing Route (FPO Pickup vs Supplier Delivery)"
                 >
-                  <Truck size={12} />
+                  <Truck size={13} />
                   <span>{row.sourcingRoute ? 'Update F16 Route' : 'F16 Route'}</span>
                 </button>
 

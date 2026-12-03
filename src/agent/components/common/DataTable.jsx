@@ -34,11 +34,11 @@ export const DataTable = ({
   }, [filteredData, currentPage, itemsPerPage]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="bg-white rounded-2xl border border-[#C8E4D6] shadow-xs overflow-hidden">
       {/* Top Filter Bar */}
-      <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="p-4 border-b border-[#D9E4E3] bg-[#F8FCFA] flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#007D6B]" size={16} />
           <input
             type="text"
             placeholder={searchPlaceholder}
@@ -47,20 +47,20 @@ export const DataTable = ({
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full pl-9 pr-4 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
+            className="w-full pl-9 pr-4 py-2 bg-white border border-[#C8E4D6] rounded-xl text-sm text-[#081E24] focus:outline-none focus:ring-2 focus:ring-[#007D6B] transition"
           />
         </div>
 
         {filterOptions.length > 0 && (
           <div className="flex items-center space-x-2 w-full sm:w-auto">
-            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Filter:</span>
+            <span className="text-xs font-semibold text-[#00353E] whitespace-nowrap">Filter:</span>
             <select
               value={filterValue}
               onChange={(e) => {
                 setFilterValue(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="px-3 py-2 bg-white border border-[#C8E4D6] rounded-xl text-xs font-semibold text-[#081E24] focus:outline-none focus:ring-2 focus:ring-[#007D6B]"
             >
               <option value="ALL">All Statuses</option>
               {filterOptions.map((opt, i) => (
@@ -73,8 +73,8 @@ export const DataTable = ({
 
       {/* Table Content */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-slate-700">
-          <thead className="bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        <table className="w-full text-left text-sm text-[#081E24]">
+          <thead className="bg-[#EAF6F0] border-b border-[#C8E4D6] text-[11px] font-bold text-[#00353E] uppercase tracking-wider">
             <tr>
               {columns.map((col, idx) => (
                 <th key={idx} className={`px-5 py-3.5 ${col.className || ''}`}>

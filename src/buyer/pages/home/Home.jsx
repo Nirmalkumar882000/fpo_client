@@ -80,9 +80,7 @@ export const Home = () => {
 
         {/* Real-Time Flash Deal of the Day Banner */}
         {flashDealItem && dealPricing && (
-          <section className="bg-gradient-to-r from-amber-950 via-slate-900 to-emerald-950 text-white rounded-3xl p-6 sm:p-8 border border-amber-500/30 shadow-xl overflow-hidden relative">
-            <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-
+          <section className="bg-gradient-to-r from-[#EAF6F0] via-[#DFF1E8] to-[#D2ECE0] text-[#081E24] rounded-3xl p-6 sm:p-8 border border-[#C8E4D6] shadow-sm overflow-hidden relative">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Left Details */}
               <div className="lg:col-span-8 space-y-3">
@@ -93,21 +91,21 @@ export const Home = () => {
                   </span>
 
                   {dealPricing.discountPercent > 0 && (
-                    <span className="bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full">
+                    <span className="bg-[#F5AE39] text-[#081E24] text-xs font-black px-2.5 py-0.5 rounded-full">
                       {dealPricing.discountPercent}% INSTANT DISCOUNT
                     </span>
                   )}
 
-                  <span className="text-amber-200 text-xs font-semibold">
+                  <span className="text-[#007D6B] text-xs font-semibold">
                     Harvested Fresh from Thoothukudi
                   </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#00353E]">
                   {flashDealItem.name}
                 </h2>
 
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
+                <p className="text-xs sm:text-sm text-[#081E24]/80 leading-relaxed max-w-2xl">
                   {flashDealItem.description}
                 </p>
 
@@ -212,21 +210,21 @@ export const Home = () => {
 
         {/* Palmyra Special Showcase with QuickView Support */}
         <section className="space-y-4">
-          <div className="p-6 bg-gradient-to-r from-amber-950 via-slate-900 to-emerald-950 rounded-3xl text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="p-6 bg-gradient-to-r from-[#EAF6F0] via-[#DFF1E8] to-[#D2ECE0] border border-[#C8E4D6] rounded-3xl text-[#081E24] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#007D6B]">
                 Heritage Tree of Life
               </span>
-              <h2 className="text-2xl font-extrabold tracking-tight">
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#00353E]">
                 Palmyra Heritage Products Showcase
               </h2>
-              <p className="text-slate-300 text-xs leading-relaxed">
+              <p className="text-[#081E24]/80 text-xs leading-relaxed">
                 Traditional products created by climber artisans in Udangudi and Thoothukudi: dark iron-rich Karupatti, sun-crystallized Panangarkandu, refreshing Nungu, and hand-woven leaf baskets.
               </p>
             </div>
             <Link
               to="/buyer/shop?category=Palmyra+Products"
-              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shrink-0 transition"
+              className="px-5 py-2.5 bg-[#007D6B] hover:bg-[#006657] text-white font-bold text-xs rounded-xl shrink-0 transition"
             >
               Browse All Palmyra (GI)
             </Link>
@@ -317,32 +315,38 @@ export const Home = () => {
 
         {/* B2B Institutional Client Assurance */}
         <section className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 bg-[#EAF6F0] border border-[#C8E4D6] rounded-3xl text-[#081E24]">
             <div className="space-y-2 max-w-xl">
-              <div className="inline-flex items-center space-x-2 bg-emerald-950 border border-emerald-700 px-3 py-1 rounded-full text-xs font-semibold text-emerald-300">
+              <div className="inline-flex items-center space-x-2 bg-white border border-[#C8E4D6] px-3 py-1 rounded-full text-xs font-semibold text-[#007D6B]">
                 <Store size={13} />
                 <span>Trusted by Institutional Buyers Across Tamil Nadu</span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#00353E]">
                 Wholesale Procurement for Organic Stores, Co-operatives & Food Processors
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Supporting commercial contracts with credit terms, bulk GST invoices, and delivery challan vehicle tracking. Active wholesale client: <strong className="text-emerald-300">{activeClient?.businessName || 'Aarogya Natural Stores'}</strong>.
+              <p className="text-xs text-[#081E24]/80 leading-relaxed">
+                Supporting commercial contracts with credit terms, bulk GST invoices, and delivery challan vehicle tracking. Active wholesale client: <strong className="text-[#007D6B]">{activeClient?.businessName || 'Aarogya Natural Stores'}</strong>.
               </p>
             </div>
 
-            <div className="flex items-center space-x-3 shrink-0">
-              <Link
-                to="/buyer/profile"
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition shadow-md"
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <a
+                href="tel:+919443182740"
+                className="px-4 py-2.5 bg-[#F5AE39] hover:bg-[#e59e28] text-[#081E24] font-bold text-xs rounded-xl transition shadow-xs"
               >
-                Manage B2B Account
+                Contact FPO Admin
+              </a>
+              <Link
+                to="/buyer/wholesale"
+                className="px-4 py-2.5 bg-[#007D6B] hover:bg-[#006657] text-white font-bold text-xs rounded-xl transition shadow-xs"
+              >
+                Wholesale B2B & RFQs
               </Link>
               <Link
-                to="/buyer/shop"
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-xl border border-slate-700 transition"
+                to="/buyer/profile"
+                className="px-4 py-2.5 bg-white hover:bg-[#DFF1E8] text-[#00353E] font-semibold text-xs rounded-xl border border-[#C8E4D6] transition"
               >
-                Browse Wholesale
+                Manage B2B Account
               </Link>
             </div>
           </div>
