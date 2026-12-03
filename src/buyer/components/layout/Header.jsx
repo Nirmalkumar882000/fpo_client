@@ -79,15 +79,15 @@ export const Header = () => {
   return (
     <header className="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-slate-200/80 shadow-xs">
       {/* Top Agricultural Assurance Banner */}
-      <div className="bg-[#DFF1E8] text-[#00353E] border-b border-[#C8E4D6] text-[11px] py-1.5 px-4 font-medium flex items-center justify-between">
+      <div className="bg-[#042428] text-slate-200 border-b border-[#0d444b] text-[11px] py-1.5 px-4 font-medium flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <span>{fpo?.logo || '🌾'} Sourced by {fpo?.shortTitle || fpo?.name || 'Velaan Bay Farmers Collective'}</span>
-          <span className="hidden sm:inline">• 100% Pure Chemical-Free Palmyra & Coconut Produce</span>
-          <span className="hidden md:inline">• GI Tag Registered</span>
+          <span className="hidden sm:inline text-[#4dd0c0]/80">• 100% Pure Chemical-Free Palmyra & Coconut Produce</span>
+          <span className="hidden md:inline text-[#4dd0c0]/80">• GI Tag Registered</span>
         </div>
 
         <div className="flex items-center space-x-4">
-          <Link to="/agent/dashboard" className="text-[#007D6B] hover:text-[#00353E] flex items-center space-x-1 font-semibold">
+          <Link to="/agent/dashboard" className="text-[#f59e0b] hover:text-white flex items-center space-x-1 font-semibold">
             <ArrowRightLeft size={12} />
             <span>Switch to Agent ERP Portal</span>
           </Link>

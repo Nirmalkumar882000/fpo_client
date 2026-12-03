@@ -7,7 +7,7 @@ export const Footer = () => {
   const { fpo } = useBuyer();
 
   return (
-    <footer className="bg-[#DFF1E8] text-[#081E24] border-t border-[#C8E4D6]">
+    <footer className="bg-[#042428] text-slate-200 border-t border-[#0d444b]">
       {/* Upper features */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 border-b border-slate-800 text-xs">
         <div className="space-y-3">
