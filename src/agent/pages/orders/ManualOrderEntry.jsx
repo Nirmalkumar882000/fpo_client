@@ -266,9 +266,8 @@ export const ManualOrderEntry = () => {
               <select
                 value={orderCategory}
                 onChange={(e) => setOrderCategory(e.target.value)}
-                className="w-full px-3.5 py-2 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
-                <option value="Wholesale B2B">Wholesale B2B (Bulk Slabs & Net-30 Credit)</option>
                 <option value="Retail / Direct">Retail / Direct Customer</option>
               </select>
             </div>
@@ -426,7 +425,6 @@ export const ManualOrderEntry = () => {
                 onChange={(e) => setPaymentMode(e.target.value)}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
               >
-                <option value="Wholesale Credit (Net 30)">Wholesale B2B Credit (Net 30 Days)</option>
                 <option value="NEFT / RTGS Bulk Transfer">NEFT / RTGS Bank Transfer (Paid)</option>
                 <option value="Cash on Delivery">Cash on Delivery (COD)</option>
                 <option value="Online Payment Link">Online Payment (Razorpay Link)</option>

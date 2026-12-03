@@ -524,22 +524,10 @@ export const OrdersList = () => {
         </button>
       </div>
 
-      {/* Trade Channel Filter Pills */}
+      {/* Order Filter Strip */}
       <div className="flex flex-wrap items-center gap-2">
         {[
-          { key: 'All', label: `All Orders (${orders.length})` },
-          {
-            key: 'Wholesale B2B',
-            label: `Wholesale B2B (${orders.filter(o => o.orderCategory === 'Wholesale B2B' || (o.orderType || '').toLowerCase().includes('wholesale') || Boolean(o.poNumber)).length})`
-          },
-          {
-            key: 'Retail',
-            label: `Retail / Direct (${orders.filter(o => !(o.orderCategory === 'Wholesale B2B' || (o.orderType || '').toLowerCase().includes('wholesale') || Boolean(o.poNumber))).length})`
-          },
-          {
-            key: 'Credit Due',
-            label: `Net-30 Credit Due (${orders.filter(o => o.paymentStatus === 'Credit Approved - Due Net 30').length})`
-          }
+          { key: 'All', label: `All Orders (${orders.length})` }
         ].map(tab => (
           <button
             key={tab.key}

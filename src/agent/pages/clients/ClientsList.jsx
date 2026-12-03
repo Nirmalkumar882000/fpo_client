@@ -176,9 +176,9 @@ export const ClientsList = () => {
             Profile
           </button>
           <button
-            onClick={() => navigate(`/agent/wholesale?newOrder=1&clientId=${row.id}`)}
+            onClick={() => navigate('/agent/manual-orders')}
             className="px-2.5 py-1 bg-[#0f766e] hover:bg-[#0d5f59] text-white text-xs font-bold rounded-lg transition flex items-center space-x-1"
-            title="Create Wholesale B2B Order for Client"
+            title="Book New Order for Client"
           >
             <ShoppingCart size={12} />
             <span>New Order</span>

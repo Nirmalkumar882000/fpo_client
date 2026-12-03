@@ -313,44 +313,6 @@ export const Home = () => {
           </div>
         </section>
 
-        {/* B2B Institutional Client Assurance */}
-        <section className="rounded-3xl">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 bg-[#EAF6F0] border border-[#C8E4D6] rounded-3xl text-[#081E24]">
-            <div className="space-y-2 max-w-xl">
-              <div className="inline-flex items-center space-x-2 bg-white border border-[#C8E4D6] px-3 py-1 rounded-full text-xs font-semibold text-[#007D6B]">
-                <Store size={13} />
-                <span>Trusted by Institutional Buyers Across Tamil Nadu</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#00353E]">
-                Wholesale Procurement for Organic Stores, Co-operatives & Food Processors
-              </h2>
-              <p className="text-xs text-[#081E24]/80 leading-relaxed">
-                Supporting commercial contracts with credit terms, bulk GST invoices, and delivery challan vehicle tracking. Active wholesale client: <strong className="text-[#007D6B]">{activeClient?.businessName || 'Aarogya Natural Stores'}</strong>.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <a
-                href="tel:+919443182740"
-                className="px-4 py-2.5 bg-[#F5AE39] hover:bg-[#e59e28] text-[#081E24] font-bold text-xs rounded-xl transition shadow-xs"
-              >
-                Contact FPO Admin
-              </a>
-              <Link
-                to="/buyer/wholesale"
-                className="px-4 py-2.5 bg-[#007D6B] hover:bg-[#006657] text-white font-bold text-xs rounded-xl transition shadow-xs"
-              >
-                Wholesale B2B & RFQs
-              </Link>
-              <Link
-                to="/buyer/profile"
-                className="px-4 py-2.5 bg-white hover:bg-[#DFF1E8] text-[#00353E] font-semibold text-xs rounded-xl border border-[#C8E4D6] transition"
-              >
-                Manage B2B Account
-              </Link>
-            </div>
-          </div>
-        </section>
       </div>
 
       {/* Quick View Interactive Modal */}

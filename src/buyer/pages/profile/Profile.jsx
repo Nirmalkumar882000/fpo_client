@@ -340,11 +340,11 @@ export const Profile = () => {
             Wholesale accounts receive automatic volume discounts across all agricultural produce in the cart, GST-compliant B2B tax invoices, and optional Net-30 FPO credit settlement.
           </p>
           <Link
-            to="/buyer/wholesale"
+            to="/buyer/shop"
             className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center justify-center space-x-2 transition"
           >
             <Building2 size={14} />
-            <span>Open Wholesale Bulk Order & RFQ Desk →</span>
+            <span>Browse Produce Marketplace →</span>
           </Link>
         </div>
       </div>

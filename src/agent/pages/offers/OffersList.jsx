@@ -31,6 +31,7 @@ export const OffersList = () => {
   const {
     offers,
     suppliers,
+    products = [],
     fpo,
     negotiateOfferPrice,
     assignQcStaff,
@@ -85,7 +86,10 @@ export const OffersList = () => {
   const handleOpenNegotiate = (offer) => {
     setSelectedOffer(offer);
     setNegotiatedPrice(offer.agreedPrice || offer.supplierExpectedPrice || 200);
-    setSalesPrice(offer.salesPrice || Math.round((offer.agreedPrice || offer.supplierExpectedPrice || 200) * 1.25));
+    const matchedProd = (products || []).find(
+      p => p.name?.trim().toLowerCase() === offer.productName?.trim().toLowerCase()
+    );
+    setSalesPrice(Number(offer.salesPrice || matchedProd?.salesPrice || 0));
     setNotes(offer.negotiationNotes || '');
     setRejectionReason(offer.rejectionReason || '');
     setIsNegotiateModalOpen(true);
@@ -455,10 +459,12 @@ export const OffersList = () => {
                 Current Selling Price (Price Tag)
               </label>
               <div className="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-bold text-slate-700">
-                ₹{salesPrice}/{selectedOffer?.unit}
+                {salesPrice > 0 ? `₹${salesPrice}/${selectedOffer?.unit}` : 'Not Set'}
               </div>
               <span className="text-[10px] text-slate-400 mt-1 block">
-                FPO Margin vs Agreed Rate: ₹{salesPrice - negotiatedPrice}/{selectedOffer?.unit}
+                {salesPrice > 0
+                  ? `FPO Margin vs Agreed Rate: ₹${salesPrice - negotiatedPrice}/${selectedOffer?.unit}`
+                  : 'Configured later in Pricing & Margins (F06 / F20)'}
               </span>
             </div>
           </div>

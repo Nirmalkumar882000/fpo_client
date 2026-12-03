@@ -23,7 +23,7 @@ export const CreateOffer = () => {
     farmLocation: 'Palmyra Groves, Udangudi, Thoothukudi',
     supplierExpectedPrice: 200,
     negotiatedPrice: 200,
-    salesPrice: 250,
+    salesPrice: 0,
     description: 'Traditional GI certified Udangudi palm jaggery direct from climber family.',
     images: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80'
   });
@@ -47,8 +47,8 @@ export const CreateOffer = () => {
       supplierExpectedPrice: Number(formData.supplierExpectedPrice),
       negotiatedPrice: Number(formData.negotiatedPrice),
       agreedPrice: Number(formData.negotiatedPrice),
-      salesPrice: Number(formData.salesPrice),
-      commissionOrMargin: Number(formData.salesPrice) - Number(formData.negotiatedPrice),
+      salesPrice: Number(formData.salesPrice) || 0,
+      commissionOrMargin: Number(formData.salesPrice) > 0 ? Number(formData.salesPrice) - Number(formData.negotiatedPrice) : 0,
       giEligible: selectedSupplier?.giEligibility || false,
       images: [formData.images],
       status: 'Submitted'
@@ -236,19 +236,29 @@ export const CreateOffer = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Supplier Expected Price (₹)</label>
-              <input
-                type="number"
-                required
-                value={formData.supplierExpectedPrice}
-                onChange={(e) => setFormData({
-                  ...formData,
-                  supplierExpectedPrice: Number(e.target.value),
-                  negotiatedPrice: Number(e.target.value),
-                  salesPrice: Math.round(Number(e.target.value) * 1.25)
-                })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Supplier Expected Price (₹ per {formData.unit || 'KG'})
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={formData.supplierExpectedPrice}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    supplierExpectedPrice: Number(e.target.value),
+                    negotiatedPrice: Number(e.target.value)
+                  })}
+                  className="w-full pl-3.5 pr-16 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#0f766e]">
+                  / {formData.unit || 'KG'}
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400 mt-1 block font-mono">
+                Total Batch Value: ₹{((Number(formData.quantity) || 0) * (Number(formData.supplierExpectedPrice) || 0)).toLocaleString('en-IN')}
+              </span>
             </div>
 
             <div>

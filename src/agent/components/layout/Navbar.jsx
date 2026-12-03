@@ -58,7 +58,7 @@ export const Navbar = ({ isCollapsed }) => {
   const pendingQc = offers.filter(o => o.status === 'Price Agreed');
   const openComplaints = complaints.filter(c => c.status === 'Under Investigation' || c.status === 'Submitted');
   const unreadCommsCount = notifications.filter(n => n.isReadByAgent === false).length;
-  const totalAgentAlerts = pendingStockReqs.length + pendingRfqs.length + unreadCommsCount;
+  const totalAgentAlerts = pendingStockReqs.length + unreadCommsCount;
 
   const [showRoleMenu, setShowRoleMenu] = useState(false);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
@@ -251,36 +251,7 @@ export const Navbar = ({ isCollapsed }) => {
                   </button>
                 ))}
 
-                {/* 2. Live Wholesale B2B RFQs */}
-                {pendingRfqs.map(rfq => (
-                  <button
-                    key={`rfq-${rfq.id}`}
-                    type="button"
-                    onClick={() => {
-                      setShowNotifMenu(false);
-                      navigate('/agent/wholesale');
-                    }}
-                    className="w-full text-left p-3 bg-indigo-50/60 hover:bg-indigo-100/60 transition flex items-start space-x-2.5"
-                  >
-                    <Building2 size={15} className="text-indigo-700 shrink-0 mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-extrabold text-slate-900 truncate">
-                          Wholesale RFQ {rfq.id}
-                        </span>
-                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 bg-indigo-200 text-indigo-950 rounded shrink-0">
-                          Quote Requested
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
-                        {rfq.buyerBusinessName || rfq.buyerName} • {rfq.items?.length || 1} SKU(s) • Est. ₹{Number(rfq.estimatedGrandTotal || 0).toLocaleString('en-IN')}
-                      </p>
-                      <span className="text-[10px] text-indigo-700 font-bold mt-1 inline-block">
-                        Review & Approve Wholesale Quote →
-                      </span>
-                    </div>
-                  </button>
-                ))}
+                {/* 2. Unread Live Comms Logs */}
 
                 {/* 3. Logged Notifications / SMS / WhatsApp Events (Clickable Deep Links) */}
                 {notifications.slice(0, 10).map(n => {

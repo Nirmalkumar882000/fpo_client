@@ -26,7 +26,7 @@ const BUYER_STAGES = [
     icon: Store,
     items: [
       { to: '/buyer', label: 'Browse Farm Produce', icon: ShoppingBag, exact: true },
-      { to: '/buyer/wholesale', label: 'Wholesale B2B & RFQs', icon: Layers }
+      { to: '/buyer/shop', label: 'Produce Shop', icon: Store }
     ]
   },
   {

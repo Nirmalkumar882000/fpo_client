@@ -19,7 +19,6 @@ import { ClientsList } from '../pages/clients/ClientsList';
 import { OrdersList } from '../pages/orders/OrdersList';
 import { OrderDetail } from '../pages/orders/OrderDetail';
 import { ManualOrderEntry } from '../pages/orders/ManualOrderEntry';
-import { WholesaleManagement } from '../pages/orders/WholesaleManagement';
 import { DeliveryList } from '../pages/delivery/DeliveryList';
 import { InvoiceList } from '../pages/invoices/InvoiceList';
 import { AccountsLedger } from '../pages/payments/AccountsLedger';
@@ -81,7 +80,6 @@ export const AppRoutes = () => {
         <Route path="orders" element={<OrdersList />} />
         <Route path="orders/:id" element={<OrderDetail />} />
         <Route path="manual-orders" element={<ManualOrderEntry />} />
-        <Route path="wholesale" element={<WholesaleManagement />} />
 
         {/* Fulfilment & Accounts */}
         <Route path="delivery" element={<DeliveryList />} />

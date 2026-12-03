@@ -39,7 +39,7 @@ export const STAGES = [
   {
     id: 'setup',
     label: 'Setup',
-    nextLabel: 'B2B Setup & Orders',
+    nextLabel: 'Buyers & Clients',
     nextTo: '/agent/clients',
     icon: LayoutGrid,
     items: [
@@ -51,13 +51,12 @@ export const STAGES = [
   },
   {
     id: 'demand',
-    label: 'B2B Setup & Orders',
+    label: 'Buyers & Clients',
     nextLabel: 'Sourcing',
     nextTo: '/agent/offers',
     icon: Store,
     items: [
-      { to: '/agent/clients', label: 'Clients & B2B Buyers', icon: Store, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
-      { to: '/agent/wholesale', label: 'Wholesale B2B & RFQs', icon: Layers, badgeKey: 'rfqs', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Accounts Staff'] }
+      { to: '/agent/clients', label: 'Clients Directory', icon: Store, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] }
     ]
   },
   {

@@ -57,7 +57,7 @@ export const Header = () => {
     n => n.recipientRole === 'Buyer' || Boolean(n.buyerRoute)
   );
   const unreadBuyerLogs = buyerLogs.filter(n => n.isReadByBuyer === false).length;
-  const buyerNotifCount = readyStockAlerts.length + approvedQuotes.length + unreadBuyerLogs;
+  const buyerNotifCount = readyStockAlerts.length + unreadBuyerLogs;
 
   const resolveBuyerRoute = (n) => {
     if (n?.buyerRoute) return n.buyerRoute;
@@ -241,29 +241,6 @@ export const Header = () => {
                         </p>
                         <span className="text-[10px] text-emerald-800 font-bold mt-1 inline-block">
                           Open Product Page →
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-
-                  {approvedQuotes.map(rfq => (
-                    <button
-                      key={`quote-${rfq.id}`}
-                      type="button"
-                      onClick={() => {
-                        setIsNotifMenuOpen(false);
-                        navigate('/buyer/wholesale');
-                      }}
-                      className="w-full text-left p-3 bg-indigo-50/70 hover:bg-indigo-100/70 transition flex items-start space-x-2.5"
-                    >
-                      <FileSpreadsheet size={15} className="text-indigo-700 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-bold text-slate-900">Wholesale Quote Approved ({rfq.id})</p>
-                        <p className="text-[11px] text-slate-600 mt-0.5">
-                          Quoted Total: ₹{Number(rfq.quotedGrandTotal || rfq.estimatedGrandTotal || 0).toLocaleString('en-IN')}
-                        </p>
-                        <span className="text-[10px] text-indigo-800 font-bold mt-1 inline-block">
-                          Accept Quote & Order →
                         </span>
                       </div>
                     </button>
@@ -494,14 +471,6 @@ export const Header = () => {
               View All 12 Categories →
             </Link>
           </div>
-
-          <Link
-            to="/buyer/wholesale"
-            className="text-[11px] text-emerald-900 bg-emerald-100/80 hover:bg-emerald-200 px-3 py-1 rounded-full font-extrabold shrink-0 flex items-center space-x-1 transition"
-          >
-            <Building2 size={12} />
-            <span>Wholesale B2B Orders</span>
-          </Link>
         </div>
       </nav>
 
@@ -522,9 +491,6 @@ export const Header = () => {
           <div className="space-y-1 pt-2 text-xs font-semibold text-slate-700">
             <Link to="/buyer/shop" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
               Browse All Produce
-            </Link>
-            <Link to="/buyer/wholesale" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 text-emerald-800 font-bold">
-              🏢 Wholesale B2B Bulk & Quotes
             </Link>
             <Link to="/buyer/categories" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
               All Categories
