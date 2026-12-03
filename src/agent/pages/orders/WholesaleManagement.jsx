@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2,
   FileSpreadsheet,
@@ -8,7 +8,9 @@ import {
   ShoppingCart,
   CreditCard,
   Eye,
-  Plus
+  Plus,
+  Truck,
+  ArrowRight
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
@@ -23,17 +25,49 @@ import {
 
 export const WholesaleManagement = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     wholesaleRfqs = [],
     orders = [],
     clients = [],
+    products = [],
     fpo,
     approveWholesaleRfq,
     convertRfqToOrder,
-    settleWholesaleCreditOrder
+    settleWholesaleCreditOrder,
+    createManualOrder
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('RFQs');
+  const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
+  const [newOrderForm, setNewOrderForm] = useState({
+    clientId: '',
+    productId: '',
+    quantity: 50,
+    unitPrice: 0,
+    poNumber: `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+    paymentMode: 'Wholesale Credit (Net 30)',
+    deliveryMode: 'FPO Vehicle Dispatch (DC + Gatepass)',
+    vehicleNumber: 'TN-38-AG-1904',
+    deliveryCharges: 500
+  });
+
+  useEffect(() => {
+    const openNew = searchParams.get('newOrder');
+    const cId = searchParams.get('clientId');
+    if (openNew === '1') {
+      const targetClient = clients.find(c => c.id === cId) || clients[0];
+      const firstProd = products.find(p => p.status === 'Published') || products[0];
+      setNewOrderForm(prev => ({
+        ...prev,
+        clientId: targetClient?.id || '',
+        productId: firstProd?.id || '',
+        unitPrice: Number(firstProd?.salesPrice || 0)
+      }));
+      setIsNewOrderModalOpen(true);
+      setActiveTab('Orders');
+    }
+  }, [searchParams, clients, products]);
   const [quoteModalRfq, setQuoteModalRfq] = useState(null);
   const [quotedRates, setQuotedRates] = useState({});
   const [agentRemarks, setAgentRemarks] = useState('');
@@ -163,6 +197,14 @@ export const WholesaleManagement = () => {
             <Eye size={15} />
           </button>
           <button
+            onClick={() => navigate(`/agent/delivery?orderId=${row.id}`)}
+            className="px-2 py-1 bg-teal-50 hover:bg-teal-100 text-[#0f766e] font-bold text-[11px] rounded-lg inline-flex items-center space-x-1"
+            title="Issue Delivery Challan / Dispatch FPO Vehicle"
+          >
+            <Truck size={12} />
+            <span>DC / Vehicle</span>
+          </button>
+          <button
             onClick={() =>
               setCommsConfig({
                 isOpen: true,
@@ -215,12 +257,56 @@ export const WholesaleManagement = () => {
         </div>
 
         <button
-          onClick={() => navigate('/agent/manual-orders')}
-          className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center space-x-1.5"
+          onClick={() => {
+            const firstClient = clients[0];
+            const firstProd = products.find(p => p.status === 'Published') || products[0];
+            setNewOrderForm(prev => ({
+              ...prev,
+              clientId: prev.clientId || firstClient?.id || '',
+              productId: prev.productId || firstProd?.id || '',
+              unitPrice: prev.unitPrice || Number(firstProd?.salesPrice || 0)
+            }));
+            setIsNewOrderModalOpen(true);
+          }}
+          className="px-4 py-2 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-bold text-xs rounded-xl shadow-xs flex items-center space-x-1.5"
         >
           <Plus size={15} />
           <span>New Wholesale Order</span>
         </button>
+      </div>
+
+      {/* Clear 4-Step B2B Wholesale Workflow Guide */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-[#0f766e] mb-2">
+          B2B Wholesale Lifecycle Flow
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+          <div className="p-2.5 rounded-xl bg-[#f4f8f7] border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="font-bold text-slate-800 block">1. Create Order / RFQ</span>
+              <span className="text-[11px] text-slate-500">Buyer or Agent books bulk PO</span>
+            </div>
+            <ArrowRight size={14} className="text-[#0f766e] shrink-0" />
+          </div>
+          <div className="p-2.5 rounded-xl bg-[#f4f8f7] border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="font-bold text-slate-800 block">2. Approve Slab Rates</span>
+              <span className="text-[11px] text-slate-500">Lock B2B price & stock</span>
+            </div>
+            <ArrowRight size={14} className="text-[#0f766e] shrink-0" />
+          </div>
+          <div className="p-2.5 rounded-xl bg-[#f4f8f7] border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="font-bold text-slate-800 block">3. Dispatch (DC / Vehicle)</span>
+              <span className="text-[11px] text-slate-500">FPO Vehicle, Courier, or Pickup</span>
+            </div>
+            <ArrowRight size={14} className="text-[#0f766e] shrink-0" />
+          </div>
+          <div className="p-2.5 rounded-xl bg-[#f4f8f7] border border-slate-200/70">
+            <span className="font-bold text-slate-800 block">4. Settle Net-30 Credit</span>
+            <span className="text-[11px] text-slate-500">Record NEFT/UTR & issue receipt</span>
+          </div>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -455,6 +541,223 @@ export const WholesaleManagement = () => {
             </button>
             <button type="submit" className="px-5 py-2 bg-indigo-700 text-white font-bold rounded-xl">
               Record Payment & Send Receipt
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Create Wholesale B2B Order Modal */}
+      <Modal
+        isOpen={isNewOrderModalOpen}
+        onClose={() => {
+          setIsNewOrderModalOpen(false);
+          if (searchParams.get('newOrder')) setSearchParams({});
+        }}
+        title="New Wholesale B2B Order"
+        subtitle="Book a bulk B2B order directly inside Wholesale Desk with FPO Vehicle, Courier, or Self Pickup"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const client = clients.find(c => c.id === newOrderForm.clientId);
+            const product = products.find(p => p.id === newOrderForm.productId);
+            if (!client || !product) return;
+            const qty = Math.max(1, Number(newOrderForm.quantity) || 1);
+            const rate = Number(newOrderForm.unitPrice || product.salesPrice || 0);
+            const subtotal = qty * rate;
+            const gstAmount = Math.round(subtotal * 0.05);
+            const freight = Number(newOrderForm.deliveryCharges) || 0;
+            const grandTotal = subtotal + gstAmount + freight;
+
+            const created = createManualOrder({
+              orderCategory: 'Wholesale B2B',
+              orderType: 'Wholesale B2B (Agent Booking)',
+              poNumber: newOrderForm.poNumber,
+              buyerGstNumber: client.gstNumber || '',
+              clientId: client.id,
+              buyer: {
+                id: client.id,
+                name: client.businessName || client.name,
+                phone: client.phone || '+91 98432 55410',
+                address: client.address || client.district || 'Coimbatore',
+                district: client.district || 'Tamil Nadu',
+                gstNumber: client.gstNumber || ''
+              },
+              items: [
+                {
+                  productId: product.id,
+                  productName: product.name,
+                  quantity: qty,
+                  unit: product.unit || 'KG',
+                  price: rate,
+                  unitPrice: rate,
+                  total: subtotal,
+                  scenario: product.scenario || 'Scenario B',
+                  sellerName: product.sellerName || fpo?.shortTitle || 'Velaan Bay FPO'
+                }
+              ],
+              scenario: product.scenario || 'Scenario B',
+              subtotal,
+              gstAmount,
+              deliveryCharges: freight,
+              grandTotal,
+              deliveryMode: newOrderForm.deliveryMode,
+              vehicleNumber: newOrderForm.deliveryMode === 'FPO Vehicle Dispatch (DC + Gatepass)' ? newOrderForm.vehicleNumber : '',
+              paymentMode: newOrderForm.paymentMode,
+              paymentStatus: newOrderForm.paymentMode === 'Paid (NEFT / RTGS)' ? 'Paid' : 'Credit Approved - Due Net 30'
+            });
+
+            if (created) {
+              setIsNewOrderModalOpen(false);
+              setActiveTab('Orders');
+              if (searchParams.get('newOrder')) setSearchParams({});
+            }
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">B2B Client *</label>
+              <select
+                required
+                value={newOrderForm.clientId}
+                onChange={(e) => setNewOrderForm({ ...newOrderForm, clientId: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+              >
+                {clients.map(c => (
+                  <option key={c.id} value={c.id}>{c.businessName || c.name} ({c.district})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Buyer PO Reference</label>
+              <input
+                type="text"
+                value={newOrderForm.poNumber}
+                onChange={(e) => setNewOrderForm({ ...newOrderForm, poNumber: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-1">
+              <label className="block font-semibold text-slate-700 mb-1">Produce *</label>
+              <select
+                required
+                value={newOrderForm.productId}
+                onChange={(e) => {
+                  const prod = products.find(p => p.id === e.target.value);
+                  setNewOrderForm({
+                    ...newOrderForm,
+                    productId: e.target.value,
+                    unitPrice: Number(prod?.salesPrice || 0)
+                  });
+                }}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+              >
+                {products.filter(p => p.status === 'Published').map(p => (
+                  <option key={p.id} value={p.id}>{p.name} ({p.availableQuantity} {p.unit})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Bulk Quantity *</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={newOrderForm.quantity}
+                onChange={(e) => setNewOrderForm({ ...newOrderForm, quantity: Number(e.target.value) })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Agreed Rate (₹) *</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={newOrderForm.unitPrice}
+                onChange={(e) => setNewOrderForm({ ...newOrderForm, unitPrice: Number(e.target.value) })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">B2B Delivery & DC Mode *</label>
+              <select
+                value={newOrderForm.deliveryMode}
+                onChange={(e) => {
+                  const mode = e.target.value;
+                  setNewOrderForm({
+                    ...newOrderForm,
+                    deliveryMode: mode,
+                    deliveryCharges: mode === 'Buyer Pickup from Supplier Site' ? 0 : mode === 'FPO Vehicle Dispatch (DC + Gatepass)' ? 500 : 350
+                  });
+                }}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+              >
+                <option value="FPO Vehicle Dispatch (DC + Gatepass)">FPO Vehicle Dispatch (DC + Gatepass)</option>
+                <option value="Courier Delivery">Courier Delivery (+₹350)</option>
+                <option value="Buyer Pickup from Supplier Site">Buyer Self Pickup (₹0)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Payment & Credit Terms</label>
+              <select
+                value={newOrderForm.paymentMode}
+                onChange={(e) => setNewOrderForm({ ...newOrderForm, paymentMode: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+              >
+                <option value="Wholesale Credit (Net 30)">Wholesale Credit (Net 30)</option>
+                <option value="Paid (NEFT / RTGS)">Paid (NEFT / RTGS)</option>
+              </select>
+            </div>
+          </div>
+
+          {newOrderForm.deliveryMode === 'FPO Vehicle Dispatch (DC + Gatepass)' && (
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-teal-50/70 border border-teal-200">
+              <div>
+                <label className="block font-semibold text-[#042428] mb-1">FPO Vehicle #</label>
+                <input
+                  type="text"
+                  value={newOrderForm.vehicleNumber}
+                  onChange={(e) => setNewOrderForm({ ...newOrderForm, vehicleNumber: e.target.value })}
+                  className="w-full px-3 py-1.5 bg-white border border-teal-200 rounded-lg font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[#042428] mb-1">Vehicle Freight Charge (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newOrderForm.deliveryCharges}
+                  onChange={(e) => setNewOrderForm({ ...newOrderForm, deliveryCharges: Number(e.target.value) })}
+                  className="w-full px-3 py-1.5 bg-white border border-teal-200 rounded-lg font-mono font-bold"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => {
+                setIsNewOrderModalOpen(false);
+                if (searchParams.get('newOrder')) setSearchParams({});
+              }}
+              className="px-4 py-2 text-slate-600 font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-bold rounded-xl shadow-xs"
+            >
+              Create Wholesale B2B Order
             </button>
           </div>
         </form>

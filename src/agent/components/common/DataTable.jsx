@@ -73,11 +73,11 @@ export const DataTable = ({
 
       {/* Table Content */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-[#081E24]">
+        <table className="w-full text-left text-[13px] text-[#081E24]">
           <thead className="bg-[#EAF6F0] border-b border-[#C8E4D6] text-[11px] font-bold text-[#00353E] uppercase tracking-wider">
             <tr>
               {columns.map((col, idx) => (
-                <th key={idx} className={`px-5 py-3.5 ${col.className || ''}`}>
+                <th key={idx} className={`px-4 py-3 whitespace-nowrap ${col.className || ''}`}>
                   {col.header}
                 </th>
               ))}
@@ -86,16 +86,16 @@ export const DataTable = ({
           <tbody className="divide-y divide-slate-100">
             {paginatedData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-5 py-12 text-center text-slate-400">
+                <td colSpan={columns.length} className="px-4 py-12 text-center text-slate-400">
                   <p className="text-base font-semibold text-slate-600">No records found</p>
                   <p className="text-xs mt-1">Try adjusting your search or filter criteria.</p>
                 </td>
               </tr>
             ) : (
               paginatedData.map((row, rowIdx) => (
-                <tr key={row.id || rowIdx} className="hover:bg-slate-50/80 transition">
+                <tr key={row.id || rowIdx} className="hover:bg-[#f4f8f7] transition">
                   {columns.map((col, colIdx) => (
-                    <td key={colIdx} className={`px-5 py-3.5 ${col.className || ''}`}>
+                    <td key={colIdx} className={`px-4 py-3 align-middle break-words max-w-[260px] ${col.className || ''}`}>
                       {col.render ? col.render(row) : row[col.accessor]}
                     </td>
                   ))}

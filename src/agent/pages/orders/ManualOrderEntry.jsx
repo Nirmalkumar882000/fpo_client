@@ -400,6 +400,7 @@ export const ManualOrderEntry = () => {
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 <option value="Courier Delivery">Courier Delivery (+₹350)</option>
+                <option value="FPO Vehicle Dispatch (DC + Gatepass)">FPO Vehicle Dispatch (+₹350 DC)</option>
                 <option value="Buyer Pickup from Supplier Site">Self Pickup (₹0 Free D10)</option>
               </select>
             </div>

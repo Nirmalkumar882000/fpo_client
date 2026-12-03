@@ -149,13 +149,13 @@ export const BuyerSidebar = () => {
                     if (stage.items[0]) navigate(stage.items[0].to);
                   }}
                   title={stage.label}
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-150 ${
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-150 ${
                     isStageActive
                       ? 'bg-[#f59e0b] text-slate-950 shadow-sm'
                       : 'text-[#4dd0c0] hover:bg-[#072f34] hover:text-white'
                   }`}
                 >
-                  <Icon size={18} />
+                  <Icon size={16} />
                 </button>
               );
             })}
@@ -218,13 +218,13 @@ export const BuyerSidebar = () => {
                 >
                   {({ isActive }) => (
                     <>
-                      <div className="flex items-center space-x-2.5 overflow-hidden">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
                         <span
-                          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                             isActive ? 'bg-slate-950/10 text-slate-950' : 'bg-[#08353b] text-[#2dd4bf]'
                           }`}
                         >
-                          <Icon size={14} />
+                          <Icon size={12} />
                         </span>
                         <span className="truncate">{item.label}</span>
                       </div>

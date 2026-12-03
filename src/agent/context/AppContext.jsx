@@ -1117,6 +1117,59 @@ export const AppProvider = ({ children }) => {
     );
   };
 
+  const toggleInventoryLock = (invId) => {
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const inv = currentInv.find(i => i.id === invId);
+    if (!inv) return;
+
+    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    const prod = currentProducts.find(p => p.id === inv.productId);
+    const currAvail = Number(inv.availableQuantity) || 0;
+    const currLocked = Number(inv.lockedQuantity) || 0;
+    const isCurrentlyLocked = currLocked > 0 || inv.isLocked;
+
+    let newAvail = currAvail;
+    let newLocked = currLocked;
+    let newStatusText = '';
+
+    if (isCurrentlyLocked) {
+      newAvail = currAvail + currLocked;
+      newLocked = 0;
+      newStatusText = 'Unlocked / Available';
+    } else {
+      newLocked = currAvail;
+      newAvail = 0;
+      newStatusText = inv.scenario === 'Scenario A' ? 'Confirmed & Locked' : 'Warehouse Locked';
+    }
+
+    const updatedInv = {
+      ...inv,
+      availableQuantity: newAvail,
+      lockedQuantity: newLocked,
+      isLocked: !isCurrentlyLocked,
+      supplierLockStatus: newStatusText,
+      stockStatus: newAvail === 0 ? (newLocked > 0 ? 'Stock Locked' : 'Out of Stock') : 'In Stock',
+      lastUpdated: new Date().toISOString().split('T')[0]
+    };
+
+    storageService.updateRecord(STORAGE_KEYS.INVENTORY, invId, updatedInv);
+
+    if (prod) {
+      storageService.updateRecord(STORAGE_KEYS.PRODUCTS, prod.id, {
+        availableQuantity: newAvail,
+        lockedQuantity: newLocked,
+        supplierLockStatus: newStatusText
+      });
+    }
+
+    reloadAll();
+    showToast(
+      isCurrentlyLocked
+        ? `Unlocked ${newAvail} ${inv.unit} of ${inv.productName} for sale.`
+        : `Locked ${newLocked} ${inv.unit} of ${inv.productName}.`
+    );
+  };
+
   const toggleOrderStockLock = (orderId) => {
     const order = orders.find(o => o.id === orderId);
     if (!order) return;
@@ -2068,6 +2121,7 @@ export const AppProvider = ({ children }) => {
         submitQcInspection,
         inventory,
         confirmSupplierStockLock,
+        toggleInventoryLock,
         products,
         addProduct,
         updateProduct,

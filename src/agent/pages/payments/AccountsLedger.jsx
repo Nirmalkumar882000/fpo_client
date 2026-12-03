@@ -657,37 +657,6 @@ export const AccountsLedger = () => {
             Scenario A buyer payment & commission audit vs Scenario B cost-to-selling comparison and seller agreed payment cycle tracking.
           </p>
         </div>
-
-        {/* Tab switch */}
-        <div className="flex flex-wrap items-center p-1 bg-slate-200/80 rounded-xl gap-1">
-          <button
-            onClick={() => setActiveLedgerTab('scenarioA')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${activeLedgerTab === 'scenarioA'
-              ? 'bg-white text-emerald-800 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-              }`}
-          >
-            Scenario A Ledger ({scenarioAEntries.length})
-          </button>
-          <button
-            onClick={() => setActiveLedgerTab('scenarioB')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${activeLedgerTab === 'scenarioB'
-              ? 'bg-white text-sky-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-              }`}
-          >
-            Scenario B Cost & Cycle ({scenarioBEntries.length})
-          </button>
-          <button
-            onClick={() => setActiveLedgerTab('commission')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${activeLedgerTab === 'commission'
-              ? 'bg-white text-emerald-800 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-              }`}
-          >
-            FPO Commission Ledger ({rawCommissionEntries.length})
-          </button>
-        </div>
       </div>
 
       {/* KPI Cards */}
@@ -741,6 +710,37 @@ export const AccountsLedger = () => {
             <AlertCircle size={20} />
           </div>
         </div>
+      </div>
+
+      {/* Tab switch directly above Ledger List View */}
+      <div className="flex flex-wrap items-center p-1.5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs gap-1.5 w-fit">
+        <button
+          onClick={() => setActiveLedgerTab('scenarioA')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${activeLedgerTab === 'scenarioA'
+            ? 'bg-[#0f766e] text-white shadow-xs'
+            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
+            }`}
+        >
+          Scenario A Ledger ({scenarioAEntries.length})
+        </button>
+        <button
+          onClick={() => setActiveLedgerTab('scenarioB')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${activeLedgerTab === 'scenarioB'
+            ? 'bg-[#0f766e] text-white shadow-xs'
+            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
+            }`}
+        >
+          Scenario B Cost & Cycle ({scenarioBEntries.length})
+        </button>
+        <button
+          onClick={() => setActiveLedgerTab('commission')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${activeLedgerTab === 'commission'
+            ? 'bg-[#0f766e] text-white shadow-xs'
+            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
+            }`}
+        >
+          FPO Commission Ledger ({rawCommissionEntries.length})
+        </button>
       </div>
 
       {/* Ledger Table */}

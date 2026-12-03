@@ -22,6 +22,7 @@ import {
 import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
 import { useBuyer } from '../../context/BuyerContext';
+import { unifiedStorageService } from '../../../shared/services/unifiedStorageService';
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -416,6 +417,18 @@ export const Header = () => {
                   Profile & Addresses
                 </Link>
                 <div className="border-t border-slate-100 my-1" />
+                <button
+                  onClick={() => {
+                    if (window.confirm('Reset all demo data across Agent & Buyer portals?')) {
+                      unifiedStorageService.resetAll();
+                      window.location.reload();
+                    }
+                  }}
+                  className="w-full text-left px-4 py-1.5 text-[11px] text-amber-700 hover:bg-amber-50 flex items-center space-x-1.5"
+                >
+                  <RefreshCw size={12} />
+                  <span>Reset Demo Data</span>
+                </button>
                 <button
                   onClick={() => {
                     logout();

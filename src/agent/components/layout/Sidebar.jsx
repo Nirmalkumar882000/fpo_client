@@ -22,7 +22,7 @@ import {
   Store,
   Layers,
   Search,
-  Settings,
+  LayoutGrid,
   ClipboardList,
   PackageCheck,
   Receipt,
@@ -37,9 +37,9 @@ export const STAGES = [
   {
     id: 'setup',
     label: 'Setup',
-    nextLabel: 'Buyer Demand',
+    nextLabel: 'B2B Setup & Orders',
     nextTo: '/agent/clients',
-    icon: Settings,
+    icon: LayoutGrid,
     items: [
       { to: '/agent/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Accounts Staff', 'Field Staff'] },
       { to: '/agent/fpo-profile', label: 'FPO Profile & Config', icon: Building2, roles: ['FPO Admin', 'Super Admin'] },
@@ -49,7 +49,7 @@ export const STAGES = [
   },
   {
     id: 'demand',
-    label: 'Buyer Demand',
+    label: 'B2B Setup & Orders',
     nextLabel: 'Sourcing',
     nextTo: '/agent/offers',
     icon: Store,
@@ -61,7 +61,7 @@ export const STAGES = [
   {
     id: 'sourcing',
     label: 'Sourcing',
-    nextLabel: 'Inward',
+    nextLabel: 'Inventory',
     nextTo: '/agent/inventory',
     icon: FileSpreadsheet,
     items: [
@@ -70,7 +70,7 @@ export const STAGES = [
   },
   {
     id: 'inward',
-    label: 'Inward',
+    label: 'Inventory',
     nextLabel: 'QC',
     nextTo: '/agent/quality-control',
     icon: Warehouse,
@@ -81,7 +81,7 @@ export const STAGES = [
   {
     id: 'qc',
     label: 'QC',
-    nextLabel: 'Packing',
+    nextLabel: 'Pricing',
     nextTo: '/agent/pricing',
     icon: CheckCircle2,
     items: [
@@ -91,10 +91,10 @@ export const STAGES = [
   },
   {
     id: 'packing',
-    label: 'Packing',
+    label: 'Pricing',
     nextLabel: 'Sales & Delivery',
     nextTo: '/agent/orders',
-    icon: PackageCheck,
+    icon: Tags,
     items: [
       { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
       { to: '/agent/discounts', label: 'Discounts & Coupons', icon: Percent, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
@@ -256,15 +256,15 @@ export const Sidebar = () => {
                     if (stage.items[0]) navigate(stage.items[0].to);
                   }}
                   title={stage.label}
-                  className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-150 ${
+                  className={`relative w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-150 ${
                     isStageActive
                       ? 'bg-[#f59e0b] text-slate-950 shadow-sm'
                       : 'text-[#4dd0c0] hover:bg-[#072f34] hover:text-white'
                   }`}
                 >
-                  <Icon size={18} />
+                  <Icon size={14} />
                   {stageBadge > 0 && !isStageActive && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f59e0b]" />
+                    <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
                   )}
                 </button>
               );
@@ -285,10 +285,10 @@ export const Sidebar = () => {
         <div className="w-[240px] h-full bg-[#05282d] flex flex-col py-4 px-3 text-slate-200">
           {/* Header */}
           <div className="px-2 mb-3.5">
-            <h1 className="font-heading font-bold text-sm text-white truncate">
+            <h1 className="font-heading font-bold text-[13px] leading-snug text-white">
               {fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'}
             </h1>
-            <p className="text-[11px] text-[#4dd0c0]/80 font-medium truncate">
+            <p className="text-[11px] text-[#4dd0c0]/80 font-medium mt-0.5">
               Operations Control
             </p>
           </div>
@@ -335,13 +335,13 @@ export const Sidebar = () => {
                 >
                   {({ isActive }) => (
                     <>
-                      <div className="flex items-center space-x-2.5 overflow-hidden">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
                         <span
-                          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                             isActive ? 'bg-slate-950/10 text-slate-950' : 'bg-[#08353b] text-[#2dd4bf]'
                           }`}
                         >
-                          <Icon size={14} />
+                          <Icon size={12} />
                         </span>
                         <span className="truncate">{item.label}</span>
                       </div>

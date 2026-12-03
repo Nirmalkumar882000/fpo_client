@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
   Bell,
@@ -14,10 +14,12 @@ import {
   BellRing,
   Building2,
   ShoppingCart,
+  ShoppingBag,
   AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
+import { unifiedStorageService } from '../../../shared/services/unifiedStorageService';
 
 export const Navbar = ({ isCollapsed }) => {
   const { user, logout, switchDemoRole } = useAuth();
@@ -151,6 +153,15 @@ export const Navbar = ({ isCollapsed }) => {
             </div>
           )}
         </div>
+
+        {/* Switch to Buyer Portal (Small Icon) */}
+        <Link
+          to="/buyer"
+          className="p-2 text-[#0f766e] hover:text-white hover:bg-[#0f766e] rounded-lg transition"
+          title="Switch to Buyer Portal"
+        >
+          <ShoppingBag size={17} />
+        </Link>
 
         {/* Reload Data Button */}
         <button
@@ -397,6 +408,19 @@ export const Navbar = ({ isCollapsed }) => {
                 <User size={14} />
                 <span>FPO Profile & Config</span>
               </button>
+              <button
+                onClick={() => {
+                  if (window.confirm('Reset all demo data across Agent & Buyer portals?')) {
+                    unifiedStorageService.resetAll();
+                    window.location.reload();
+                  }
+                }}
+                className="w-full text-left px-4 py-1.5 text-[11px] text-amber-700 hover:bg-amber-50 flex items-center space-x-2"
+              >
+                <RefreshCw size={12} />
+                <span>Reset Demo Data</span>
+              </button>
+              <div className="border-t border-slate-100 my-1" />
               <button
                 onClick={() => {
                   logout();

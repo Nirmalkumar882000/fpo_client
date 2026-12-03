@@ -314,7 +314,7 @@ export const Home = () => {
         </section>
 
         {/* B2B Institutional Client Assurance */}
-        <section className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800">
+        <section className="rounded-3xl">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 bg-[#EAF6F0] border border-[#C8E4D6] rounded-3xl text-[#081E24]">
             <div className="space-y-2 max-w-xl">
               <div className="inline-flex items-center space-x-2 bg-white border border-[#C8E4D6] px-3 py-1 rounded-full text-xs font-semibold text-[#007D6B]">
