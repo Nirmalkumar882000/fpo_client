@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { storageService, STORAGE_KEYS } from '../services/storageService';
-import { initialClients } from '../../shared/data/initialData';
+import { initialClients, initialSuppliers } from '../../shared/data/initialData';
 import { buildDefaultPalmCatalogProducts } from '../../shared/data/palmProductsCatalog';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 import { calculateOrderGstSummary } from '../../shared/utils/gstCalculator';
@@ -104,7 +104,12 @@ const sanitizeOrdersList = (rawOrders, allProducts = []) => {
 export const AppProvider = ({ children }) => {
   // State variables for all entities
   const [fpo, setFpo] = useState(() => storageService.getData(STORAGE_KEYS.FPO));
-  const [suppliers, setSuppliers] = useState(() => storageService.getData(STORAGE_KEYS.SUPPLIERS) || []);
+  const [suppliers, setSuppliers] = useState(() => {
+    const existing = storageService.getData(STORAGE_KEYS.SUPPLIERS);
+    if (Array.isArray(existing) && existing.length > 0) return existing;
+    storageService.setData(STORAGE_KEYS.SUPPLIERS, initialSuppliers);
+    return initialSuppliers;
+  });
   const [clients, setClients] = useState(() => storageService.getData(STORAGE_KEYS.CLIENTS) || []);
   const [offers, setOffers] = useState(() => storageService.getData(STORAGE_KEYS.OFFERS) || []);
   const [qcRecords, setQcRecords] = useState(() => storageService.getData(STORAGE_KEYS.QC) || []);

@@ -95,8 +95,16 @@ export const unifiedStorageService = {
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.ORDERS)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.ORDERS, []);
     }
+    if (!localStorage.getItem('vb_default_suppliers_v1')) {
+      localStorage.setItem('vb_default_suppliers_v1', '1');
+      const currSups = unifiedStorageService.get(UNIFIED_STORAGE_KEYS.SUPPLIERS, []);
+      if (!Array.isArray(currSups) || currSups.length === 0) {
+        unifiedStorageService.set(UNIFIED_STORAGE_KEYS.SUPPLIERS, initialSuppliers);
+      }
+    }
+
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.SUPPLIERS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.SUPPLIERS, []);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.SUPPLIERS, initialSuppliers);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.CLIENTS)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CLIENTS, []);
