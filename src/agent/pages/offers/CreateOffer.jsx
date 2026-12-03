@@ -2,29 +2,30 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileSpreadsheet, Save, Info, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { PALM_PRODUCTS_MASTER, getProductsForCategory } from '../../../shared/data/palmProductsCatalog';
 
 export const CreateOffer = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const preselectedSupplierId = searchParams.get('supplierId');
 
-  const { suppliers, fpo, createOffer } = useApp();
+  const { suppliers, products = [], fpo, createOffer } = useApp();
 
   const [formData, setFormData] = useState({
     supplierId: preselectedSupplierId || (suppliers[0]?.id || ''),
-    productName: 'Palmyra Palm Jaggery',
-    variety: 'Udangudi Karupatti Block',
+    productName: PALM_PRODUCTS_MASTER[0].name,
+    variety: PALM_PRODUCTS_MASTER[0].variety,
     category: 'Palmyra Products',
     scenario: 'Scenario A', // Scenario A (Commission) vs Scenario B (Procurement)
     quantity: 500,
-    unit: 'KG',
+    unit: PALM_PRODUCTS_MASTER[0].unit,
     expectedQuality: 'Grade A Natural Unrefined Sun-dried',
     harvestDate: new Date().toISOString().split('T')[0],
     farmLocation: 'Palmyra Groves, Udangudi, Thoothukudi',
-    supplierExpectedPrice: 200,
-    negotiatedPrice: 200,
+    supplierExpectedPrice: PALM_PRODUCTS_MASTER[0].baseCost,
+    negotiatedPrice: PALM_PRODUCTS_MASTER[0].baseCost,
     salesPrice: 0,
-    description: 'Traditional GI certified Udangudi palm jaggery direct from climber family.',
+    description: PALM_PRODUCTS_MASTER[0].description,
     images: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80'
   });
 
@@ -173,7 +174,23 @@ export const CreateOffer = () => {
               <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
               <select
                 value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                onChange={(e) => {
+                  const newCat = e.target.value;
+                  const catItems = getProductsForCategory(newCat, products);
+                  const first = catItems[0];
+                  setFormData({
+                    ...formData,
+                    category: newCat,
+                    ...(first
+                      ? {
+                          productName: first.name,
+                          variety: first.variety || formData.variety,
+                          unit: first.unit || formData.unit,
+                          description: first.description || formData.description
+                        }
+                      : {})
+                  });
+                }}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 {fpo?.productCategories?.map((cat, i) => (
@@ -183,15 +200,59 @@ export const CreateOffer = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Product Name</label>
-              <input
-                type="text"
-                required
-                value={formData.productName}
-                onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                placeholder="e.g. Palmyra Palm Jaggery"
-              />
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Product Name ({formData.category || 'Palm Products'})
+              </label>
+              {(() => {
+                const catProducts = getProductsForCategory(formData.category, products);
+                const isKnown = catProducts.some(p => p.name === formData.productName);
+                return (
+                  <>
+                    <select
+                      required
+                      value={isKnown ? formData.productName : (formData.productName ? '__CUSTOM__' : '')}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '__CUSTOM__') {
+                          setFormData({ ...formData, productName: '' });
+                          return;
+                        }
+                        const matched = catProducts.find(p => p.name === val);
+                        if (matched) {
+                          setFormData({
+                            ...formData,
+                            productName: matched.name,
+                            variety: matched.variety || formData.variety,
+                            unit: matched.unit || 'KG',
+                            description: matched.description || formData.description
+                          });
+                        } else {
+                          setFormData({ ...formData, productName: val });
+                        }
+                      }}
+                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">Select Product...</option>
+                      {catProducts.map((p) => (
+                        <option key={p.name} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">+ Custom Product</option>
+                    </select>
+                    {!isKnown && (
+                      <input
+                        type="text"
+                        required
+                        value={formData.productName}
+                        onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
+                        className="mt-2 w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        placeholder="Enter custom product name"
+                      />
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             <div>

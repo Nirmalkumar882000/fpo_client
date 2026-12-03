@@ -31,7 +31,7 @@ export const Payment = () => {
   }
 
   const isScenarioA = draft.scenario === 'Scenario A' || draft.scenario === 'A';
-  const isWholesale = draft.orderCategory === 'Wholesale B2B' || isWholesaleClient(activeClient);
+  const isWholesale = false;
   const creditSummary = computeClientCreditSummary(activeClient, orders);
   const hasSufficientCredit = creditSummary.availableCredit >= Number(draft.grandTotal || 0);
 

@@ -14,6 +14,7 @@ import {
   initialQcRecords,
   initialClients
 } from '../data/initialData';
+import { buildDefaultPalmCatalogProducts } from '../data/palmProductsCatalog';
 
 export const UNIFIED_STORAGE_KEYS = {
   PRODUCTS: 'vb_platform_products',
@@ -80,8 +81,16 @@ export const unifiedStorageService = {
       localStorage.removeItem('vb_platform_notifications');
     }
 
+    if (!localStorage.getItem('vb_palm_catalog_v1')) {
+      localStorage.setItem('vb_palm_catalog_v1', '1');
+      const currProds = unifiedStorageService.get(UNIFIED_STORAGE_KEYS.PRODUCTS, []);
+      if (!Array.isArray(currProds) || currProds.length === 0) {
+        unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, buildDefaultPalmCatalogProducts());
+      }
+    }
+
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.PRODUCTS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, []);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, buildDefaultPalmCatalogProducts());
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.ORDERS)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.ORDERS, []);

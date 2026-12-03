@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { storageService, STORAGE_KEYS } from '../services/storageService';
 import { initialClients } from '../../shared/data/initialData';
+import { buildDefaultPalmCatalogProducts } from '../../shared/data/palmProductsCatalog';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 import { calculateOrderGstSummary } from '../../shared/utils/gstCalculator';
 import {
@@ -11,7 +12,11 @@ import {
 } from '../../shared/utils/communicationService';
 
 const loadAndHealAgentProducts = () => {
-  const raw = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+  let raw = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+  if (!Array.isArray(raw) || raw.length === 0) {
+    raw = buildDefaultPalmCatalogProducts();
+    storageService.setData(STORAGE_KEYS.PRODUCTS, raw);
+  }
   const res = sanitizeProduceCatalog(raw);
   const healed = Array.isArray(res) ? res : (res?.products || []);
   if (res?.wasModified) {

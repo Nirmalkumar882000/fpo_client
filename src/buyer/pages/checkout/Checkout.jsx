@@ -46,9 +46,9 @@ export const Checkout = () => {
     pincode: activeClient?.pincode || defaultAddr.pincode || '625001'
   });
 
-  const isWholesaleOrder = isWholesaleAccount || isWholesaleClient(activeClient) || wholesaleSavings > 0;
-  const [orderCategory, setOrderCategory] = useState(isWholesaleOrder ? 'Wholesale B2B' : 'Retail / Direct');
-  const [poNumber, setPoNumber] = useState(isWholesaleOrder ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : '');
+  const isWholesaleOrder = false;
+  const [orderCategory, setOrderCategory] = useState('Retail / Direct');
+  const [poNumber, setPoNumber] = useState('');
   const [buyerGstNumber, setBuyerGstNumber] = useState(activeClient?.gstNumber || user?.gstNumber || '');
 
   // Delivery Option: Show ONLY Courier Delivery or Self Pickup
@@ -211,33 +211,21 @@ export const Checkout = () => {
                 <select
                   value={orderCategory}
                   onChange={(e) => setOrderCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 >
-                  <option value="Wholesale B2B">Wholesale B2B Order (GST Tax Invoice & Net-30 Credit Eligible)</option>
-                  <option value="Retail / Direct">Standard Retail / Direct Order</option>
+                  <option value="Retail / Direct">Standard Direct Order</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  {orderCategory === 'Wholesale B2B' ? 'Buyer GSTIN & PO Reference' : 'GSTIN (Optional)'}
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    placeholder="GSTIN"
-                    value={buyerGstNumber}
-                    onChange={(e) => setBuyerGstNumber(e.target.value.toUpperCase())}
-                    className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
-                  />
-                  <input
-                    type="text"
-                    placeholder="PO Number"
-                    value={poNumber}
-                    onChange={(e) => setPoNumber(e.target.value)}
-                    className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
-                  />
-                </div>
+                <label className="block font-semibold text-slate-700 mb-1">GSTIN (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="GSTIN"
+                  value={buyerGstNumber}
+                  onChange={(e) => setBuyerGstNumber(e.target.value.toUpperCase())}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                />
               </div>
             </div>
           </div>

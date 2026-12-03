@@ -62,32 +62,32 @@ export const STAGES = [
   {
     id: 'sourcing',
     label: 'Sourcing',
-    nextLabel: 'Inventory',
-    nextTo: '/agent/inventory',
+    nextLabel: 'QC',
+    nextTo: '/agent/quality-control',
     icon: FileSpreadsheet,
     items: [
       { to: '/agent/offers', label: 'Produce Offers & Neg.', icon: FileSpreadsheet, badgeKey: 'offers', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
     ]
   },
   {
-    id: 'inward',
-    label: 'Inventory',
-    nextLabel: 'QC',
-    nextTo: '/agent/quality-control',
-    icon: Warehouse,
-    items: [
-      { to: '/agent/inventory', label: 'Inventory Matrix', icon: Warehouse, badgeKey: 'stock', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
-    ]
-  },
-  {
     id: 'qc',
     label: 'QC',
-    nextLabel: 'Pricing',
-    nextTo: '/agent/pricing',
+    nextLabel: 'Inventory',
+    nextTo: '/agent/inventory',
     icon: CheckCircle2,
     items: [
       { to: '/agent/quality-control', label: 'Quality Control (QC)', icon: CheckCircle2, badgeKey: 'qc', roles: ['FPO Admin', 'Super Admin', 'QC Staff'] },
       { to: '/agent/complaints', label: 'Quality Complaints', icon: AlertTriangle, badgeKey: 'complaints', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Field Staff'] }
+    ]
+  },
+  {
+    id: 'inward',
+    label: 'Inventory',
+    nextLabel: 'Pricing',
+    nextTo: '/agent/pricing',
+    icon: Warehouse,
+    items: [
+      { to: '/agent/inventory', label: 'Inventory Matrix', icon: Warehouse, badgeKey: 'stock', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
     ]
   },
   {

@@ -292,7 +292,7 @@ export const Cart = () => {
             {/* Quick-Apply Suggested Coupons */}
             {!appliedCoupon && (
               <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Available Wholesale Offers:</span>
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Available Discount Offers:</span>
                 <div className="flex flex-wrap gap-1.5">
                   {availableCoupons.map((c) => (
                     <button
@@ -325,7 +325,7 @@ export const Cart = () => {
 
               {wholesaleSavings > 0 && (
                 <div className="flex justify-between text-indigo-800 font-semibold bg-indigo-50 p-2 rounded-xl border border-indigo-100">
-                  <span>Wholesale B2B Volume Rebate ({activeClient?.businessName || 'B2B'}):</span>
+                  <span>Volume Discount:</span>
                   <span className="font-mono">-₹{wholesaleSavings.toLocaleString()}</span>
                 </div>
               )}

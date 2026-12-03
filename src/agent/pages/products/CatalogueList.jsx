@@ -20,6 +20,7 @@ import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
 import { initialCategories } from '../../../buyer/data/dummyData';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
+import { PALM_PRODUCTS_MASTER, getProductsForCategory } from '../../../shared/data/palmProductsCatalog';
 
 const getProduceThumbnail = (prod) => {
   return resolveProduceImage(prod, prod?.category || '');
@@ -399,11 +400,23 @@ export const CatalogueList = () => {
 
               {/* Price & CRUD Actions Footer */}
               <div className="p-3.5 pt-2.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] text-slate-400 block">Buyer Price</span>
-                  <span className="text-base font-extrabold text-emerald-900 font-mono">
-                    ₹{prod.salesPrice}/{prod.unit}
-                  </span>
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline space-x-2">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">Selling:</span>
+                    <span className="text-sm font-extrabold text-[#0f766e] font-mono">
+                      ₹{prod.salesPrice}/{prod.unit}
+                    </span>
+                    <span className="text-[11px] text-slate-400 line-through font-mono">
+                      MRP ₹{prod.mrp || Math.round(Number(prod.salesPrice || 0) * 1.2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center space-x-2 text-[10px] text-slate-500 font-mono">
+                    <span>Cost: ₹{prod.baseCost ?? prod.supplierPrice ?? prod.purchasePrice ?? 0}/{prod.unit}</span>
+                    <span>•</span>
+                    <span className="text-emerald-700 font-bold">
+                      Margin: ₹{Math.max(0, Number(prod.salesPrice || 0) - Number(prod.baseCost ?? prod.supplierPrice ?? prod.purchasePrice ?? 0))}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center space-x-1">
@@ -529,25 +542,32 @@ export const CatalogueList = () => {
             </div>
           </div>
 
-          {/* Core Details */}
+          {/* Core Details: Category first, then Product Name filtered by Category */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Produce Name *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Organic Country Red Banana (Sevvazhai)"
-                value={formData.name}
-                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
-              />
-            </div>
-
             <div>
               <label className="block font-bold text-slate-700 mb-1">Category *</label>
               <select
                 value={formData.category}
-                onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                onChange={(e) => {
+                  const newCat = e.target.value;
+                  const catItems = getProductsForCategory(newCat, products);
+                  const first = catItems[0];
+                  setFormData(prev => ({
+                    ...prev,
+                    category: newCat,
+                    ...(first
+                      ? {
+                          name: first.name,
+                          variety: first.variety || prev.variety,
+                          unit: first.unit || prev.unit,
+                          baseCost: first.baseCost ?? prev.baseCost,
+                          salesPrice: first.salesPrice ?? prev.salesPrice,
+                          mrp: first.mrp ?? prev.mrp,
+                          description: first.description || prev.description
+                        }
+                      : {})
+                  }));
+                }}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
               >
                 {initialCategories.map(cat => (
@@ -558,6 +578,63 @@ export const CatalogueList = () => {
                 <option value="Coconut & Cold Pressed Oils">Coconut & Cold Pressed Oils</option>
                 <option value="Organic Spices & Herbs">Organic Spices & Herbs</option>
               </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Produce Name ({formData.category || 'Palm Products'}) *
+              </label>
+              {(() => {
+                const catProducts = getProductsForCategory(formData.category, products);
+                const isKnown = catProducts.some(p => p.name === formData.name);
+                return (
+                  <>
+                    <select
+                      required
+                      value={isKnown ? formData.name : (formData.name ? '__CUSTOM__' : '')}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '__CUSTOM__') {
+                          setFormData(prev => ({ ...prev, name: '' }));
+                          return;
+                        }
+                        const matched = catProducts.find(p => p.name === val);
+                        if (matched) {
+                          setFormData(prev => ({
+                            ...prev,
+                            name: matched.name,
+                            variety: matched.variety || prev.variety,
+                            unit: matched.unit || prev.unit,
+                            baseCost: matched.baseCost ?? prev.baseCost,
+                            salesPrice: matched.salesPrice ?? prev.salesPrice,
+                            mrp: matched.mrp ?? prev.mrp,
+                            description: matched.description || prev.description
+                          }));
+                        }
+                      }}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
+                    >
+                      <option value="">Select Product...</option>
+                      {catProducts.map(p => (
+                        <option key={p.name} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">+ Custom Produce Name</option>
+                    </select>
+                    {!isKnown && (
+                      <input
+                        type="text"
+                        required
+                        placeholder="Enter custom product name"
+                        value={formData.name}
+                        onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                        className="mt-2 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-xs"
+                      />
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             <div>
