@@ -77,7 +77,7 @@ export const Header = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#EAF6F0] border-b border-[#C8E4D6] shadow-xs">
+    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-slate-200/80 shadow-xs">
       {/* Top Agricultural Assurance Banner */}
       <div className="bg-[#DFF1E8] text-[#00353E] border-b border-[#C8E4D6] text-[11px] py-1.5 px-4 font-medium flex items-center justify-between">
         <div className="flex items-center space-x-2">

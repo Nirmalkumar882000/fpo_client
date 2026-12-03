@@ -26,8 +26,7 @@ import {
   ClipboardList,
   PackageCheck,
   Receipt,
-  ChevronDown,
-  ChevronRight,
+  ArrowRight,
   Menu,
   X
 } from 'lucide-react';
@@ -39,6 +38,7 @@ export const STAGES = [
     id: 'setup',
     label: 'Setup',
     nextLabel: 'Buyer Demand',
+    nextTo: '/agent/clients',
     icon: Settings,
     items: [
       { to: '/agent/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Accounts Staff', 'Field Staff'] },
@@ -51,6 +51,7 @@ export const STAGES = [
     id: 'demand',
     label: 'Buyer Demand',
     nextLabel: 'Sourcing',
+    nextTo: '/agent/offers',
     icon: Store,
     items: [
       { to: '/agent/clients', label: 'Clients & B2B Buyers', icon: Store, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
@@ -61,6 +62,7 @@ export const STAGES = [
     id: 'sourcing',
     label: 'Sourcing',
     nextLabel: 'Inward',
+    nextTo: '/agent/inventory',
     icon: FileSpreadsheet,
     items: [
       { to: '/agent/offers', label: 'Produce Offers & Neg.', icon: FileSpreadsheet, badgeKey: 'offers', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
@@ -70,6 +72,7 @@ export const STAGES = [
     id: 'inward',
     label: 'Inward',
     nextLabel: 'QC',
+    nextTo: '/agent/quality-control',
     icon: Warehouse,
     items: [
       { to: '/agent/inventory', label: 'Inventory Matrix', icon: Warehouse, badgeKey: 'stock', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
@@ -79,6 +82,7 @@ export const STAGES = [
     id: 'qc',
     label: 'QC',
     nextLabel: 'Packing',
+    nextTo: '/agent/pricing',
     icon: CheckCircle2,
     items: [
       { to: '/agent/quality-control', label: 'Quality Control (QC)', icon: CheckCircle2, badgeKey: 'qc', roles: ['FPO Admin', 'Super Admin', 'QC Staff'] },
@@ -89,6 +93,7 @@ export const STAGES = [
     id: 'packing',
     label: 'Packing',
     nextLabel: 'Sales & Delivery',
+    nextTo: '/agent/orders',
     icon: PackageCheck,
     items: [
       { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
@@ -100,6 +105,7 @@ export const STAGES = [
     id: 'sales',
     label: 'Sales & Delivery',
     nextLabel: 'Billing & Ledgers',
+    nextTo: '/agent/invoices',
     icon: Truck,
     items: [
       { to: '/agent/orders', label: 'Orders Queue', icon: ShoppingCart, badgeKey: 'orders', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Accounts Staff'] },
@@ -111,6 +117,7 @@ export const STAGES = [
     id: 'billing',
     label: 'Billing & Ledgers',
     nextLabel: 'Inventory & Audit',
+    nextTo: '/agent/reports',
     icon: Receipt,
     items: [
       { to: '/agent/invoices', label: 'Tax Invoices & Billing', icon: FileText, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
@@ -122,6 +129,7 @@ export const STAGES = [
     id: 'audit',
     label: 'Inventory & Audit',
     nextLabel: 'Setup',
+    nextTo: '/agent/dashboard',
     icon: ClipboardList,
     items: [
       { to: '/agent/reports', label: 'Audit Reports & BI', icon: BarChart3, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
@@ -152,38 +160,41 @@ export const Sidebar = () => {
   };
 
   const filteredStages = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return STAGES.map(stage => {
-      const roleItems = stage.items.filter(
-        item => isAdmin || !item.roles || item.roles.includes(currentRole)
-      );
-      const matchingItems = q
-        ? roleItems.filter(
-            item =>
-              item.label.toLowerCase().includes(q) ||
-              stage.label.toLowerCase().includes(q)
-          )
-        : roleItems;
-      return { ...stage, items: matchingItems };
-    }).filter(stage => stage.items.length > 0);
-  }, [currentRole, isAdmin, searchQuery]);
+    return STAGES.map(stage => ({
+      ...stage,
+      items: stage.items.filter(item => isAdmin || !item.roles || item.roles.includes(currentRole))
+    })).filter(stage => stage.items.length > 0);
+  }, [currentRole, isAdmin]);
 
-  const activeStageId = useMemo(() => {
-    return (
-      filteredStages.find(s => s.items.some(i => location.pathname.startsWith(i.to)))?.id ||
-      'setup'
-    );
+  const routeStageIndex = useMemo(() => {
+    const idx = filteredStages.findIndex(s => s.items.some(i => location.pathname.startsWith(i.to)));
+    return idx >= 0 ? idx : 0;
   }, [filteredStages, location.pathname]);
 
-  const [openMenus, setOpenMenus] = useState({ [activeStageId]: true });
+  const [activeStageId, setActiveStageId] = useState(filteredStages[routeStageIndex]?.id || 'setup');
 
   useEffect(() => {
-    setOpenMenus(prev => ({ ...prev, [activeStageId]: true }));
-  }, [activeStageId]);
+    if (filteredStages[routeStageIndex]?.id) {
+      setActiveStageId(filteredStages[routeStageIndex].id);
+    }
+  }, [filteredStages, routeStageIndex]);
 
-  const toggleMenu = (id) => {
-    setOpenMenus(prev => ({ ...prev, [id]: !prev[id] }));
-  };
+  const activeStageIdx = Math.max(0, filteredStages.findIndex(s => s.id === activeStageId));
+  const activeStage = filteredStages[activeStageIdx] || filteredStages[0];
+
+  const visibleItems = useMemo(() => {
+    if (!activeStage) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return activeStage.items;
+    return filteredStages.flatMap(s => s.items).filter(i => i.label.toLowerCase().includes(q));
+  }, [activeStage, filteredStages, searchQuery]);
+
+  const initials = (user?.name || 'Dr. Senthilvelan')
+    .split(' ')
+    .map(w => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <>
@@ -191,7 +202,7 @@ export const Sidebar = () => {
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-3.5 left-3.5 z-40 p-2 rounded-xl bg-[#007D6B] text-white shadow-md"
+        className="lg:hidden fixed top-3.5 left-3.5 z-40 p-2 rounded-xl bg-[#042428] text-[#f59e0b] shadow-md"
         aria-label="Open menu"
       >
         <Menu size={20} />
@@ -200,163 +211,193 @@ export const Sidebar = () => {
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-xs"
+          className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Light Green Menu & Submenu Sidebar */}
+      {/* Dual-Rail Dark Teal Sidebar */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-screen w-64 bg-[#EAF6F0] text-[#081E24] border-r border-[#C8E4D6] flex flex-col shadow-sm transition-transform duration-300 select-none ${
+        className={`fixed top-0 left-0 z-50 h-screen flex shadow-xl transition-transform duration-300 select-none ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-[#C8E4D6] bg-[#DFF1E8] shrink-0">
+        {/* Left Icon Rail (64px, #042428) */}
+        <div className="w-16 h-full bg-[#042428] border-r border-[#0d444b]/60 flex flex-col items-center py-3.5 shrink-0">
+          {/* Brand Logo in Amber-Gold Badge */}
           <button
             type="button"
             onClick={() => {
               navigate('/agent/dashboard');
               setMobileOpen(false);
             }}
-            className="flex items-center space-x-2.5 text-left overflow-hidden"
+            className="w-10 h-10 rounded-xl bg-[#f59e0b] text-slate-950 flex items-center justify-center text-lg font-bold shadow-md mb-5 hover:brightness-105 transition"
+            title={fpo?.name || 'Velaan Bay FPO'}
           >
-            <div className="w-9 h-9 rounded-xl bg-[#007D6B] text-white flex items-center justify-center text-lg shadow-xs shrink-0">
-              {fpo?.logo || '🌾'}
-            </div>
-            <div className="leading-tight overflow-hidden">
-              <h1 className="font-heading font-bold text-sm text-[#00353E] truncate">
-                {fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'}
-              </h1>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#007D6B]">
-                Agent Portal
-              </span>
-            </div>
+            {fpo?.logo || '🌾'}
           </button>
+
+          {/* Stage Icon Buttons */}
+          <div className="flex-1 flex flex-col items-center space-y-1.5 overflow-y-auto w-full px-2">
+            {filteredStages.map(stage => {
+              const Icon = stage.icon;
+              const isStageActive = stage.id === activeStage?.id;
+              const stageBadge = stage.items.reduce(
+                (sum, it) => sum + (it.badgeKey ? badges[it.badgeKey] || 0 : 0),
+                0
+              );
+
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveStageId(stage.id);
+                    if (stage.items[0]) navigate(stage.items[0].to);
+                  }}
+                  title={stage.label}
+                  className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-150 ${
+                    isStageActive
+                      ? 'bg-[#f59e0b] text-slate-950 shadow-sm'
+                      : 'text-[#4dd0c0] hover:bg-[#072f34] hover:text-white'
+                  }`}
+                >
+                  <Icon size={18} />
+                  {stageBadge > 0 && !isStageActive && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f59e0b]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-[#00353E] hover:bg-[#C8E4D6]/60"
+            className="lg:hidden mt-2 p-2 rounded-xl text-[#4dd0c0] hover:text-white"
             aria-label="Close menu"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Search Input */}
-        <div className="p-3 border-b border-[#C8E4D6]/70">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#007D6B]" />
+        {/* Expanded Sub-Navigation Panel (240px, #05282d) */}
+        <div className="w-[240px] h-full bg-[#05282d] flex flex-col py-4 px-3 text-slate-200">
+          {/* Header */}
+          <div className="px-2 mb-3.5">
+            <h1 className="font-heading font-bold text-sm text-white truncate">
+              {fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'}
+            </h1>
+            <p className="text-[11px] text-[#4dd0c0]/80 font-medium truncate">
+              Operations Control
+            </p>
+          </div>
+
+          {/* Search Bar */}
+          <div className="relative mb-4">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#4d868e]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search menu..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white border border-[#C8E4D6] text-xs text-[#081E24] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007D6B]"
+              placeholder="Search modules..."
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#083238] border border-[#0d444b] text-xs text-white placeholder:text-[#4d868e] focus:outline-none focus:border-[#f59e0b]/70 transition"
             />
           </div>
-        </div>
 
-        {/* Menu & Submenu List */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1.5">
-          {filteredStages.map(stage => {
-            const StageIcon = stage.icon;
-            const isOpen = searchQuery.trim() ? true : !!openMenus[stage.id];
-            const isStageActive = stage.id === activeStageId;
-            const stageBadgeCount = stage.items.reduce(
-              (sum, it) => sum + (it.badgeKey ? badges[it.badgeKey] || 0 : 0),
-              0
-            );
+          {/* Section Header */}
+          <div className="px-2 mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#f59e0b]">
+              {activeStage?.label}
+            </span>
+            <span className="text-[11px] font-mono text-[#4dd0c0]/70 tabular-nums">
+              {activeStageIdx + 1}/{filteredStages.length}
+            </span>
+          </div>
 
-            return (
-              <div key={stage.id} className="space-y-1">
-                {/* Parent Menu */}
-                <button
-                  type="button"
-                  onClick={() => toggleMenu(stage.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                    isStageActive
-                      ? 'bg-[#D2ECE0] text-[#00353E]'
-                      : 'text-[#081E24]/80 hover:bg-[#DCF0E6]'
-                  }`}
+          {/* Navigation Links */}
+          <nav className="flex-1 overflow-y-auto space-y-1">
+            {visibleItems.map(item => {
+              const Icon = item.icon;
+              const count = item.badgeKey ? badges[item.badgeKey] || 0 : 0;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between transition-all duration-150 text-xs ${
+                      isActive
+                        ? 'bg-[#f59e0b] text-slate-950 font-bold rounded-2xl px-3.5 py-2.5 shadow-sm'
+                        : 'text-slate-200 hover:bg-[#072f34] hover:text-white rounded-xl px-2 py-2 font-medium'
+                    }`
+                  }
                 >
-                  <div className="flex items-center space-x-2.5 overflow-hidden">
-                    <StageIcon size={16} className="text-[#007D6B] shrink-0" />
-                    <span className="truncate font-heading">{stage.label}</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5 shrink-0">
-                    {stageBadgeCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#007D6B] text-white text-[10px] font-mono font-bold">
-                        {stageBadgeCount}
-                      </span>
-                    )}
-                    {isOpen ? (
-                      <ChevronDown size={14} className="text-[#007D6B]" />
-                    ) : (
-                      <ChevronRight size={14} className="text-slate-500" />
-                    )}
-                  </div>
-                </button>
-
-                {/* Submenu Items */}
-                {isOpen && (
-                  <div className="ml-4 pl-2.5 border-l-2 border-[#BCE0CE] space-y-0.5">
-                    {stage.items.map(item => {
-                      const SubIcon = item.icon;
-                      const count = item.badgeKey ? badges[item.badgeKey] || 0 : 0;
-                      return (
-                        <NavLink
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setMobileOpen(false)}
-                          className={({ isActive }) =>
-                            `flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-all ${
-                              isActive
-                                ? 'bg-[#007D6B] text-white font-semibold shadow-xs'
-                                : 'text-[#081E24]/80 hover:bg-[#DCF0E6] hover:text-[#00353E] font-medium'
-                            }`
-                          }
+                  {({ isActive }) => (
+                    <>
+                      <div className="flex items-center space-x-2.5 overflow-hidden">
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                            isActive ? 'bg-slate-950/10 text-slate-950' : 'bg-[#08353b] text-[#2dd4bf]'
+                          }`}
                         >
-                          {({ isActive }) => (
-                            <>
-                              <div className="flex items-center space-x-2 overflow-hidden">
-                                <SubIcon
-                                  size={14}
-                                  className={isActive ? 'text-white shrink-0' : 'text-[#007D6B] shrink-0'}
-                                />
-                                <span className="truncate">{item.label}</span>
-                              </div>
-                              {count > 0 && (
-                                <span
-                                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                                    isActive
-                                      ? 'bg-white text-[#007D6B]'
-                                      : 'bg-[#F5AE39] text-[#081E24]'
-                                  }`}
-                                >
-                                  {count}
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </NavLink>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
+                          <Icon size={14} />
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {count > 0 && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold tabular-nums ${
+                            isActive ? 'bg-slate-950 text-[#f59e0b]' : 'bg-[#f59e0b]/20 text-[#f59e0b]'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </nav>
 
-        {/* Footer Role Pill */}
-        <div className="p-3 border-t border-[#C8E4D6] bg-[#DFF1E8] flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#00353E] truncate">{user?.role || 'FPO Admin'}</span>
-          <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-[#007D6B]">
-            <span className="w-2 h-2 rounded-full bg-[#007D6B]" />
-            <span>LIVE</span>
-          </span>
+          {/* Sidebar Footer: Next Step + User Profile Chip */}
+          <div className="pt-3 mt-2 border-t border-[#0d444b] space-y-2.5">
+            {activeStage?.nextTo && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigate(activeStage.nextTo);
+                  setMobileOpen(false);
+                }}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#083238] border border-[#0d444b] hover:border-[#f59e0b]/60 text-xs transition"
+              >
+                <div className="text-left overflow-hidden">
+                  <span className="text-[10px] uppercase tracking-wider text-[#4dd0c0]/70 block">
+                    Next Stage
+                  </span>
+                  <span className="font-semibold text-white truncate block">
+                    {activeStage.nextLabel}
+                  </span>
+                </div>
+                <ArrowRight size={14} className="text-[#f59e0b] shrink-0" />
+              </button>
+            )}
+
+            <div className="flex items-center space-x-2.5 px-2 py-1">
+              <div className="w-8 h-8 rounded-full bg-[#0f766e] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                {initials}
+              </div>
+              <div className="leading-tight overflow-hidden">
+                <p className="text-xs font-semibold text-white truncate">
+                  {user?.name || 'Dr. K. Senthilvelan'}
+                </p>
+                <p className="text-[10px] text-[#4dd0c0]/80 truncate">
+                  {currentRole}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </aside>
     </>

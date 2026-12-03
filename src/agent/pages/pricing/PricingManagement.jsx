@@ -7,7 +7,8 @@ import {
   HelpCircle,
   Save,
   Eye,
-  ArrowRight
+  ArrowRight,
+  IndianRupee
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
@@ -171,9 +172,10 @@ export const PricingManagement = () => {
       render: (row) => (
         <button
           onClick={() => handleOpenPricingModal(row)}
-          className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
+          className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
         >
-          Update Price (F06/F20)
+          <IndianRupee size={13} />
+          <span>Update Price</span>
         </button>
       )
     }

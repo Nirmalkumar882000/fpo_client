@@ -47,10 +47,10 @@ export const ProductCard = ({ product, onQuickView }) => {
   const { price, mrp, savings, discountPercent } = computeProducePricing(product);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#C8E4D6] overflow-hidden shadow-xs hover:shadow-md hover:border-[#007D6B]/50 transition-all duration-300 flex flex-col justify-between group hover:-translate-y-0.5 relative">
+    <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md hover:border-[#0f766e]/40 transition-all duration-300 flex flex-col justify-between group hover:-translate-y-0.5 relative">
       <div>
         {/* Image & Badges Container */}
-        <div className="relative h-48 bg-[#F2F9F6] overflow-hidden">
+        <div className="relative h-48 bg-[#f4f8f7] overflow-hidden">
           <Link to={`/buyer/product/${product.id}`} className="block w-full h-full">
             <img
               src={displayImage}

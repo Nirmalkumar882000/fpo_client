@@ -165,7 +165,7 @@ export const OrdersList = () => {
       render: (row) => (
         <div className="text-xs">
           {row.items?.map((item, idx) => (
-            <div key={idx} className="font-medium text-slate-800">
+            <div key={idx} className="font-medium text-slate-800 truncate max-w-[190px]" title={`${item.quantity} ${item.unit} × ${item.productName}`}>
               {item.quantity} {item.unit} × {item.productName}
             </div>
           ))}
@@ -278,7 +278,7 @@ export const OrdersList = () => {
             </span>
 
             {!isPickup && row.orderStatus !== 'Cancelled' && (
-              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5 min-w-[185px]">
                 <a
                   href={`tel:${sellerPhone.replace(/\s+/g, '')}`}
                   className="inline-flex items-center space-x-1 px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded text-[10px] font-bold transition"
@@ -338,19 +338,41 @@ export const OrdersList = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const win = window.open('', '_blank', 'width=520,height=420');
+                    const win = window.open('', '_blank', 'width=680,height=560');
                     if (!win) return;
+                    const bName = row.buyer?.name || row.buyerName || 'Valued Buyer';
+                    const bPhone = row.buyer?.phone || row.buyerPhone || 'N/A';
+                    const bAddr = [row.buyer?.address || row.deliveryAddress, row.buyer?.district, row.buyer?.pincode].filter(Boolean).join(', ') || 'Address on file';
+                    const itemsSummary = (row.items || []).map(i => `${i.quantity} ${i.unit} × ${i.productName}`).join(', ');
                     win.document.write(`
-                      <html><head><title>Courier Address Label - ${row.id}</title>
-                      <style>body{font-family:sans-serif;padding:24px;color:#0f172a} .box{border:2px dashed #334155;padding:20px;border-radius:12px} h2{margin:0 0 8px 0;font-size:18px} p{margin:4px 0;font-size:14px} .tag{display:inline-block;background:#e2e8f0;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:bold;margin-bottom:10px}</style>
-                      </head><body><div class="box">
-                        <div class="tag">${modeText} • ${row.id}</div>
-                        <h2>TO: ${row.buyerName || 'Buyer'}</h2>
-                        <p><strong>Phone:</strong> ${row.buyerPhone || 'N/A'}</p>
-                        <p><strong>Address:</strong> ${row.deliveryAddress || 'N/A'}</p>
-                        <hr style="margin:14px 0;border:none;border-top:1px solid #cbd5e1" />
-                        <p style="font-size:12px;color:#475569"><strong>From:</strong> ${fpo?.name || 'Velaan Bay FPO'}</p>
-                      </div><script>window.print();</script></body></html>
+                      <html><head><title>Courier Shipping Label - ${row.id}</title>
+                      <style>
+                        @page { size: A5 landscape; margin: 12mm; }
+                        body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#0f172a;margin:0}
+                        .label{border:2px solid #0f766e;border-radius:14px;padding:24px;max-width:560px;margin:0 auto}
+                        .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:2px dashed #cbd5e1;padding-bottom:12px;margin-bottom:16px}
+                        .tag{background:#0f766e;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700}
+                        .ord{font-family:monospace;font-size:14px;font-weight:700;color:#0f172a}
+                        h2{margin:0 0 6px 0;font-size:20px;color:#042428}
+                        p{margin:4px 0;font-size:14px;line-height:1.45}
+                        .meta{margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569}
+                      </style></head><body>
+                        <div class="label">
+                          <div class="hdr">
+                            <span class="tag">${modeText}</span>
+                            <span class="ord">${row.id} • ${formatDate(row.orderDate || row.createdAt)}</span>
+                          </div>
+                          <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#0f766e;font-weight:700;margin-bottom:4px">Deliver To:</p>
+                          <h2>${bName}</h2>
+                          <p><strong>Phone:</strong> ${bPhone}</p>
+                          <p><strong>Address:</strong> ${bAddr}</p>
+                          <div class="meta">
+                            <p><strong>Items:</strong> ${itemsSummary || 'Farm Produce'}</p>
+                            <p><strong>From:</strong> ${fpo?.name || 'Velaan Bay FPO'} ${fpo?.phone ? `(${fpo.phone})` : ''}</p>
+                          </div>
+                        </div>
+                        <script>window.onload = () => window.print();</script>
+                      </body></html>
                     `);
                     win.document.close();
                   }}
