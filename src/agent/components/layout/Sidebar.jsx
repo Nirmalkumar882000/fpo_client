@@ -27,6 +27,8 @@ import {
   PackageCheck,
   Receipt,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Menu,
   X
 } from 'lucide-react';
@@ -138,7 +140,7 @@ export const STAGES = [
   }
 ];
 
-export const Sidebar = () => {
+export const Sidebar = ({ isCollapsed = false, setIsCollapsed }) => {
   const { user } = useAuth();
   const { fpo, offers = [], orders = [], complaints = [], stockRequests = [], wholesaleRfqs = [] } = useApp();
   const location = useLocation();
@@ -253,6 +255,7 @@ export const Sidebar = () => {
                   type="button"
                   onClick={() => {
                     setActiveStageId(stage.id);
+                    if (isCollapsed && setIsCollapsed) setIsCollapsed(false);
                     if (stage.items[0]) navigate(stage.items[0].to);
                   }}
                   title={stage.label}
@@ -271,6 +274,17 @@ export const Sidebar = () => {
             })}
           </div>
 
+          {isCollapsed && setIsCollapsed && (
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(false)}
+              className="hidden lg:flex mt-2 w-8 h-8 rounded-lg items-center justify-center bg-[#083238] text-[#f59e0b] hover:bg-[#0d444b] transition"
+              title="Expand Menu Panel"
+            >
+              <ChevronRight size={15} />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
@@ -282,15 +296,28 @@ export const Sidebar = () => {
         </div>
 
         {/* Expanded Sub-Navigation Panel (240px, #05282d) */}
-        <div className="w-[240px] h-full bg-[#05282d] flex flex-col py-4 px-3 text-slate-200">
+        {(!isCollapsed || mobileOpen) && (
+        <div className="w-[240px] h-full bg-[#05282d] flex flex-col py-4 px-3 text-slate-200 transition-all duration-300">
           {/* Header */}
-          <div className="px-2 mb-3.5">
-            <h1 className="font-heading font-bold text-[13px] leading-snug text-white">
-              {fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'}
-            </h1>
-            <p className="text-[11px] text-[#4dd0c0]/80 font-medium mt-0.5">
-              Operations Control
-            </p>
+          <div className="px-2 mb-3.5 flex items-start justify-between gap-1.5">
+            <div className="min-w-0">
+              <h1 className="font-heading font-bold text-[13px] leading-snug text-white">
+                {fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'}
+              </h1>
+              <p className="text-[11px] text-[#4dd0c0]/80 font-medium mt-0.5">
+                Operations Control
+              </p>
+            </div>
+            {setIsCollapsed && (
+              <button
+                type="button"
+                onClick={() => setIsCollapsed(true)}
+                className="hidden lg:flex p-1 rounded-lg text-[#4dd0c0] hover:text-white hover:bg-[#083238] transition shrink-0"
+                title="Collapse Menu Panel"
+              >
+                <ChevronLeft size={15} />
+              </button>
+            )}
           </div>
 
           {/* Search Bar */}
@@ -399,6 +426,7 @@ export const Sidebar = () => {
             </div>
           </div>
         </div>
+        )}
       </aside>
     </>
   );

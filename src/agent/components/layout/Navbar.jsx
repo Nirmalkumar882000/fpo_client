@@ -88,7 +88,9 @@ export const Navbar = ({ isCollapsed }) => {
 
   return (
     <header
-      className="fixed top-0 right-0 z-20 h-16 bg-white/80 backdrop-blur border-b border-slate-200/80 transition-all duration-300 flex items-center justify-between px-4 sm:px-6 left-0 lg:left-[304px]"
+      className={`fixed top-0 right-0 z-20 h-16 bg-white/80 backdrop-blur border-b border-slate-200/80 transition-all duration-300 flex items-center justify-between px-4 sm:px-6 left-0 ${
+        isCollapsed ? 'lg:left-16' : 'lg:left-[304px]'
+      }`}
     >
       {/* Global Search Bar */}
       <form onSubmit={handleSearch} className="relative w-72 md:w-96">
