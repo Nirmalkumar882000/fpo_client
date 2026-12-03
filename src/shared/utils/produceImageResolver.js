@@ -145,7 +145,7 @@ export const computeProducePricing = (product) => {
  */
 export const sanitizeProduceCatalog = (productsList = []) => {
   if (!Array.isArray(productsList) || productsList.length === 0) {
-    return [];
+    return { products: [], wasModified: false };
   }
 
   let wasModified = false;

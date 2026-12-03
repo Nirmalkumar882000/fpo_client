@@ -20,7 +20,7 @@ export const CartProvider = ({ children }) => {
 
   const [liveDiscounts, setLiveDiscounts] = useState(() => {
     const stored = buyerStorageService.getData(BUYER_STORAGE_KEYS.DISCOUNTS);
-    return Array.isArray(stored) && stored.length > 0 ? stored : AVAILABLE_COUPONS;
+    return Array.isArray(stored) ? stored : [];
   });
 
   useEffect(() => {

@@ -12,8 +12,9 @@ import {
 
 const loadAndHealAgentProducts = () => {
   const raw = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-  const { products: healed, wasModified } = sanitizeProduceCatalog(raw);
-  if (wasModified) {
+  const res = sanitizeProduceCatalog(raw);
+  const healed = Array.isArray(res) ? res : (res?.products || []);
+  if (res?.wasModified) {
     storageService.setData(STORAGE_KEYS.PRODUCTS, healed);
   }
   return healed;
@@ -99,7 +100,7 @@ export const AppProvider = ({ children }) => {
   // State variables for all entities
   const [fpo, setFpo] = useState(() => storageService.getData(STORAGE_KEYS.FPO));
   const [suppliers, setSuppliers] = useState(() => storageService.getData(STORAGE_KEYS.SUPPLIERS) || []);
-  const [clients, setClients] = useState(() => storageService.getData(STORAGE_KEYS.CLIENTS) || initialClients);
+  const [clients, setClients] = useState(() => storageService.getData(STORAGE_KEYS.CLIENTS) || []);
   const [offers, setOffers] = useState(() => storageService.getData(STORAGE_KEYS.OFFERS) || []);
   const [qcRecords, setQcRecords] = useState(() => storageService.getData(STORAGE_KEYS.QC) || []);
   const [inventory, setInventory] = useState(() => storageService.getData(STORAGE_KEYS.INVENTORY) || []);
@@ -119,15 +120,7 @@ export const AppProvider = ({ children }) => {
   const [wholesaleRfqs, setWholesaleRfqs] = useState(() => storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
   const [discounts, setDiscounts] = useState(() => {
     const existing = storageService.getData(STORAGE_KEYS.DISCOUNTS);
-    if (Array.isArray(existing) && existing.length > 0) return existing;
-    const defaults = [
-      { id: 'DISC-01', code: 'FARMDIRECT10', description: '10% Instant Discount on Farm Fresh Produce', type: 'PERCENT', value: 10, maxDiscount: 500, minOrder: 0, scope: 'All Buyers', isActive: true, expiryDate: '2026-12-31' },
-      { id: 'DISC-02', code: 'VELAAN100', description: 'Flat ₹100 OFF on Orders Above ₹1,000', type: 'FLAT', value: 100, maxDiscount: 100, minOrder: 1000, scope: 'All Buyers', isActive: true, expiryDate: '2026-12-31' },
-      { id: 'DISC-03', code: 'PALMYRA20', description: '20% Special Discount on Palmyra Heritage', type: 'PERCENT', value: 20, maxDiscount: 1000, minOrder: 500, scope: 'Category: Palmyra Products', isActive: true, expiryDate: '2026-12-31' },
-      { id: 'DISC-04', code: 'WHOLESALE5', description: '5% Extra B2B Wholesale Bulk Discount', type: 'PERCENT', value: 5, maxDiscount: 2500, minOrder: 2500, scope: 'Wholesale B2B Only', isActive: true, expiryDate: '2026-12-31' }
-    ];
-    storageService.setData(STORAGE_KEYS.DISCOUNTS, defaults);
-    return defaults;
+    return Array.isArray(existing) ? existing : [];
   });
 
   // Toast notification state
@@ -151,7 +144,7 @@ export const AppProvider = ({ children }) => {
     const rawOrders = storageService.getData(STORAGE_KEYS.ORDERS) || [];
     setFpo(storageService.getData(STORAGE_KEYS.FPO));
     setSuppliers(storageService.getData(STORAGE_KEYS.SUPPLIERS) || []);
-    setClients(storageService.getData(STORAGE_KEYS.CLIENTS) || initialClients);
+    setClients(storageService.getData(STORAGE_KEYS.CLIENTS) || []);
     setOffers(storageService.getData(STORAGE_KEYS.OFFERS) || []);
     setQcRecords(storageService.getData(STORAGE_KEYS.QC) || []);
     setInventory(storageService.getData(STORAGE_KEYS.INVENTORY) || []);

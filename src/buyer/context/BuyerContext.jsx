@@ -7,8 +7,9 @@ import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver'
 
 const loadAndHealBuyerProducts = () => {
   const raw = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
-  const { products: healed, wasModified } = sanitizeProduceCatalog(raw);
-  if (wasModified) {
+  const res = sanitizeProduceCatalog(raw);
+  const healed = Array.isArray(res) ? res : (res?.products || []);
+  if (res?.wasModified) {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, healed);
   }
   return healed.filter(p => p.status === 'Published');
@@ -18,7 +19,7 @@ const BuyerContext = createContext(null);
 
 export const BuyerProvider = ({ children }) => {
   const [fpo, setFpo] = useState(() => unifiedStorageService.get('vb_platform_profile') || unifiedStorageService.get('vb_platform_fpo') || initialFpoProfile);
-  const [clients, setClients] = useState(() => unifiedStorageService.get('vb_platform_clients') || initialClients);
+  const [clients, setClients] = useState(() => unifiedStorageService.get('vb_platform_clients') || []);
   const [activeClientId, setActiveClientId] = useState(() => {
     const authBuyer = buyerStorageService.getData(BUYER_STORAGE_KEYS.AUTH)?.user;
     return authBuyer?.id || 'CLI-001';
@@ -35,11 +36,11 @@ export const BuyerProvider = ({ children }) => {
   const [notifications, setNotifications] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
   const [lastImportInfo, setLastImportInfo] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
 
-  const activeClient = clients.find(c => c.id === activeClientId) || clients[0] || initialClients[0];
+  const activeClient = clients.find(c => c.id === activeClientId) || clients[0] || null;
 
   const reloadBuyerData = () => {
     setFpo(unifiedStorageService.get('vb_platform_profile') || unifiedStorageService.get('vb_platform_fpo') || initialFpoProfile);
-    setClients(unifiedStorageService.get('vb_platform_clients') || initialClients);
+    setClients(unifiedStorageService.get('vb_platform_clients') || []);
     setProducts(loadAndHealBuyerProducts());
     setOrders(buyerStorageService.getData(BUYER_STORAGE_KEYS.ORDERS) || []);
     setWishlist(buyerStorageService.getData(BUYER_STORAGE_KEYS.WISHLIST) || []);
@@ -266,7 +267,7 @@ export const BuyerProvider = ({ children }) => {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, [orderNotif, ...currentNotifs].slice(0, 100));
 
     // Sync client stats & wholesale credit balance
-    const storedClients = unifiedStorageService.get('vb_platform_clients') || initialClients;
+    const storedClients = unifiedStorageService.get('vb_platform_clients') || [];
     const targetClientId = newOrder.buyer?.clientId || activeClient?.id;
     const updatedClients = storedClients.map(c => {
       if (c.id !== targetClientId) return c;

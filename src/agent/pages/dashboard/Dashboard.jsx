@@ -36,7 +36,7 @@ import { useApp } from '../../context/AppContext';
 import { StatCard } from '../../components/common/StatCard';
 
 export const Dashboard = () => {
-  const { suppliers, products, offers, qcRecords, inventory, orders, complaints, ledgers } = useApp();
+  const { suppliers = [], products = [], offers = [], qcRecords = [], inventory = [], orders = [], complaints = [], ledgers = {} } = useApp();
   const navigate = useNavigate();
 
   // Dynamic calculations from LocalStorage

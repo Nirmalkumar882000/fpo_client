@@ -89,15 +89,16 @@ class BuyerStorageService {
   resetBuyerDemoData() {
     try {
       localStorage.setItem(BUYER_STORAGE_KEYS.USERS, JSON.stringify([initialBuyerUser]));
-      localStorage.setItem(BUYER_STORAGE_KEYS.PRODUCTS, JSON.stringify(initialProducts));
+      localStorage.setItem(BUYER_STORAGE_KEYS.PRODUCTS, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.CART, JSON.stringify([]));
-      localStorage.setItem(BUYER_STORAGE_KEYS.ORDERS, JSON.stringify(initialBuyerOrders));
+      localStorage.setItem(BUYER_STORAGE_KEYS.ORDERS, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.ADDRESSES, JSON.stringify(initialBuyerUser.addresses));
       localStorage.setItem(BUYER_STORAGE_KEYS.WISHLIST, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.COMPLAINTS, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.INVOICES, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([]));
       localStorage.setItem(BUYER_STORAGE_KEYS.WHOLESALE_RFQS, JSON.stringify([]));
+      localStorage.setItem(BUYER_STORAGE_KEYS.DISCOUNTS, JSON.stringify([]));
 
       // Default auth
       localStorage.setItem(BUYER_STORAGE_KEYS.AUTH, JSON.stringify({

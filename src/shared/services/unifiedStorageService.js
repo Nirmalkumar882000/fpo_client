@@ -62,19 +62,35 @@ export const unifiedStorageService = {
     }
   },
 
-  // Initialize all databases with demo seeds if not present
+  // Initialize clean empty transactional stores (keeping FPO profile, settings & auth accounts)
   initialize: () => {
+    if (!localStorage.getItem('vb_clean_data_v1')) {
+      localStorage.setItem('vb_clean_data_v1', '1');
+      Object.values(UNIFIED_STORAGE_KEYS).forEach(k => {
+        if (k !== UNIFIED_STORAGE_KEYS.PROFILE && k !== UNIFIED_STORAGE_KEYS.DECISIONS && k !== UNIFIED_STORAGE_KEYS.BUYER_AUTH && k !== UNIFIED_STORAGE_KEYS.AGENT_AUTH) {
+          localStorage.removeItem(k);
+        }
+      });
+      localStorage.removeItem('vb_platform_qc');
+      localStorage.removeItem('vb_platform_deliveries');
+      localStorage.removeItem('vb_platform_ledgers');
+      localStorage.removeItem('vb_platform_discounts');
+      localStorage.removeItem('vb_platform_stock_requests');
+      localStorage.removeItem('vb_platform_wholesale_rfqs');
+      localStorage.removeItem('vb_platform_notifications');
+    }
+
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.PRODUCTS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, initialProducts);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.ORDERS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.ORDERS, initialOrders);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.ORDERS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.SUPPLIERS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.SUPPLIERS, initialSuppliers);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.SUPPLIERS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.CLIENTS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CLIENTS, initialClients);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CLIENTS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.PROFILE)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PROFILE, initialFpoProfile);
@@ -83,58 +99,25 @@ export const unifiedStorageService = {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.DECISIONS, initialDecisions);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.OFFERS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.OFFERS, initialOffers);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.OFFERS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.QC_RECORDS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.QC_RECORDS, initialQcRecords);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.QC_RECORDS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.INVENTORY)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.INVENTORY, initialInventory);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.INVENTORY, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.CHALLANS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CHALLANS, [
-        {
-          id: "DC-VB-2026-0042",
-          orderId: "VB-ORD-9022",
-          date: "2026-11-24",
-          vehicleNo: "TN 38 BS 9104",
-          driverName: "K. Rangarajan",
-          driverPhone: "+91 97890 44102",
-          items: [{ name: "Pollachi GI Sweet Tender Coconut (Chowghat Orange)", quantity: 50, unit: "Piece" }],
-          status: "Delivered"
-        }
-      ]);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CHALLANS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.INVOICES)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.INVOICES, [
-        {
-          id: "INV-VB-2026-0038",
-          orderId: "VB-ORD-9022",
-          date: "2026-11-24",
-          buyerName: "Coimbatore Organic Co-operative",
-          subtotal: 2500,
-          gstAmount: 125,
-          deliveryFee: 250,
-          totalAmount: 2875,
-          status: "Paid"
-        }
-      ]);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.INVOICES, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.COMPLAINTS)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.COMPLAINTS, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.LEDGER)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.LEDGER, [
-        {
-          id: "TXN-8810",
-          date: "2026-11-24",
-          type: "FPO Commission Realized",
-          scenario: "A",
-          amount: 2000,
-          orderId: "VB-ORD-9021",
-          status: "Settled"
-        }
-      ]);
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.LEDGER, []);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.CART)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CART, []);
@@ -158,19 +141,101 @@ export const unifiedStorageService = {
     }
   },
 
-  // Reset entire platform back to default demo state
-  resetAll: () => {
-    Object.values(UNIFIED_STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
-    localStorage.removeItem('vb_platform_qc');
-    localStorage.removeItem('vb_platform_deliveries');
-    localStorage.removeItem('vb_platform_ledgers');
-    localStorage.removeItem('vb_platform_users');
-    localStorage.removeItem('vb_platform_agent_users');
-    localStorage.removeItem('vb_platform_buyer_users');
-    unifiedStorageService.initialize();
+  // Seed full demo dataset across Agent & Buyer portals on demand
+  seedDemoData: () => {
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, initialProducts);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.ORDERS, initialOrders);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.SUPPLIERS, initialSuppliers);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CLIENTS, initialClients);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PROFILE, initialFpoProfile);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.DECISIONS, initialDecisions);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.OFFERS, initialOffers);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.QC_RECORDS, initialQcRecords);
+    localStorage.setItem('vb_platform_qc', JSON.stringify(initialQcRecords));
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.INVENTORY, initialInventory);
+    const sampleChallans = [
+      {
+        id: 'DC-VB-2026-0042',
+        orderId: 'VB-ORD-9022',
+        date: '2026-11-24',
+        vehicleNo: 'TN 38 BS 9104',
+        driverName: 'K. Rangarajan',
+        driverPhone: '+91 97890 44102',
+        items: [{ name: 'Pollachi GI Sweet Tender Coconut (Chowghat Orange)', quantity: 50, unit: 'Piece' }],
+        status: 'Delivered'
+      }
+    ];
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CHALLANS, sampleChallans);
+    localStorage.setItem('vb_platform_deliveries', JSON.stringify(sampleChallans));
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.INVOICES, [
+      {
+        id: 'INV-VB-2026-0038',
+        orderId: 'VB-ORD-9022',
+        date: '2026-11-24',
+        buyerName: 'Coimbatore Organic Co-operative',
+        subtotal: 2500,
+        gstAmount: 125,
+        deliveryFee: 250,
+        totalAmount: 2875,
+        status: 'Paid'
+      }
+    ]);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.COMPLAINTS, []);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.LEDGER, [
+      {
+        id: 'TXN-8810',
+        date: '2026-11-24',
+        type: 'FPO Commission Realized',
+        scenario: 'A',
+        amount: 2000,
+        orderId: 'VB-ORD-9021',
+        status: 'Settled'
+      }
+    ]);
+    localStorage.setItem('vb_platform_discounts', JSON.stringify([
+      { id: 'DISC-01', code: 'FARMDIRECT10', description: '10% Instant Discount on Farm Fresh Produce', type: 'PERCENT', value: 10, maxDiscount: 500, minOrder: 0, scope: 'All Buyers', isActive: true, expiryDate: '2026-12-31' },
+      { id: 'DISC-02', code: 'VELAAN100', description: 'Flat ₹100 OFF on Orders Above ₹1,000', type: 'FLAT', value: 100, maxDiscount: 100, minOrder: 1000, scope: 'All Buyers', isActive: true, expiryDate: '2026-12-31' },
+      { id: 'DISC-03', code: 'PALMYRA20', description: '20% Special Discount on Palmyra Heritage', type: 'PERCENT', value: 20, maxDiscount: 1000, minOrder: 500, scope: 'Category: Palmyra Products', isActive: true, expiryDate: '2026-12-31' },
+      { id: 'DISC-04', code: 'WHOLESALE5', description: '5% Extra B2B Wholesale Bulk Discount', type: 'PERCENT', value: 5, maxDiscount: 2500, minOrder: 2500, scope: 'Wholesale B2B Only', isActive: true, expiryDate: '2026-12-31' }
+    ]));
     window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME, { detail: { key: 'ALL' } }));
     window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key: 'ALL' } }));
     window.dispatchEvent(new CustomEvent('velaan_buyer_storage_update', { detail: { key: 'ALL' } }));
     window.dispatchEvent(new Event('storage'));
+  },
+
+  // Clear all transactional dummy/demo data back to clean empty state
+  clearAllData: () => {
+    [
+      UNIFIED_STORAGE_KEYS.PRODUCTS,
+      UNIFIED_STORAGE_KEYS.ORDERS,
+      UNIFIED_STORAGE_KEYS.SUPPLIERS,
+      UNIFIED_STORAGE_KEYS.CLIENTS,
+      UNIFIED_STORAGE_KEYS.OFFERS,
+      UNIFIED_STORAGE_KEYS.QC_RECORDS,
+      UNIFIED_STORAGE_KEYS.INVENTORY,
+      UNIFIED_STORAGE_KEYS.CHALLANS,
+      UNIFIED_STORAGE_KEYS.INVOICES,
+      UNIFIED_STORAGE_KEYS.COMPLAINTS,
+      UNIFIED_STORAGE_KEYS.LEDGER,
+      UNIFIED_STORAGE_KEYS.CART,
+      UNIFIED_STORAGE_KEYS.WISHLIST
+    ].forEach(k => unifiedStorageService.set(k, []));
+    localStorage.setItem('vb_platform_qc', JSON.stringify([]));
+    localStorage.setItem('vb_platform_deliveries', JSON.stringify([]));
+    localStorage.setItem('vb_platform_ledgers', JSON.stringify({ supplierLedger: [], fpoCommissionLedger: [] }));
+    localStorage.setItem('vb_platform_discounts', JSON.stringify([]));
+    localStorage.setItem('vb_platform_stock_requests', JSON.stringify([]));
+    localStorage.setItem('vb_platform_wholesale_rfqs', JSON.stringify([]));
+    localStorage.setItem('vb_platform_notifications', JSON.stringify([]));
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME, { detail: { key: 'ALL' } }));
+    window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key: 'ALL' } }));
+    window.dispatchEvent(new CustomEvent('velaan_buyer_storage_update', { detail: { key: 'ALL' } }));
+    window.dispatchEvent(new Event('storage'));
+  },
+
+  // Reset entire platform back to default state (clean)
+  resetAll: () => {
+    unifiedStorageService.clearAllData();
   }
 };

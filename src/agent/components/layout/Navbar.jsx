@@ -412,15 +412,27 @@ export const Navbar = ({ isCollapsed }) => {
               </button>
               <button
                 onClick={() => {
-                  if (window.confirm('Reset all demo data across Agent & Buyer portals?')) {
-                    unifiedStorageService.resetAll();
+                  if (window.confirm('Load demo products, suppliers, offers, inventory, coupons, and orders across Agent & Buyer portals?')) {
+                    unifiedStorageService.seedDemoData();
                     window.location.reload();
                   }
                 }}
-                className="w-full text-left px-4 py-1.5 text-[11px] text-amber-700 hover:bg-amber-50 flex items-center space-x-2"
+                className="w-full text-left px-4 py-1.5 text-[11px] text-[#0f766e] hover:bg-emerald-50 flex items-center space-x-2 font-semibold"
               >
                 <RefreshCw size={12} />
-                <span>Reset Demo Data</span>
+                <span>Add Demo Data</span>
+              </button>
+              <button
+                onClick={() => {
+                  if (window.confirm('Remove all transactional data across Agent & Buyer portals and reset to empty state?')) {
+                    unifiedStorageService.clearAllData();
+                    window.location.reload();
+                  }
+                }}
+                className="w-full text-left px-4 py-1.5 text-[11px] text-amber-700 hover:bg-amber-50 flex items-center space-x-2 font-semibold"
+              >
+                <AlertTriangle size={12} />
+                <span>Remove All Data</span>
               </button>
               <div className="border-t border-slate-100 my-1" />
               <button
