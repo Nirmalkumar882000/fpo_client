@@ -144,7 +144,7 @@ export const Checkout = () => {
         {/* Left: Address & Delivery Mode */}
         <div className="lg:col-span-2 space-y-6">
           {/* Recipient Details Card */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
               <MapPin size={16} className="text-emerald-700" />
               <span>Step 1: Recipient & Delivery Address</span>
@@ -231,7 +231,7 @@ export const Checkout = () => {
           </div>
 
           {/* Delivery Option Selection (Flow F08 & Decision D10) */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
               <Truck size={16} className="text-emerald-700" />
               <span>Step 2: Choose Delivery Mode (Decision D10)</span>
@@ -240,7 +240,7 @@ export const Checkout = () => {
             <div className="space-y-3">
               {/* Option 1: Courier Delivery */}
               <label
-                className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between ${
+                className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between gap-3 ${
                   deliveryOption === 'Courier Delivery'
                     ? 'border-emerald-600 bg-emerald-50/50'
                     : 'border-slate-200 hover:border-slate-300'
@@ -269,7 +269,7 @@ export const Checkout = () => {
 
               {/* Option 2: Self Pickup (DECISION D10: ZERO CHARGES) */}
               <label
-                className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between ${
+                className={`p-4 rounded-2xl border-2 cursor-pointer transition flex items-start justify-between gap-3 ${
                   deliveryOption === 'Buyer Pickup from Supplier Site'
                     ? 'border-emerald-600 bg-emerald-50/50'
                     : 'border-slate-200 hover:border-slate-300'

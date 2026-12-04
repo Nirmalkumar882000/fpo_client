@@ -80,8 +80,8 @@ export const FpoProfile = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">FPO Profile & Organization Setup</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">FPO Profile & Organization Setup</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flow F01
             </span>
@@ -140,7 +140,7 @@ export const FpoProfile = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Brand Logo / Emoji</label>
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   name="logo"
@@ -148,7 +148,7 @@ export const FpoProfile = () => {
                   onChange={handleChange}
                   className="w-16 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center text-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
-                <div className="flex space-x-1">
+                <div className="flex flex-wrap gap-1">
                   {['🌾', '🌴', '🥥', '🌿', '🚜', '🍯'].map(emoji => (
                     <button
                       type="button"
@@ -297,7 +297,7 @@ export const FpoProfile = () => {
           </div>
 
           {/* QR Preview */}
-          <div className="flex items-center space-x-4 p-4 bg-emerald-50/60 rounded-xl border border-emerald-100">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 bg-emerald-50/60 rounded-xl border border-emerald-100">
             <img
               src={formData.agentQrCode}
               alt="Agent QR Preview"
@@ -330,7 +330,7 @@ export const FpoProfile = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {fpo?.giTagConfigurations?.map((gi, idx) => (
-              <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-start justify-between">
+              <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-slate-800 text-xs">{gi.name}</span>

@@ -260,7 +260,7 @@ export const WholesaleOrders = () => {
                 </option>
               ))}
             </select>
-            <div className="flex items-center justify-between gap-4 pt-1 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono">
               <span>GSTIN: {activeClient?.gstNumber || 'N/A'}</span>
               <span className="text-emerald-300 font-bold">
                 Avail. Credit: ₹{creditSummary.availableCredit.toLocaleString('en-IN')}
@@ -285,8 +285,8 @@ export const WholesaleOrders = () => {
       {/* Main Bulk Builder */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left: Multi-line Wholesale Produce Selector */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="lg:col-span-2 bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <h2 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center space-x-2">
               <Layers size={16} className="text-emerald-700" />
               <span>1. Build Wholesale Manifest (Multi-SKU Bulk Lot)</span>
@@ -303,8 +303,8 @@ export const WholesaleOrders = () => {
 
           <div className="space-y-3">
             {enrichedLines.map((line, idx) => (
-              <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-end text-xs">
-                <div className="sm:col-span-5">
+              <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs">
+                <div className="md:col-span-5">
                   <label className="block font-semibold text-slate-600 mb-1">Produce Item</label>
                   <select
                     value={line.product.id}

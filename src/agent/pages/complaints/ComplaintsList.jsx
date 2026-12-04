@@ -209,8 +209,8 @@ export const ComplaintsList = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Quality Complaints & Tag Governance</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quality Complaints & Tag Governance</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F15 & F25
             </span>
@@ -247,7 +247,7 @@ export const ComplaintsList = () => {
       >
         <form onSubmit={handleSaveResolution} className="space-y-4">
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-1">
               <span className="text-slate-500">Buyer Issue:</span>
               <span className="font-bold text-rose-800">{selectedComplaint?.category}</span>
             </div>
@@ -270,7 +270,7 @@ export const ComplaintsList = () => {
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
               Investigation Verdict (Decision D18 / D29)
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setIsValid(true)}

@@ -77,9 +77,9 @@ export const Invoices = () => {
 
       {/* Invoice Modal */}
       {isPrintModalOpen && selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 overflow-y-auto max-h-[90vh] space-y-6">
-            <div className="flex justify-between items-center no-print pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-8 overflow-y-auto max-h-[92vh] sm:max-h-[90vh] space-y-6">
+            <div className="flex flex-wrap justify-between items-center gap-2 no-print pb-3 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-sm">Official Tax Invoice View</h3>
               <div className="flex items-center space-x-2">
                 <button
@@ -99,14 +99,14 @@ export const Invoices = () => {
 
             {/* Printable Invoice */}
             <div className="print-container space-y-6 text-xs text-slate-800 font-sans">
-              <div className="flex justify-between items-start border-b pb-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b pb-4">
                 <div>
                   <span className="text-3xl">🌾</span>
                   <h2 className="text-lg font-bold text-emerald-950">Velaan Bay Farmers Producer Organisation</h2>
                   <p className="text-[11px] text-slate-500">Reg: FPO-TN-2024-88421 • GST: 33AABCV1234F1Z8</p>
                   <p className="text-[11px] text-slate-500">Udumalpet, Tiruppur, Tamil Nadu - 642126</p>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                   <span className="bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded font-bold uppercase text-[10px]">
                     TAX INVOICE
                   </span>
@@ -117,8 +117,8 @@ export const Invoices = () => {
                 </div>
               </div>
 
-              <div>
-                <table className="w-full text-left text-xs border border-slate-200">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border border-slate-200 min-w-[440px]">
                   <thead className="bg-slate-50 font-bold border-b">
                     <tr>
                       <th className="p-2.5">Produce Item</th>
@@ -158,7 +158,7 @@ export const Invoices = () => {
                   <span>Applicable GST ({selectedOrder.gstRate || 0}%):</span>
                   <span className="font-semibold">₹{(selectedOrder.gstAmount || 0).toLocaleString()}</span>
                 </div>
-                <div className="flex justify-between items-baseline pt-2 border-t border-slate-200">
+                <div className="flex flex-col sm:flex-row justify-between sm:items-baseline gap-1 pt-2 border-t border-slate-200">
                   <span className="text-slate-500">Payment Mode: {selectedOrder.paymentMode}</span>
                   <span className="text-base font-extrabold text-emerald-950">
                     Grand Total: ₹{selectedOrder.grandTotal?.toLocaleString()}

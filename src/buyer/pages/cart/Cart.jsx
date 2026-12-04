@@ -77,7 +77,7 @@ export const Cart = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-8">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Your Produce Shopping Cart</h1>
           <p className="text-xs text-slate-500 mt-0.5">{totalItemCount} items selected for checkout</p>
@@ -112,7 +112,7 @@ export const Cart = () => {
                 className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
               >
                 {/* Produce Thumbnail & Details */}
-                <div className="flex items-center space-x-4">
+                <div className="flex items-start sm:items-center space-x-3 sm:space-x-4 w-full sm:w-auto min-w-0">
                   <img
                     src={displayImage}
                     alt={product.name}
@@ -158,7 +158,7 @@ export const Cart = () => {
 
                 {/* Quantity Controls & Line Total */}
                 <div className="flex flex-col items-end gap-1.5 w-full sm:w-auto">
-                  <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto space-x-6">
+                  <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3 sm:gap-6">
                     <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50">
                       <button
                         type="button"
@@ -278,7 +278,7 @@ export const Cart = () => {
                   placeholder="Enter code (e.g. FARMDIRECT10)"
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-semibold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"
+                  className="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-semibold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"
                 />
                 <button
                   type="submit"

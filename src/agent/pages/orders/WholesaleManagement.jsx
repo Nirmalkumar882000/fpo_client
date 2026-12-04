@@ -245,8 +245,8 @@ export const WholesaleManagement = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Wholesale B2B Orders & Quotes</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Wholesale B2B Orders & Quotes</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">
               B2B Wholesale Desk
             </span>
@@ -310,7 +310,7 @@ export const WholesaleManagement = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center space-x-2 p-1 bg-slate-200/80 rounded-xl w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/80 rounded-xl w-full sm:w-fit">
         <button
           onClick={() => setActiveTab('RFQs')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
@@ -435,14 +435,14 @@ export const WholesaleManagement = () => {
         <form onSubmit={handleSubmitQuoteApproval} className="space-y-4 text-xs">
           <div className="space-y-2.5">
             {(quoteModalRfq?.items || []).map(item => (
-              <div key={item.productId} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
+              <div key={item.productId} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <span className="font-bold text-slate-900 block">{item.productName}</span>
                   <span className="text-[11px] text-slate-500">
                     Qty: {item.quantity} {item.unit} {item.targetUnitPrice ? `• Buyer Target: ₹${item.targetUnitPrice}` : ''}
                   </span>
                 </div>
-                <div className="w-32">
+                <div className="w-full sm:w-32">
                   <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Quoted ₹/{item.unit}</label>
                   <input
                     type="number"
@@ -457,7 +457,7 @@ export const WholesaleManagement = () => {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Quote Valid Until</label>
               <input
@@ -719,7 +719,7 @@ export const WholesaleManagement = () => {
           </div>
 
           {newOrderForm.deliveryMode === 'FPO Vehicle Dispatch (DC + Gatepass)' && (
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-teal-50/70 border border-teal-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-teal-50/70 border border-teal-200">
               <div>
                 <label className="block font-semibold text-[#042428] mb-1">FPO Vehicle #</label>
                 <input

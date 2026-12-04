@@ -55,8 +55,8 @@ export const ReportsHub = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">FPO Statutory Reports & Audit Center</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">FPO Statutory Reports & Audit Center</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Audit & Compliance
             </span>
@@ -106,7 +106,7 @@ export const ReportsHub = () => {
         {/* Supplier Performance Report */}
         {activeReport === 'supplier' && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Supplier Sourcing & Performance Report</h2>
                 <p className="text-xs text-slate-500">Volume supplied, village location, and GI eligibility status</p>
@@ -152,7 +152,7 @@ export const ReportsHub = () => {
         {/* Product Sales Report */}
         {activeReport === 'products' && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Product Catalogue Sales & Margin Report</h2>
                 <p className="text-xs text-slate-500">Sales prices, commissions, available inventory and status</p>
@@ -234,7 +234,7 @@ export const ReportsHub = () => {
         {/* QC Report */}
         {activeReport === 'qc' && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Quality Inspection Audit Log (F04 / F17 / F18)</h2>
                 <p className="text-xs text-slate-500">Traceability records for accepted vs rejected agricultural produce</p>

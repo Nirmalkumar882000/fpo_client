@@ -53,8 +53,8 @@ export const OrderDetail = () => {
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-200 gap-4">
         <div>
-          <div className="flex items-center space-x-3">
-            <h1 className="text-2xl font-bold font-mono text-slate-900">{order.id}</h1>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 className="text-xl sm:text-2xl font-bold font-mono text-slate-900">{order.id}</h1>
             <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
               currentStatus === 'Delivered'
                 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
@@ -70,7 +70,7 @@ export const OrderDetail = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/buyer/invoices"
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition flex items-center space-x-1"
@@ -92,7 +92,7 @@ export const OrderDetail = () => {
         {/* Left: Items & Fulfillment Tracking */}
         <div className="lg:col-span-2 space-y-6">
           {/* Order Items */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
               Ordered Farm Produce
             </h2>
@@ -151,7 +151,7 @@ export const OrderDetail = () => {
           </div>
 
           {/* Fulfilment Timeline (F11/F12/F23) */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center space-x-1.5">
               <Clock size={15} />
               <span>FPO Fulfilment Progress</span>
@@ -226,7 +226,7 @@ export const OrderDetail = () => {
 
         {/* Right: Delivery Information */}
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-3 text-xs">
+          <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3 text-xs">
             <h2 className="font-bold text-slate-900 uppercase tracking-wider flex items-center space-x-1.5">
               <MapPin size={15} className="text-emerald-700" />
               <span>Live Delivery & Dispatch</span>

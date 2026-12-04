@@ -33,6 +33,7 @@ export const Shop = () => {
   const [minDiscount, setMinDiscount] = useState(0);
   const [sortBy, setSortBy] = useState('popularity');
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
@@ -101,8 +102,8 @@ export const Shop = () => {
         {/* Title, Savings Banner & Sorting Controls */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
           <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Marketplace Agriculture Produce</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Marketplace Agriculture Produce</h1>
               <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
                 Live Wholesale & Retail
               </span>
@@ -112,13 +113,21 @@ export const Shop = () => {
             </p>
           </div>
 
-          {/* Sort By Dropdown */}
-          <div className="flex items-center space-x-2 shrink-0">
+          {/* Sort By Dropdown + Mobile Filter Toggle */}
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters(!showMobileFilters)}
+              className="lg:hidden px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-sm flex items-center space-x-1.5"
+            >
+              <SlidersHorizontal size={14} className="text-emerald-700" />
+              <span>{showMobileFilters ? 'Hide Filters' : 'Filters'}</span>
+            </button>
             <span className="text-xs text-slate-400 font-medium hidden sm:inline">Sort by:</span>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              className="flex-1 sm:flex-none px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
             >
               <option value="popularity">Popularity & Best Sellers</option>
               <option value="discount-high">🔥 Highest Discount (% Savings)</option>
@@ -132,7 +141,7 @@ export const Shop = () => {
         {/* Main Grid with Sidebar Filters */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
           {/* Left Filter Sidebar */}
-          <aside className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-6 lg:sticky lg:top-24">
+          <aside className={`${showMobileFilters ? 'block' : 'hidden'} lg:block bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-6 lg:sticky lg:top-24`}>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center space-x-1.5">
                 <SlidersHorizontal size={14} className="text-emerald-700" />
@@ -315,7 +324,7 @@ export const Shop = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredProducts.map((product) => (
                   <ProductCard
                     key={product.id}

@@ -60,7 +60,7 @@ export const DataTable = ({
                 setFilterValue(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-3 py-2 bg-white border border-[#C8E4D6] rounded-xl text-xs font-semibold text-[#081E24] focus:outline-none focus:ring-2 focus:ring-[#007D6B]"
+              className="flex-1 sm:flex-none px-3 py-2 bg-white border border-[#C8E4D6] rounded-xl text-xs font-semibold text-[#081E24] focus:outline-none focus:ring-2 focus:ring-[#007D6B]"
             >
               <option value="ALL">All Statuses</option>
               {filterOptions.map((opt, i) => (
@@ -107,7 +107,7 @@ export const DataTable = ({
       </div>
 
       {/* Pagination Footer */}
-      <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+      <div className="px-4 sm:px-5 py-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
         <span>
           Showing {filteredData.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to{' '}
           {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length} entries

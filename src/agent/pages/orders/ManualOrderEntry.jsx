@@ -174,8 +174,8 @@ export const ManualOrderEntry = () => {
           <span>Back to Orders Queue</span>
         </button>
 
-        <div className="flex items-center space-x-2">
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Manual Order Booking (Flow F09)</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Manual Order Booking (Flow F09)</h1>
           <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
             Flow F09
           </span>
@@ -193,12 +193,12 @@ export const ManualOrderEntry = () => {
               <UserPlus size={16} className="text-emerald-700" />
               <span>Step 1: Buyer / Client Information</span>
             </h2>
-            <div className="flex items-center space-x-2">
-              <span className="text-xs text-slate-500 font-semibold">Registered Client:</span>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+              <span className="text-xs text-slate-500 font-semibold shrink-0">Registered Client:</span>
               <select
                 value={selectedClientId}
                 onChange={(e) => handleClientSelect(e.target.value)}
-                className="text-xs font-bold bg-emerald-50 text-emerald-950 border border-emerald-300 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                className="w-full sm:w-auto text-xs font-bold bg-emerald-50 text-emerald-950 border border-emerald-300 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
               >
                 {clients.map(c => (
                   <option key={c.id} value={c.id}>
@@ -272,7 +272,7 @@ export const ManualOrderEntry = () => {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer GSTIN</label>
                 <input
@@ -466,17 +466,17 @@ export const ManualOrderEntry = () => {
         </div>
 
         {/* Submit */}
-        <div className="flex justify-end space-x-3">
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => navigate('/agent/orders')}
-            className="px-5 py-2.5 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50"
+            className="px-5 py-2.5 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50 text-center"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-2"
+            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2"
           >
             <Save size={16} />
             <span>Create Order & Lock Stock (F09/F11)</span>

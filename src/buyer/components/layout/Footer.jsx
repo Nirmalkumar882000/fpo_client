@@ -9,7 +9,7 @@ export const Footer = () => {
   return (
     <footer className="bg-[#042428] text-slate-200 border-t border-[#0d444b]">
       {/* Upper features */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 border-b border-slate-800 text-xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 border-b border-slate-800 text-xs">
         <div className="space-y-3">
           <div className="flex items-center space-x-2">
             <span className="text-3xl">{fpo?.logo || '🌾'}</span>

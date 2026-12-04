@@ -203,7 +203,7 @@ export const Sidebar = ({ isCollapsed = false, setIsCollapsed }) => {
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-3.5 left-3.5 z-40 p-2 rounded-xl bg-[#042428] text-[#f59e0b] shadow-md"
+        className="lg:hidden fixed top-3 left-3 z-30 p-2 rounded-xl bg-[#042428] text-[#f59e0b] shadow-md"
         aria-label="Open menu"
       >
         <Menu size={20} />
@@ -212,7 +212,7 @@ export const Sidebar = ({ isCollapsed = false, setIsCollapsed }) => {
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs"
+          className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -294,9 +294,9 @@ export const Sidebar = ({ isCollapsed = false, setIsCollapsed }) => {
           </button>
         </div>
 
-        {/* Expanded Sub-Navigation Panel (240px, #05282d) */}
+        {/* Expanded Sub-Navigation Panel (240px on sm+, 220px on xs mobile, #05282d) */}
         {(!isCollapsed || mobileOpen) && (
-        <div className="w-[240px] h-full bg-[#05282d] flex flex-col py-4 px-3 text-slate-200 transition-all duration-300">
+        <div className="w-[220px] sm:w-[240px] h-full bg-[#05282d] flex flex-col py-4 px-3 text-slate-200 transition-all duration-300">
           {/* Header */}
           <div className="px-2 mb-3.5 flex items-start justify-between gap-1.5">
             <div className="min-w-0">

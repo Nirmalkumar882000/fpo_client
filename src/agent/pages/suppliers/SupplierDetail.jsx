@@ -70,8 +70,8 @@ export const SupplierDetail = () => {
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center space-x-3">
-              <h1 className="text-2xl font-bold text-slate-800">{supplier.name}</h1>
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800">{supplier.name}</h1>
               {supplier.giEligibility && (
                 <span className="bg-amber-100 text-amber-900 text-xs px-2 py-0.5 rounded-full font-bold flex items-center space-x-1">
                   <Award size={12} />

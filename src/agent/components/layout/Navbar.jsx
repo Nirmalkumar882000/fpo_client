@@ -88,27 +88,27 @@ export const Navbar = ({ isCollapsed }) => {
 
   return (
     <header
-      className={`fixed top-0 right-0 z-20 h-16 bg-white/80 backdrop-blur border-b border-slate-200/80 transition-all duration-300 flex items-center justify-between px-4 sm:px-6 left-0 ${
+      className={`fixed top-0 right-0 z-20 h-16 bg-white/85 backdrop-blur border-b border-slate-200/80 transition-all duration-300 flex items-center justify-between gap-2 sm:gap-3 pl-14 pr-3 sm:pl-16 sm:pr-6 lg:px-6 left-0 ${
         isCollapsed ? 'lg:left-16' : 'lg:left-[304px]'
       }`}
     >
       {/* Global Search Bar */}
-      <form onSubmit={handleSearch} className="relative w-72 md:w-96">
+      <form onSubmit={handleSearch} className="relative flex-1 min-w-0 max-w-[180px] sm:max-w-xs md:max-w-sm lg:max-w-xs xl:max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
         <input
           type="text"
-          placeholder="Search products, orders, suppliers, or DC..."
+          placeholder="Search products, orders..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-9 pr-4 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
+          className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
         />
       </form>
 
       {/* Dynamic FPO Org Branding Pill */}
-      <div className="hidden lg:flex items-center space-x-2 px-3 py-1 bg-emerald-50 text-emerald-950 border border-emerald-200 rounded-xl text-xs font-semibold shadow-2xs">
+      <div className="hidden xl:flex items-center space-x-2 px-3 py-1 bg-emerald-50 text-emerald-950 border border-emerald-200 rounded-xl text-xs font-semibold shadow-sm shrink-0">
         <span className="text-base">{fpo?.logo || '🌾'}</span>
         <div className="leading-tight">
-          <span className="font-bold block truncate max-w-[200px]" title={fpo?.name}>
+          <span className="font-bold block truncate max-w-[180px]" title={fpo?.name}>
             {fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'}
           </span>
           <span className="text-[10px] text-emerald-700 font-mono">
@@ -118,7 +118,7 @@ export const Navbar = ({ isCollapsed }) => {
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center space-x-3">
+      <div className="flex items-center space-x-1 sm:space-x-2.5 shrink-0">
         {/* Quick Demo Role Switcher Dropdown */}
         <div className="relative">
           <button
@@ -127,12 +127,13 @@ export const Navbar = ({ isCollapsed }) => {
               setShowNotifMenu(false);
               setShowUserMenu(false);
             }}
-            className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition"
+            className="flex items-center space-x-1 sm:space-x-1.5 px-2 sm:px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition"
             title="Switch Demo Role"
           >
-            <ArrowRightLeft size={14} className="text-emerald-700" />
-            <span>Role: {user?.role || 'Guest'}</span>
-            <ChevronDown size={14} />
+            <ArrowRightLeft size={14} className="text-emerald-700 shrink-0" />
+            <span className="hidden sm:inline">Role: {user?.role || 'Guest'}</span>
+            <span className="sm:hidden max-w-[60px] truncate">{(user?.role || 'Admin').split(' ')[0]}</span>
+            <ChevronDown size={13} className="shrink-0" />
           </button>
 
           {showRoleMenu && (
@@ -171,7 +172,7 @@ export const Navbar = ({ isCollapsed }) => {
             reloadAll();
             showToast('Refreshed local records');
           }}
-          className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-slate-100 rounded-lg transition"
+          className="hidden sm:inline-flex p-2 text-slate-500 hover:text-emerald-700 hover:bg-slate-100 rounded-lg transition"
           title="Reload LocalStorage Data"
         >
           <RefreshCw size={17} />
@@ -190,14 +191,14 @@ export const Navbar = ({ isCollapsed }) => {
           >
             <Bell size={18} />
             {(totalAgentAlerts > 0 || pendingOrders.length > 0) && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-sm">
                 {totalAgentAlerts || pendingOrders.length}
               </span>
             )}
           </button>
 
           {showNotifMenu && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50">
+            <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50">
               <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-extrabold text-slate-900 block">Alerts & Buyer Requests</span>

@@ -70,8 +70,8 @@ export const CreateOffer = () => {
           <span>Back to Offers</span>
         </button>
 
-        <div className="flex items-center space-x-2">
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Create Supplier Offer (F02)</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Create Supplier Offer (F02)</h1>
           <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
             Flow F02
           </span>
@@ -357,17 +357,17 @@ export const CreateOffer = () => {
         </div>
 
         {/* Submit */}
-        <div className="flex justify-end space-x-3">
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => navigate('/agent/offers')}
-            className="px-5 py-2.5 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50"
+            className="px-5 py-2.5 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50 text-center"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-2"
+            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2"
           >
             <Save size={16} />
             <span>Submit Offer & Proceed to Price Agreement (F03)</span>

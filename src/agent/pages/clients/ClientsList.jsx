@@ -193,8 +193,8 @@ export const ClientsList = () => {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Clients & Institutional Buyers</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Clients & Institutional Buyers</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               B2B Accounts
             </span>
@@ -263,11 +263,11 @@ export const ClientsList = () => {
         </div>
 
         <div className="flex items-center space-x-2 w-full sm:w-auto">
-          <Filter size={14} className="text-slate-400" />
+          <Filter size={14} className="text-slate-400 shrink-0" />
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full sm:w-auto flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             {categories.map(cat => (
               <option key={cat} value={cat}>{cat}</option>
@@ -292,8 +292,8 @@ export const ClientsList = () => {
         maxWidth="max-w-xl"
       >
         <form onSubmit={handleCreateClient} className="space-y-4 text-xs">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2 sm:col-span-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-1">
               <label className="block font-semibold text-slate-700 mb-1">Business / Enterprise Name *</label>
               <input
                 type="text"
@@ -424,7 +424,7 @@ export const ClientsList = () => {
       >
         {selectedClientForView && (
           <div className="space-y-4 text-xs">
-            <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center justify-between">
+            <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">B2B Account</span>
                 <p className="font-extrabold text-emerald-950 text-base">{selectedClientForView.businessName}</p>
@@ -435,7 +435,7 @@ export const ClientsList = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-slate-700">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-700">
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-400 block text-[10px]">Contact Person</span>
                 <span className="font-bold text-slate-900">{selectedClientForView.name}</span>

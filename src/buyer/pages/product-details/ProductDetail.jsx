@@ -175,8 +175,8 @@ export const ProductDetail = () => {
           </div>
 
           {/* Real-time E-Commerce Price & Savings Box */}
-          <div className="p-4 bg-gradient-to-r from-emerald-50 via-teal-50/50 to-white rounded-2xl border border-emerald-200 shadow-xs space-y-2">
-            <div className="flex items-baseline space-x-3">
+          <div className="p-4 bg-gradient-to-r from-emerald-50 via-teal-50/50 to-white rounded-2xl border border-emerald-200 shadow-sm space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-3xl font-black text-emerald-950 font-mono">₹{price.toLocaleString()}</span>
               <span className="text-slate-500 text-xs font-semibold">per {product.unit} (Inclusive of taxes)</span>
               {mrp > price && (
@@ -191,7 +191,7 @@ export const ProductDetail = () => {
             </div>
 
             {savings > 0 && (
-              <div className="pt-2 border-t border-emerald-200/60 flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-emerald-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-emerald-800 font-bold flex items-center space-x-1">
                   <Sparkles size={13} className="text-amber-500" />
                   <span>FPO Direct Savings: Save ₹{savings.toLocaleString()} per {product.unit}</span>
@@ -234,7 +234,7 @@ export const ProductDetail = () => {
             <div className="space-y-4 pt-2">
               {isWholesale && (
                 <div className="p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-indigo-950 flex items-center space-x-1.5">
                       <Layers size={14} className="text-indigo-700" />
                       <span>Wholesale B2B Volume Slabs ({activeClient?.businessName || 'Institutional'})</span>
@@ -245,7 +245,7 @@ export const ProductDetail = () => {
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {WHOLESALE_SLABS.slice().reverse().map(slab => {
                       const canMeet = maxAddable >= slab.minQty;
                       const slabRate = Math.round(price * (1 - slab.discountPercent / 100));
@@ -336,7 +336,7 @@ export const ProductDetail = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <button
                   onClick={handleAddToCart}
                   className="py-3 px-4 border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center space-x-2"
@@ -362,7 +362,7 @@ export const ProductDetail = () => {
                 This batch has sold out. Submit a restock request below and our FPO Agent desk will alert you on WhatsApp or SMS once fresh stock is locked.
               </p>
               {myPendingNotify ? (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 font-semibold flex items-center justify-between">
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 font-semibold flex flex-wrap items-center justify-between gap-2">
                   <span>
                     ✓ Alert Active ({myPendingNotify.id}): {myPendingNotify.requestedQuantity} {myPendingNotify.unit} via {myPendingNotify.preferredChannel}
                   </span>

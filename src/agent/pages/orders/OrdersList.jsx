@@ -518,8 +518,8 @@ export const OrdersList = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Order Fulfilment Pipeline</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Order Fulfilment Pipeline</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F08 - F14 & F21 - F23
             </span>
@@ -598,7 +598,7 @@ export const OrdersList = () => {
           </div>
 
           {deliveryMethod === 'Third Party Express Courier' && (
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-sky-50/70 border border-sky-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-sky-50/70 border border-sky-200">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Courier Company *</label>
                 <input
@@ -625,7 +625,7 @@ export const OrdersList = () => {
 
           {deliveryMethod === 'FPO Delivery Vehicle' && (
             <>
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Vehicle Number *</label>
                   <input
@@ -648,7 +648,7 @@ export const OrdersList = () => {
                   />
                 </div>
 
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Driver Phone Number *</label>
                   <input
                     type="text"
@@ -662,7 +662,7 @@ export const OrdersList = () => {
             </>
           )}
 
-          <div className="flex justify-end space-x-2 pt-4 border-t border-slate-100">
+          <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setIsDcModalOpen(false)}

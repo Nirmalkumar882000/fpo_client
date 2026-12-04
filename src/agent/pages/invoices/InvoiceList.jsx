@@ -99,8 +99,8 @@ export const InvoiceList = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Invoices & Billing Hub</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Invoices & Billing Hub</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F13 & F23
             </span>
@@ -140,14 +140,14 @@ export const InvoiceList = () => {
           </div>
 
           {/* Invoice Document Body */}
-          <div className="print-container bg-white p-8 rounded-2xl border border-slate-300 text-slate-800 font-sans space-y-6">
+          <div className="print-container bg-white p-4 sm:p-8 rounded-2xl border border-slate-300 text-slate-800 font-sans space-y-6">
             {/* Header */}
-            <div className="flex items-start justify-between border-b pb-4 border-slate-300">
+            <div className="flex flex-col sm:flex-row items-start justify-between gap-3 border-b pb-4 border-slate-300">
               <div>
                 <div className="flex items-center space-x-2">
                   <span className="text-3xl">🌾</span>
                   <div>
-                    <h2 className="text-xl font-bold tracking-tight text-emerald-950">{fpo?.name}</h2>
+                    <h2 className="text-lg sm:text-xl font-bold tracking-tight text-emerald-950">{fpo?.name}</h2>
                     <p className="text-[11px] text-slate-500">Reg: {fpo?.registrationNumber} • GST: {fpo?.gstNumber}</p>
                   </div>
                 </div>
@@ -155,7 +155,7 @@ export const InvoiceList = () => {
                 <p className="text-xs text-slate-600">Contact: {fpo?.contactNumber} • Email: {fpo?.email}</p>
               </div>
 
-              <div className="text-right">
+              <div className="sm:text-right">
                 <span className="text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-950 px-3 py-1 rounded inline-block mb-2">
                   TAX INVOICE
                 </span>
@@ -176,8 +176,8 @@ export const InvoiceList = () => {
             </div>
 
             {/* Produce Items Table */}
-            <div>
-              <table className="w-full text-left text-xs border border-slate-300">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border border-slate-300 min-w-[460px]">
                 <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
                   <tr>
                     <th className="p-3">S.No</th>
@@ -214,7 +214,7 @@ export const InvoiceList = () => {
                 <p className="text-[10px] text-slate-400">Thank you for supporting smallholder farmers of Velaan Bay.</p>
               </div>
 
-              <div className="w-64 space-y-2">
+              <div className="w-full sm:w-64 space-y-2">
                 <div className="flex justify-between text-slate-600">
                   <span>Subtotal:</span>
                   <span className="font-semibold text-slate-800">₹{selectedInvoice?.subtotal?.toLocaleString()}</span>
@@ -237,7 +237,7 @@ export const InvoiceList = () => {
             </div>
 
             {/* Signature */}
-            <div className="flex justify-between items-end pt-8 text-xs border-t border-slate-200">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pt-8 text-xs border-t border-slate-200">
               <p className="text-[10px] text-slate-400 max-w-xs">
                 This is a computer-generated tax invoice issued by Velaan Bay FPO Agent Portal under statutory FPO guidelines.
               </p>

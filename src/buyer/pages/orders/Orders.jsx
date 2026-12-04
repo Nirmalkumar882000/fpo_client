@@ -41,11 +41,11 @@ export const Orders = () => {
           {orders.map((order) => (
             <div
               key={order.id}
-              className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4 hover:shadow-md transition"
+              className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4 hover:shadow-md transition"
             >
               {/* Order Header */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-slate-100 gap-2 text-xs">
-                <div className="flex items-center space-x-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <span className="font-mono font-bold text-slate-900 text-sm">{order.id}</span>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                     order.scenario === 'Scenario A' ? 'bg-emerald-50 text-emerald-800' : 'bg-sky-50 text-sky-800'
@@ -98,7 +98,7 @@ export const Orders = () => {
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-col sm:flex-row md:flex-col justify-center space-y-2 text-xs">
+                <div className="flex flex-col sm:flex-row md:flex-col justify-center gap-2 text-xs">
                   <Link
                     to={`/buyer/orders/${order.id}`}
                     className="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold rounded-xl text-center transition flex items-center justify-center space-x-1"

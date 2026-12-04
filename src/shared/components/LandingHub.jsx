@@ -54,18 +54,18 @@ export const LandingHub = () => {
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
       {/* Top Navigation Strip */}
       <header className="bg-emerald-950 text-emerald-100 border-b border-emerald-900/60 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <span className="text-2xl">🌾</span>
-            <div>
-              <span className="font-extrabold text-white tracking-tight text-lg">Velaan Bay</span>
-              <span className="text-xs text-emerald-400 font-medium ml-2 px-2 py-0.5 bg-emerald-900/60 rounded-full border border-emerald-700/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-[64px] py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+            <span className="text-2xl shrink-0">🌾</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <span className="font-extrabold text-white tracking-tight text-base sm:text-lg">Velaan Bay</span>
+              <span className="hidden xs:inline-block sm:inline-block text-[11px] sm:text-xs text-emerald-400 font-medium px-2 py-0.5 bg-emerald-900/60 rounded-full border border-emerald-700/50">
                 Unified FPO Platform
               </span>
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
             <div className="hidden md:flex items-center space-x-2 text-xs bg-emerald-900/80 px-3 py-1.5 rounded-xl border border-emerald-800">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span className="font-mono text-emerald-200">Port 5173 • Live Reactive Sync</span>
@@ -73,17 +73,18 @@ export const LandingHub = () => {
 
             <button
               onClick={handleReset}
-              className="text-xs text-emerald-300 hover:text-white px-3 py-1.5 rounded-xl bg-emerald-900/60 hover:bg-emerald-800 transition flex items-center space-x-1.5"
+              className="text-xs text-emerald-300 hover:text-white px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-900/60 hover:bg-emerald-800 transition flex items-center space-x-1.5"
             >
               <RefreshCw size={13} />
-              <span>Reset Demo Seeds</span>
+              <span className="hidden sm:inline">Reset Demo Seeds</span>
+              <span className="sm:hidden">Reset</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Hero Section */}
-      <section className="bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-900 text-white pt-14 pb-20 px-4 sm:px-6">
+      <section className="bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-900 text-white pt-10 sm:pt-14 pb-16 sm:pb-20 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto text-center space-y-5">
           <div className="inline-flex items-center space-x-2 px-3 py-1 bg-emerald-800/60 border border-emerald-600/40 rounded-full text-xs text-emerald-200 font-semibold mb-2">
             <Sparkles size={14} className="text-emerald-400" />
@@ -123,11 +124,11 @@ export const LandingHub = () => {
       </section>
 
       {/* Dual Portal Selection Cards */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 -mt-10 pb-16 space-y-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 -mt-8 sm:-mt-10 pb-16 space-y-8 sm:space-y-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
           
           {/* Card 1: FPO Agent Portal */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xl flex flex-col justify-between hover:border-emerald-500 transition group">
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-xl flex flex-col justify-between hover:border-emerald-500 transition group">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center text-2xl text-emerald-800 font-bold shadow-xs">
@@ -149,7 +150,7 @@ export const LandingHub = () => {
               </div>
 
               {/* Module Highlights */}
-              <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
                 <div className="flex items-center space-x-1.5">
                   <Check size={14} className="text-emerald-600 shrink-0" />
                   <span>Supplier Directory (F01)</span>
@@ -195,7 +196,7 @@ export const LandingHub = () => {
           </div>
 
           {/* Card 2: Buyer Portal */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xl flex flex-col justify-between hover:border-emerald-500 transition group">
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-xl flex flex-col justify-between hover:border-emerald-500 transition group">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="w-14 h-14 rounded-2xl bg-blue-100 flex items-center justify-center text-2xl text-blue-800 font-bold shadow-xs">
@@ -217,7 +218,7 @@ export const LandingHub = () => {
               </div>
 
               {/* Module Highlights */}
-              <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
                 <div className="flex items-center space-x-1.5">
                   <Check size={14} className="text-blue-600 shrink-0" />
                   <span>GI-Tagged Produce Catalog</span>
@@ -264,20 +265,20 @@ export const LandingHub = () => {
         </div>
 
         {/* Live Synchronization Verification Guide */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-md space-y-6">
-          <div className="flex items-center space-x-3 pb-4 border-b border-slate-100">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800 font-bold">
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-md space-y-6">
+          <div className="flex items-start sm:items-center space-x-3 pb-4 border-b border-slate-100">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800 font-bold shrink-0">
               <ArrowLeftRight size={20} />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-900">How Real-Time Data Flow Works</h3>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">How Real-Time Data Flow Works</h3>
               <p className="text-xs text-slate-500">
                 Both portals share the exact same LocalStorage namespace on port 5173 with automatic reactive event listeners.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
               <div className="font-bold text-slate-900 flex items-center justify-between">
                 <span>1. Buyer Purchases</span>

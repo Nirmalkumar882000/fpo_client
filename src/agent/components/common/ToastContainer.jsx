@@ -8,7 +8,7 @@ export const ToastContainer = () => {
   if (!toasts || toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none">
+    <div className="fixed bottom-4 right-3 left-3 sm:left-auto sm:bottom-5 sm:right-5 z-50 flex flex-col items-end space-y-2 pointer-events-none">
       {toasts.map(toast => {
         let bgColor = 'bg-slate-900 text-white border-slate-700';
         let Icon = CheckCircle2;
@@ -31,7 +31,7 @@ export const ToastContainer = () => {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-center justify-between space-x-3 px-4 py-3 rounded-xl border shadow-xl text-sm font-medium animate-in slide-in-from-bottom-5 duration-200 min-w-[280px] max-w-md ${bgColor}`}
+            className={`pointer-events-auto flex items-center justify-between space-x-3 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium animate-in slide-in-from-bottom-5 duration-200 w-full sm:w-auto sm:min-w-[280px] max-w-md ${bgColor}`}
           >
             <div className="flex items-center space-x-2.5">
               <Icon size={18} className={`shrink-0 ${iconColor}`} />

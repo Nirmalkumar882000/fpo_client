@@ -207,8 +207,8 @@ export const DeliveryList = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Delivery Challans (DC) Master</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Delivery Challans (DC) Master</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F12 & F23
             </span>
@@ -262,13 +262,13 @@ export const DeliveryList = () => {
             </button>
           </div>
 
-          <div className="print-container bg-white p-8 rounded-2xl border border-slate-300 text-slate-800 font-sans space-y-6">
-            <div className="flex items-start justify-between border-b pb-4 border-slate-300">
+          <div className="print-container bg-white p-4 sm:p-8 rounded-2xl border border-slate-300 text-slate-800 font-sans space-y-6">
+            <div className="flex flex-col sm:flex-row items-start justify-between gap-3 border-b pb-4 border-slate-300">
               <div>
                 <div className="flex items-center space-x-2">
                   <span className="text-3xl">🌾</span>
                   <div>
-                    <h2 className="text-xl font-bold tracking-tight text-emerald-950">{fpo?.name}</h2>
+                    <h2 className="text-lg sm:text-xl font-bold tracking-tight text-emerald-950">{fpo?.name}</h2>
                     <p className="text-[11px] text-slate-500">Reg: {fpo?.registrationNumber} • GST: {fpo?.gstNumber}</p>
                   </div>
                 </div>
@@ -276,7 +276,7 @@ export const DeliveryList = () => {
                 <p className="text-xs text-slate-600">Contact: {fpo?.contactNumber} • Email: {fpo?.email}</p>
               </div>
 
-              <div className="text-right">
+              <div className="sm:text-right">
                 <span className="text-xs font-bold uppercase tracking-wider bg-slate-100 px-3 py-1 rounded text-slate-800 inline-block mb-2">
                   DELIVERY CHALLAN
                 </span>
@@ -286,7 +286,7 @@ export const DeliveryList = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 text-xs">
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Dispatch Location / Consignor:</span>
                 <p className="font-bold text-slate-800">{selectedDc?.pickupAddress}</p>
@@ -301,7 +301,7 @@ export const DeliveryList = () => {
               </div>
             </div>
 
-            <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 grid grid-cols-3 gap-3 text-xs">
+            <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
                 <span className="text-[10px] text-slate-500 block">Vehicle Registration #</span>
                 <span className="font-mono font-bold text-emerald-950 text-sm">{selectedDc?.vehicleNumber}</span>
@@ -316,8 +316,8 @@ export const DeliveryList = () => {
               </div>
             </div>
 
-            <div>
-              <table className="w-full text-left text-xs border border-slate-300">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border border-slate-300 min-w-[480px]">
                 <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
                   <tr>
                     <th className="p-3">S.No</th>
@@ -344,7 +344,7 @@ export const DeliveryList = () => {
               <span>{selectedDc?.notes || 'Goods delivered in good condition. Verify count/weight at receipt.'}</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-6 pt-12 text-center text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8 sm:pt-12 text-center text-xs">
               <div className="border-t border-slate-400 pt-2">
                 <p className="font-bold text-slate-800">Prepared by (FPO Dispatch)</p>
                 <p className="text-[10px] text-slate-400">Authorised Signatory</p>

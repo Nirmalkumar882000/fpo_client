@@ -90,7 +90,7 @@ export const OpenDecisionsSettings = () => {
       label: 'C03: Price Agreement & Validity',
       desc: 'How long is agreed price valid? Can it change after listing?',
       render: () => (
-        <div className="grid grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label className="text-slate-600 block mb-1">Price Validity Window (Days)</label>
             <input
@@ -164,7 +164,7 @@ export const OpenDecisionsSettings = () => {
       label: 'C06: Commission Calculation & Gateway Fee',
       desc: 'Is commission margin, % or fixed/kg? Who bears the 2% Razorpay fee?',
       render: () => (
-        <div className="grid grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label className="text-slate-600 block mb-1">Commission Model</label>
             <select
@@ -225,7 +225,7 @@ export const OpenDecisionsSettings = () => {
       label: 'C08: Delivery Charge Rules',
       desc: 'How is delivery charge calculated? Does it apply to Scenario B?',
       render: () => (
-        <div className="grid grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label className="text-slate-600 block mb-1">Fixed FPO Delivery Rate (₹)</label>
             <input
@@ -364,7 +364,7 @@ export const OpenDecisionsSettings = () => {
       label: 'C15: Supplier Payment Timing & Terms',
       desc: 'When is supplier paid in each scenario?',
       render: () => (
-        <div className="grid grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label className="text-slate-600 block mb-1">Scenario A Settlement</label>
             <select
@@ -397,8 +397,8 @@ export const OpenDecisionsSettings = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Open Decisions Configuration (C01–C15)</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Open Decisions Configuration (C01–C15)</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
               FPO Decision Register
             </span>
@@ -422,7 +422,7 @@ export const OpenDecisionsSettings = () => {
         {openPointsList.map((item) => (
           <div key={item.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-3">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-slate-900 text-xs">{item.label}</span>
                 <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">PDF Ref</span>
               </div>

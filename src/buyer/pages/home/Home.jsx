@@ -180,12 +180,12 @@ export const Home = () => {
 
         {/* Agricultural Categories Section */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Agricultural Crop Categories</h2>
               <p className="text-xs text-slate-500 mt-0.5">Explore authentic unadulterated farm produce harvested this season</p>
             </div>
-            <Link to="/buyer/categories" className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1">
+            <Link to="/buyer/categories" className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1 shrink-0">
               <span>View All 12 Categories</span>
               <ChevronRight size={15} />
             </Link>
@@ -243,9 +243,9 @@ export const Home = () => {
 
         {/* GI Tagged Produce Section */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Geographical Indication (GI) Certified</h2>
                 <span className="bg-amber-100 text-amber-900 text-xs px-2.5 py-0.5 rounded-full font-bold">
                   Authentic GI Origin
@@ -253,7 +253,7 @@ export const Home = () => {
               </div>
               <p className="text-xs text-slate-500 mt-0.5">Statutory certified regional produce preserving traditional heritage taste</p>
             </div>
-            <Link to="/buyer/shop?gi=true" className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1">
+            <Link to="/buyer/shop?gi=true" className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1 shrink-0">
               <span>Browse All GI Produce</span>
               <ChevronRight size={15} />
             </Link>
@@ -271,7 +271,7 @@ export const Home = () => {
         </section>
 
         {/* Value Guarantees / Why Buy From Velaan Bay FPO */}
-        <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-2">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
               <CheckCircle2 size={20} />

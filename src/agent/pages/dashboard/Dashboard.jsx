@@ -116,8 +116,8 @@ export const Dashboard = () => {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">FPO Operations Executive Dashboard</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">FPO Operations Executive Dashboard</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Live LocalStorage
             </span>
@@ -127,7 +127,7 @@ export const Dashboard = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             onClick={() => navigate('/agent/offers/create')}
             className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
@@ -146,7 +146,7 @@ export const Dashboard = () => {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
         <StatCard
           title="Active Suppliers"
           value={totalSuppliersCount}
@@ -236,8 +236,8 @@ export const Dashboard = () => {
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Monthly Sales Breakdown */}
-        <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        <div className="lg:col-span-2 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-800">Monthly Revenue: Scenario A vs Scenario B</h3>
               <p className="text-xs text-slate-400 mt-0.5">Fixed Price + Commission vs FPO Procurement & Margin</p>
@@ -341,8 +341,8 @@ export const Dashboard = () => {
         </div>
 
         {/* Recent Operations Activity Feed */}
-        <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        <div className="lg:col-span-2 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-800">Recent Workflow Activities</h3>
               <p className="text-xs text-slate-400 mt-0.5">Audit log of 25-step FPO lifecycle events</p>
@@ -361,8 +361,8 @@ export const Dashboard = () => {
               <span className="p-2 bg-emerald-100 text-emerald-800 rounded-lg shrink-0">
                 <Truck size={16} />
               </span>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <p className="font-bold text-slate-800">Delivery Challan DC-2026-001 Issued (F12)</p>
                   <span className="text-[10px] text-slate-400">Today, 2:15 PM</span>
                 </div>
@@ -376,8 +376,8 @@ export const Dashboard = () => {
               <span className="p-2 bg-sky-100 text-sky-800 rounded-lg shrink-0">
                 <CheckCircle2 size={16} />
               </span>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <p className="font-bold text-slate-800">Mobile QC Inspection Completed (F04)</p>
                   <span className="text-[10px] text-slate-400">Yesterday</span>
                 </div>
@@ -391,8 +391,8 @@ export const Dashboard = () => {
               <span className="p-2 bg-amber-100 text-amber-800 rounded-lg shrink-0">
                 <Tag size={16} />
               </span>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <p className="font-bold text-slate-800">Scenario B Tender Coconut Procured (F19)</p>
                   <span className="text-[10px] text-slate-400">2 days ago</span>
                 </div>

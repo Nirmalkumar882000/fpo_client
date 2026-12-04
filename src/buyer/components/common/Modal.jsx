@@ -16,15 +16,15 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl'
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex min-h-screen items-center justify-center p-4 text-center">
+      <div className="flex min-h-screen items-center justify-center p-2 sm:p-4 text-center">
         {/* Backdrop */}
         <div
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
           onClick={onClose}
         />
 
         {/* Modal content */}
-        <div className={`relative w-full ${maxWidth} transform rounded-3xl bg-white p-6 sm:p-8 text-left shadow-2xl transition-all z-10 space-y-4`}>
+        <div className={`relative w-full ${maxWidth} max-h-[92vh] overflow-y-auto transform rounded-2xl sm:rounded-3xl bg-white p-4 sm:p-8 text-left shadow-2xl transition-all z-10 space-y-4`}>
           {title && (
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">{title}</h3>

@@ -234,8 +234,8 @@ export const CatalogueList = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Product Catalogue Master</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Product Catalogue Master</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               {products.length} Products • Live Sync
             </span>
@@ -316,7 +316,7 @@ export const CatalogueList = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6">
           {filteredProducts.map((prod) => (
             <div
               key={prod.id}
@@ -399,7 +399,7 @@ export const CatalogueList = () => {
               </div>
 
               {/* Price & CRUD Actions Footer */}
-              <div className="p-3.5 pt-2.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+              <div className="p-3.5 pt-2.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex items-baseline space-x-2">
                     <span className="text-[10px] font-bold uppercase text-slate-500">Selling:</span>
@@ -682,7 +682,7 @@ export const CatalogueList = () => {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Unit *</label>
                 <select

@@ -80,32 +80,33 @@ export const Header = () => {
   return (
     <header className="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-slate-200/80 shadow-xs">
       {/* Top Agricultural Assurance Banner */}
-      <div className="bg-[#042428] text-slate-200 border-b border-[#0d444b] text-[11px] py-1.5 px-4 font-medium flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <span>{fpo?.logo || '🌾'} Sourced by {fpo?.shortTitle || fpo?.name || 'Velaan Bay Farmers Collective'}</span>
-          <span className="hidden sm:inline text-[#4dd0c0]/80">• 100% Pure Chemical-Free Palmyra & Coconut Produce</span>
-          <span className="hidden md:inline text-[#4dd0c0]/80">• GI Tag Registered</span>
+      <div className="bg-[#042428] text-slate-200 border-b border-[#0d444b] text-[10px] sm:text-[11px] py-1.5 px-3 sm:px-4 font-medium flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex items-center space-x-2 min-w-0">
+          <span className="truncate">{fpo?.logo || '🌾'} Sourced by {fpo?.shortTitle || fpo?.name || 'Velaan Bay Farmers Collective'}</span>
+          <span className="hidden lg:inline text-[#4dd0c0]/80">• 100% Pure Chemical-Free Palmyra & Coconut Produce</span>
+          <span className="hidden xl:inline text-[#4dd0c0]/80">• GI Tag Registered</span>
         </div>
 
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-3 sm:space-x-4 shrink-0">
           <Link to="/agent/dashboard" className="text-[#f59e0b] hover:text-white flex items-center space-x-1 font-semibold">
             <ArrowRightLeft size={12} />
-            <span>Switch to Agent ERP Portal</span>
+            <span className="hidden sm:inline">Switch to Agent ERP Portal</span>
+            <span className="sm:hidden">Agent Portal</span>
           </Link>
-          <span className="text-slate-400">Support: {fpo?.contactNumber || '+91 94431 82740'}</span>
+          <span className="hidden sm:inline text-slate-400">Support: {fpo?.contactNumber || '+91 94431 82740'}</span>
         </div>
       </div>
 
       {/* Main Navbar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-[64px] py-2 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand Logo */}
-        <Link to="/buyer" className="flex items-center space-x-2.5 shrink-0">
-          <span className="text-3xl">{fpo?.logo || '🌾'}</span>
-          <div>
-            <span className="text-xl font-bold tracking-tight text-emerald-950 block leading-tight">
+        <Link to="/buyer" className="flex items-center space-x-2 sm:space-x-2.5 shrink-0 min-w-0">
+          <span className="text-2xl sm:text-3xl">{fpo?.logo || '🌾'}</span>
+          <div className="min-w-0">
+            <span className="text-base sm:text-xl font-bold tracking-tight text-emerald-950 block leading-tight truncate max-w-[140px] sm:max-w-none">
               {fpo?.shortTitle || fpo?.name || 'Velaan Bay'}
             </span>
-            <span className="text-[10px] uppercase font-bold text-emerald-700 tracking-wider">
+            <span className="hidden sm:block text-[10px] uppercase font-bold text-emerald-700 tracking-wider">
               Farmers Produce Marketplace
             </span>
           </div>
@@ -130,7 +131,7 @@ export const Header = () => {
         </form>
 
         {/* Right Navigation Actions */}
-        <div className="flex items-center space-x-3 sm:space-x-4">
+        <div className="flex items-center space-x-1 sm:space-x-3 shrink-0">
           {/* Multi-Client / Buyer Account Switcher */}
           <div className="relative hidden md:block">
             <button
@@ -202,7 +203,7 @@ export const Header = () => {
             </button>
 
             {isNotifMenuOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50">
+              <div className="fixed sm:absolute right-3 sm:right-0 top-24 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50">
                 <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
                   <div>
                     <span className="text-xs font-extrabold text-slate-900 block">Buyer Alerts & Notifications</span>
@@ -353,7 +354,7 @@ export const Header = () => {
             ) : (
               <Link
                 to="/buyer/login"
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition"
+                className="px-3 sm:px-4 py-1.5 sm:py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition whitespace-nowrap"
               >
                 Sign In
               </Link>
@@ -445,7 +446,7 @@ export const Header = () => {
       {/* Category Navigation Bar */}
       <nav className="bg-slate-50 border-t border-slate-200 hidden md:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
-          <div className="flex items-center space-x-6 text-xs font-semibold py-2.5 overflow-x-auto">
+          <div className="flex items-center space-x-5 lg:space-x-6 text-xs font-semibold py-2.5 overflow-x-auto whitespace-nowrap">
             <Link to="/buyer/shop" className="text-emerald-800 hover:text-emerald-950 font-bold flex items-center space-x-1">
               <span>All Farm Produce</span>
             </Link>
@@ -476,8 +477,8 @@ export const Header = () => {
 
       {/* Mobile Menu Dropdown */}
       {isMobileMenuOpen && (
-        <div className="md:hidden p-4 bg-white border-t border-slate-200 space-y-3">
-          <form onSubmit={handleSearch} className="relative">
+        <div className="md:hidden p-4 bg-white border-t border-slate-200 space-y-3 shadow-lg">
+          <form onSubmit={(e) => { handleSearch(e); setIsMobileMenuOpen(false); }} className="relative">
             <input
               type="text"
               placeholder="Search farm produce..."
@@ -488,18 +489,47 @@ export const Header = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
           </form>
 
-          <div className="space-y-1 pt-2 text-xs font-semibold text-slate-700">
-            <Link to="/buyer/shop" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
+          {clients.length > 0 && (
+            <div className="pt-1">
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Active Client Account</label>
+              <select
+                value={activeClient?.id || ''}
+                onChange={(e) => switchClient(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+              >
+                {clients.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.businessName || c.name} ({c.category})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-1.5 pt-2 text-xs font-semibold text-slate-700 border-t border-slate-100">
+            <Link to="/buyer/shop" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
               Browse All Produce
             </Link>
-            <Link to="/buyer/categories" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
+            <Link to="/buyer/categories" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
               All Categories
             </Link>
-            <Link to="/buyer/orders" onClick={() => setIsMobileMenuOpen(false)} className="block py-2">
+            <Link to="/buyer/orders" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
               My Orders
             </Link>
-            <Link to="/buyer/sync" onClick={() => setIsMobileMenuOpen(false)} className="block py-2 text-emerald-700 font-bold">
+            <Link to="/buyer/invoices" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
+              Tax Invoices
+            </Link>
+            <Link to="/buyer/complaints" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
+              Complaints
+            </Link>
+            <Link to="/buyer/profile" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
+              Profile & Addresses
+            </Link>
+            <Link to="/buyer/sync" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50 text-emerald-700 font-bold">
               Data Bridge
+            </Link>
+            <Link to="/agent/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl bg-amber-50 text-amber-900 font-bold">
+              Agent Portal →
             </Link>
           </div>
         </div>

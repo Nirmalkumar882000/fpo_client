@@ -51,17 +51,17 @@ export const Profile = () => {
       </div>
 
       {/* Multi-Client Switcher Banner */}
-      <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-green-800 text-white rounded-3xl p-6 shadow-md space-y-4">
+      <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-green-800 text-white rounded-3xl p-4 sm:p-6 shadow-md space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center text-emerald-200">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center text-emerald-200 shrink-0">
               <Building2 size={24} />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-300 block">
                 Active B2B Client Profile
               </span>
-              <h2 className="text-xl font-extrabold tracking-tight">
+              <h2 className="text-lg sm:text-xl font-extrabold tracking-tight truncate">
                 {activeClient?.businessName || activeClient?.name || 'Aarogya Natural Stores'}
               </h2>
               <p className="text-xs text-emerald-200/90">
@@ -70,12 +70,12 @@ export const Profile = () => {
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 bg-emerald-950/70 p-2 rounded-2xl border border-emerald-700/50">
-            <span className="text-xs text-emerald-300 font-semibold pl-2">Switch Client:</span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-emerald-950/70 p-2 rounded-2xl border border-emerald-700/50 w-full md:w-auto">
+            <span className="text-xs text-emerald-300 font-semibold pl-1 sm:pl-2 shrink-0">Switch Client:</span>
             <select
               value={activeClient?.id}
               onChange={(e) => switchClient(e.target.value)}
-              className="bg-emerald-900 text-white text-xs font-bold py-1.5 px-3 rounded-xl border border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer"
+              className="w-full sm:w-auto bg-emerald-900 text-white text-xs font-bold py-1.5 px-3 rounded-xl border border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer"
             >
               {clients.map(c => (
                 <option key={c.id} value={c.id}>
@@ -111,7 +111,7 @@ export const Profile = () => {
         {/* Wholesale Credit Utilization Progress Bar */}
         {isWholesale && creditSummary.creditLimit > 0 && (
           <div className="bg-emerald-950/60 border border-emerald-700/50 rounded-2xl p-3 space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
               <span className="font-semibold text-emerald-200">
                 Wholesale Net-30 Credit Utilization: {creditSummary.utilizationPercent}% Used
                 {creditSummary.usedCredit > 0 && ` (Pending Dues: ₹${creditSummary.usedCredit.toLocaleString('en-IN')})`}
@@ -170,8 +170,8 @@ export const Profile = () => {
         </div>
 
         {/* Addresses list */}
-        <div className="md:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="md:col-span-2 bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">
                 Saved Warehouses & Delivery Sites ({addresses.length})
@@ -190,7 +190,7 @@ export const Profile = () => {
           {showAddForm && (
             <form onSubmit={handleAddAddress} className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 text-xs animate-in fade-in duration-150">
               <h4 className="font-bold text-slate-800">Add New Destination Hub</h4>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="text"
                   placeholder="Recipient Contact Name"
@@ -213,7 +213,7 @@ export const Profile = () => {
                   required
                   value={newAddr.address}
                   onChange={(e) => setNewAddr({ ...newAddr, address: e.target.value })}
-                  className="col-span-2 p-2.5 bg-white border border-slate-200 rounded-xl"
+                  className="sm:col-span-2 p-2.5 bg-white border border-slate-200 rounded-xl"
                 />
                 <input
                   type="text"
@@ -289,7 +289,7 @@ export const Profile = () => {
           ) : (
             <div className="space-y-2.5 max-h-64 overflow-y-auto">
               {myStockRequests.map(req => (
-                <div key={req.id} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs flex items-center justify-between gap-2">
+                <div key={req.id} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center space-x-2">
                       <span className="font-mono font-bold text-slate-700">{req.id}</span>

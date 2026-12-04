@@ -51,10 +51,10 @@ export const NotifyMeModal = ({ product, isOpen, onClose, onSubmitted }) => {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-amber-50 to-emerald-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-gradient-to-r from-amber-50 to-emerald-50 border-b border-slate-200 flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
               <BellRing size={18} />
@@ -100,7 +100,7 @@ export const NotifyMeModal = ({ product, isOpen, onClose, onSubmitted }) => {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
             {/* Produce Preview */}
             <div className="flex items-center space-x-3 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
               <img
@@ -208,17 +208,17 @@ export const NotifyMeModal = ({ product, isOpen, onClose, onSubmitted }) => {
               />
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl text-center"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-xs flex items-center space-x-1.5"
+                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-sm flex items-center justify-center space-x-1.5"
               >
                 <BellRing size={14} />
                 <span>Send Restock Request to Agent</span>

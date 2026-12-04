@@ -400,8 +400,8 @@ export const OffersList = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Supplier Offers & Price Negotiation</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Supplier Offers & Price Negotiation</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F02, F03 & F16
             </span>
@@ -456,7 +456,7 @@ export const OffersList = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Agreed Supplier Price (₹/{selectedOffer?.unit})
@@ -555,7 +555,7 @@ export const OffersList = () => {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Inspection Date</label>
               <input
@@ -587,7 +587,7 @@ export const OffersList = () => {
             </p>
           </div>
 
-          <div className="flex justify-end space-x-2 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setIsQcAssignModalOpen(false)}
@@ -618,7 +618,7 @@ export const OffersList = () => {
             <label className="block font-bold text-slate-800 uppercase tracking-wider">
               Decision D19 (F16.3): Will FPO pick up from supplier site?
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setF16Form({ ...f16Form, routeType: 'FPO Pickup' })}
@@ -647,7 +647,7 @@ export const OffersList = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
                 {f16Form.routeType === 'FPO Pickup' ? 'Assigned Field & QC Staff' : 'Receiving QC Officer'}
@@ -677,7 +677,7 @@ export const OffersList = () => {
             </div>
           </div>
 
-          <div className={`grid ${f16Form.routeType === 'FPO Pickup' ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
+          <div className={`grid ${f16Form.routeType === 'FPO Pickup' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-3`}>
             {f16Form.routeType === 'FPO Pickup' && (
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">FPO Vehicle #</label>
@@ -712,7 +712,7 @@ export const OffersList = () => {
             />
           </div>
 
-          <div className="flex justify-end space-x-2 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setIsF16ModalOpen(false)}

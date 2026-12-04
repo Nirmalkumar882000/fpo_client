@@ -369,8 +369,8 @@ export const QualityControlList = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Quality Control Inspection Center</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quality Control Inspection Center</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F04, F17 & F18
             </span>
@@ -380,7 +380,7 @@ export const QualityControlList = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             onClick={() => handleOpenInspection(pendingQcOffers[0]?.id || offers[0]?.id, true)}
             className="px-3.5 py-2 bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
@@ -486,7 +486,7 @@ export const QualityControlList = () => {
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Scheduled Date</label>
               <input
@@ -530,7 +530,7 @@ export const QualityControlList = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Desk vs Mobile QC Switcher */}
-          <div className="flex items-center justify-between p-2 bg-slate-100 rounded-xl text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-slate-100 rounded-xl text-xs">
             <span className="font-bold text-slate-700 pl-2 flex items-center space-x-1.5">
               {mobileMode ? <Smartphone size={14} className="text-indigo-700" /> : <Monitor size={14} className="text-emerald-700" />}
               <span>{mobileMode ? 'Mobile On-Farm Inspector View' : 'FPO Desktop QC Entry'}</span>
@@ -560,7 +560,7 @@ export const QualityControlList = () => {
           </div>
 
           {mobileMode && (
-            <div className="p-3 bg-indigo-950 text-indigo-100 rounded-2xl text-[11px] flex items-center justify-between">
+            <div className="p-3 bg-indigo-950 text-indigo-100 rounded-2xl text-[11px] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-bold text-white flex items-center space-x-1">
                   <MapPin size={12} className="text-emerald-400" />
@@ -610,7 +610,7 @@ export const QualityControlList = () => {
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
               QC Decision (F04 Boxes 3 & 4)
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => handleDecisionChange('Full Pass')}
@@ -653,7 +653,7 @@ export const QualityControlList = () => {
           </div>
 
           {/* Accepted vs Rejected Quantities */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Accepted Good Qty ({activeOffer?.unit})

@@ -432,8 +432,8 @@ export const InventoryManagement = () => {
             </button>
           )}
           <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Segregated Inventory Management</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Segregated Inventory Management</h1>
               <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
                 Flows F05 & F19
               </span>
@@ -599,16 +599,16 @@ export const InventoryManagement = () => {
               </p>
             </div>
 
-            <div className="flex items-center space-x-4 text-xs font-semibold shrink-0">
-              <div className="text-right">
+            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold shrink-0">
+              <div className="text-left sm:text-right">
                 <span className="text-slate-400 block text-[10px]">Total Available</span>
                 <span className="font-bold text-slate-900 text-sm">{totalAvailable} Units</span>
               </div>
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <span className="text-slate-400 block text-[10px]">Currently Locked</span>
                 <span className="font-bold text-amber-700 text-sm">{totalLocked} Units</span>
               </div>
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <span className="text-slate-400 block text-[10px]">Total Sold</span>
                 <span className="font-bold text-emerald-800 text-sm">{totalSold} Units</span>
               </div>
@@ -654,7 +654,7 @@ export const InventoryManagement = () => {
             <label className="block font-bold text-slate-800 uppercase tracking-wider">
               Decision D07 (F05 Step 3): Is the supplier still holding & locking the full quantity?
             </label>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {

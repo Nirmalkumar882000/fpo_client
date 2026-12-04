@@ -67,7 +67,7 @@ export const Login = () => {
             </p>
           </div>
 
-          <div className="mt-8 pt-6 border-t border-emerald-900/80 text-xs text-emerald-300/80 flex items-center justify-between">
+          <div className="mt-8 pt-6 border-t border-emerald-900/80 text-xs text-emerald-300/80 flex flex-wrap items-center justify-between gap-2">
             <span>Enterprise B2B Architecture</span>
             <span className="font-mono bg-emerald-900/60 px-2 py-0.5 rounded text-emerald-300">v1.0 (Nov 2026)</span>
           </div>
@@ -133,7 +133,7 @@ export const Login = () => {
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2.5">
                 Quick 1-Click Demo Role Logins:
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {demoAccounts.slice(0, 4).map((acc, idx) => (
                   <button
                     key={idx}

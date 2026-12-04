@@ -123,7 +123,7 @@ export const EcommerceHeroSlideshow = () => {
       </div>
 
       {/* Slide Content Grid */}
-      <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-10 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[420px]">
+      <div className="relative z-10 max-w-7xl mx-auto px-10 sm:px-14 py-8 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center min-h-[340px] sm:min-h-[420px]">
         {/* Left Text & Direct Price Difference */}
         <div className="lg:col-span-7 space-y-4">
           {/* Badges Bar */}
@@ -199,7 +199,7 @@ export const EcommerceHeroSlideshow = () => {
 
                   {/* Right High-Impact Produce Visual */}
                   <div className="lg:col-span-5 flex justify-center">
-                    <div className="relative group/visual w-full max-w-sm aspect-4/3 rounded-3xl overflow-hidden border-2 border-emerald-500/40 shadow-2xl bg-slate-900/80">
+                    <div className="relative group/visual w-full max-w-sm aspect-[4/3] rounded-3xl overflow-hidden border-2 border-emerald-500/40 shadow-2xl bg-slate-900/80">
                       <img
                         src={active.image}
                         alt={active.title}
@@ -223,7 +223,7 @@ export const EcommerceHeroSlideshow = () => {
                 {/* Manual Slide Controls */}
                 <button
                   onClick={prevSlide}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white backdrop-blur-md border border-white/10 transition z-20"
+                  className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 p-1.5 sm:p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white backdrop-blur-md border border-white/10 transition z-20"
                   title="Previous Slide"
                 >
                   <ChevronLeft size={18} />
@@ -231,7 +231,7 @@ export const EcommerceHeroSlideshow = () => {
 
                 <button
                   onClick={nextSlide}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white backdrop-blur-md border border-white/10 transition z-20"
+                  className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 p-1.5 sm:p-2.5 rounded-full bg-black/50 hover:bg-black/80 text-white backdrop-blur-md border border-white/10 transition z-20"
                   title="Next Slide"
                 >
                   <ChevronRight size={18} />

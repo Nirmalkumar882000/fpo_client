@@ -23,17 +23,17 @@ export const PaymentFailed = () => {
         </p>
       </div>
 
-      <div className="flex justify-center space-x-3 pt-2">
+      <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
         <Link
           to="/buyer/cart"
-          className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1.5"
+          className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5"
         >
           <RotateCcw size={14} />
           <span>Return to Cart & Retry</span>
         </Link>
         <Link
           to="/buyer/shop"
-          className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition"
+          className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition flex items-center justify-center"
         >
           Browse Marketplace
         </Link>

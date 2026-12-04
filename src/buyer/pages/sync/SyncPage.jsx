@@ -200,7 +200,7 @@ export const SyncPage = () => {
         {/* Step 1: Import Catalogue */}
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-gray-100 mb-6 flex-wrap">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold">
                   1
@@ -260,7 +260,7 @@ export const SyncPage = () => {
         {/* Step 2: Export Orders */}
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-gray-100 mb-6 flex-wrap">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 font-bold">
                   2
@@ -326,7 +326,7 @@ export const SyncPage = () => {
           Step-by-Step Offline Demo Walkthrough
         </h3>
         
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-1.5">
             <div className="font-bold text-gray-900 flex items-center justify-between">
               <span>Step 1: Admin Setup</span>
@@ -371,8 +371,8 @@ export const SyncPage = () => {
 
       {/* Raw JSON Modal */}
       {showRawModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-gray-900 text-lg flex items-center gap-2">
                 <FileJson className="w-5 h-5 text-emerald-700" />

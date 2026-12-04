@@ -1037,14 +1037,14 @@ export const OrderDetail = () => {
         maxWidth="max-w-3xl"
       >
         <div className="space-y-6 text-xs text-slate-800">
-          <div className="flex justify-between items-start border-b border-slate-200 pb-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b border-slate-200 pb-4">
             <div>
               <span className="text-2xl block">🌾</span>
-              <h2 className="text-lg font-bold text-slate-900">{fpo?.name || 'Velaan Bay Farmers Producer Organisation'}</h2>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">{fpo?.name || 'Velaan Bay Farmers Producer Organisation'}</h2>
               <p className="text-slate-500 text-[11px]">Reg: {fpo?.regNo || 'CIN-U01100TZ2024PTC031201'}</p>
               <p className="text-slate-500 text-[11px]">{fpo?.address || 'Plot 12, Agri Business Hub, Udumalpet, Tiruppur'}</p>
             </div>
-            <div className="text-right">
+            <div className="sm:text-right">
               <span className="text-base font-extrabold text-purple-900 block font-mono">
                 {deliveryChallan?.challanNumber || 'DC-2026-001'}
               </span>
@@ -1053,7 +1053,7 @@ export const OrderDetail = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase">Consignee (Buyer)</span>
               <p className="font-bold text-slate-900 text-sm mt-0.5">{order.buyer?.name}</p>
@@ -1070,35 +1070,37 @@ export const OrderDetail = () => {
             </div>
           </div>
 
-          <table className="w-full text-left border border-slate-200 rounded-xl overflow-hidden">
-            <thead className="bg-slate-100 text-slate-700 text-[11px]">
-              <tr>
-                <th className="p-3">#</th>
-                <th className="p-3">Produce Item</th>
-                <th className="p-3">Quantity</th>
-                <th className="p-3">Seller / Supplier</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {order.items?.map((item, idx) => {
-                const matchedProd = (products || []).find(p => p.id === (item.productId || item.id)) || {};
-                const rawName = item.productName || item.name;
-                const name = (rawName && rawName !== 'Produce Item') ? rawName : (matchedProd.name || 'Pure Agricultural Produce');
-                const unit = item.unit || matchedProd.unit || 'KG';
-                const supplier = item.supplierName || item.sellerName || matchedProd.supplierName || matchedProd.sellerName || 'Velaan Bay Farmers Collective';
-                return (
-                  <tr key={idx}>
-                    <td className="p-3 font-mono">{idx + 1}</td>
-                    <td className="p-3 font-bold text-slate-900">{name}</td>
-                    <td className="p-3">{item.quantity} {unit}</td>
-                    <td className="p-3 text-slate-600">{supplier}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left min-w-[440px]">
+              <thead className="bg-slate-100 text-slate-700 text-[11px]">
+                <tr>
+                  <th className="p-3">#</th>
+                  <th className="p-3">Produce Item</th>
+                  <th className="p-3">Quantity</th>
+                  <th className="p-3">Seller / Supplier</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {order.items?.map((item, idx) => {
+                  const matchedProd = (products || []).find(p => p.id === (item.productId || item.id)) || {};
+                  const rawName = item.productName || item.name;
+                  const name = (rawName && rawName !== 'Produce Item') ? rawName : (matchedProd.name || 'Pure Agricultural Produce');
+                  const unit = item.unit || matchedProd.unit || 'KG';
+                  const supplier = item.supplierName || item.sellerName || matchedProd.supplierName || matchedProd.sellerName || 'Velaan Bay Farmers Collective';
+                  return (
+                    <tr key={idx}>
+                      <td className="p-3 font-mono">{idx + 1}</td>
+                      <td className="p-3 font-bold text-slate-900">{name}</td>
+                      <td className="p-3">{item.quantity} {unit}</td>
+                      <td className="p-3 text-slate-600">{supplier}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="flex justify-between items-end pt-8 border-t border-slate-200 text-slate-500 text-[11px]">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6 pt-8 border-t border-slate-200 text-slate-500 text-[11px]">
             <div>
               <p>Received produce in good sound condition.</p>
               <div className="mt-8 pt-2 border-t border-slate-300 w-44 text-center font-semibold text-slate-800">
@@ -1151,14 +1153,14 @@ export const OrderDetail = () => {
         maxWidth="max-w-3xl"
       >
         <div className="space-y-6 text-xs text-slate-800">
-          <div className="flex justify-between items-start border-b border-slate-200 pb-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b border-slate-200 pb-4">
             <div>
               <span className="text-2xl block">🌾</span>
-              <h2 className="text-lg font-bold text-slate-900">{fpo?.name || 'Velaan Bay Farmers Producer Organisation'}</h2>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">{fpo?.name || 'Velaan Bay Farmers Producer Organisation'}</h2>
               <p className="text-slate-500 text-[11px]">GSTIN: {fpo?.gstNo || '33AAACV0123P1Z5'}</p>
               <p className="text-slate-500 text-[11px]">{fpo?.address || 'Udumalpet, Tiruppur, Tamil Nadu'}</p>
             </div>
-            <div className="text-right">
+            <div className="sm:text-right">
               <span className="text-base font-extrabold text-emerald-950 block font-mono">
                 {taxInvoice?.invoiceNumber || `INV/VB/2026/${Math.floor(1000 + Math.random() * 9000)}`}
               </span>
@@ -1167,7 +1169,7 @@ export const OrderDetail = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase">Billed To (Customer)</span>
               <p className="font-bold text-slate-900 text-sm mt-0.5">{order.buyer?.name}</p>
@@ -1182,49 +1184,51 @@ export const OrderDetail = () => {
             </div>
           </div>
 
-          <table className="w-full text-left border border-slate-200 rounded-xl overflow-hidden">
-            <thead className="bg-slate-100 text-slate-700 text-[11px]">
-              <tr>
-                <th className="p-3">#</th>
-                <th className="p-3">Description</th>
-                <th className="p-3">Qty</th>
-                <th className="p-3">Rate</th>
-                <th className="p-3 text-right">Taxable Value</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {order.items?.map((item, idx) => {
-                const matchedProd = (products || []).find(p => p.id === (item.productId || item.id)) || {};
-                const rawName = item.productName || item.name;
-                const name = (rawName && rawName !== 'Produce Item') ? rawName : (matchedProd.name || 'Pure Agricultural Produce');
-                const qty = Number(item.quantity) || 1;
-                const unit = item.unit || matchedProd.unit || 'KG';
-                let price = Number(item.unitPrice || item.price || 0);
-                if (!price || isNaN(price)) {
-                  price = Number(matchedProd.salesPrice || matchedProd.price || 100);
-                }
-                const subtotal = Number(item.subtotal ?? item.total ?? (price * qty));
-                return (
-                  <tr key={idx}>
-                    <td className="p-3 font-mono">{idx + 1}</td>
-                    <td className="p-3 font-semibold text-slate-900">{name}</td>
-                    <td className="p-3">{qty} {unit}</td>
-                    <td className="p-3">₹{price.toLocaleString()}/{unit}</td>
-                    <td className="p-3 text-right font-bold text-slate-900">₹{subtotal.toLocaleString()}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left min-w-[460px]">
+              <thead className="bg-slate-100 text-slate-700 text-[11px]">
+                <tr>
+                  <th className="p-3">#</th>
+                  <th className="p-3">Description</th>
+                  <th className="p-3">Qty</th>
+                  <th className="p-3">Rate</th>
+                  <th className="p-3 text-right">Taxable Value</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {order.items?.map((item, idx) => {
+                  const matchedProd = (products || []).find(p => p.id === (item.productId || item.id)) || {};
+                  const rawName = item.productName || item.name;
+                  const name = (rawName && rawName !== 'Produce Item') ? rawName : (matchedProd.name || 'Pure Agricultural Produce');
+                  const qty = Number(item.quantity) || 1;
+                  const unit = item.unit || matchedProd.unit || 'KG';
+                  let price = Number(item.unitPrice || item.price || 0);
+                  if (!price || isNaN(price)) {
+                    price = Number(matchedProd.salesPrice || matchedProd.price || 100);
+                  }
+                  const subtotal = Number(item.subtotal ?? item.total ?? (price * qty));
+                  return (
+                    <tr key={idx}>
+                      <td className="p-3 font-mono">{idx + 1}</td>
+                      <td className="p-3 font-semibold text-slate-900">{name}</td>
+                      <td className="p-3">{qty} {unit}</td>
+                      <td className="p-3">₹{price.toLocaleString()}/{unit}</td>
+                      <td className="p-3 text-right font-bold text-slate-900">₹{subtotal.toLocaleString()}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="flex justify-between items-start pt-2 border-t border-slate-200">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-4 pt-2 border-t border-slate-200">
             <div className="space-y-1 text-[11px] text-slate-500">
               <p>Bank: {fpo?.bankDetails?.bankName || 'State Bank of India'}</p>
               <p>A/C: {fpo?.bankDetails?.accountNumber || '41209938102'}</p>
               <p>IFSC: {fpo?.bankDetails?.ifscCode || 'SBIN0001234'}</p>
             </div>
 
-            <div className="space-y-1.5 text-xs text-right w-64">
+            <div className="space-y-1.5 text-xs text-right w-full sm:w-64">
               <div className="flex justify-between text-slate-600">
                 <span>Items Subtotal:</span>
                 <span className="font-semibold text-slate-800">
