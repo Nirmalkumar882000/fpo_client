@@ -98,12 +98,12 @@ export const OrdersList = () => {
     e.preventDefault();
     if (!selectedOrder) return;
     generateDeliveryChallan(selectedOrder.id, {
-      vehicleNumber,
-      driverName,
-      driverPhone,
+      vehicleNumber: deliveryMethod === 'FPO Delivery Vehicle' ? vehicleNumber : '',
+      driverName: deliveryMethod === 'FPO Delivery Vehicle' ? driverName : '',
+      driverPhone: deliveryMethod === 'FPO Delivery Vehicle' ? driverPhone : '',
       deliveryMethod,
-      courierCompany,
-      courierEta
+      courierCompany: deliveryMethod === 'Third Party Express Courier' ? courierCompany : '',
+      courierEta: deliveryMethod === 'Third Party Express Courier' ? courierEta : ''
     });
     setIsDcModalOpen(false);
   };
@@ -572,7 +572,7 @@ export const OrdersList = () => {
         isOpen={isDcModalOpen}
         onClose={() => setIsDcModalOpen(false)}
         title={`Courier Dispatch & Delivery Challan - ${selectedOrder?.id}`}
-        subtitle={`Buyer: ${selectedOrder?.buyer?.name} • Destination: ${selectedOrder?.buyer?.district}`}
+        subtitle={`Buyer: ${selectedOrder?.buyer?.name || selectedOrder?.buyerName || 'Customer'} • Destination: ${selectedOrder?.buyer?.district || selectedOrder?.buyer?.address || 'Tamil Nadu'}`}
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleConfirmDc} className="space-y-4">
@@ -623,40 +623,44 @@ export const OrdersList = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Vehicle Number</label>
-              <input
-                type="text"
-                required
-                value={vehicleNumber}
-                onChange={(e) => setVehicleNumber(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
+          {deliveryMethod === 'FPO Delivery Vehicle' && (
+            <>
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Vehicle Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={vehicleNumber}
+                    onChange={(e) => setVehicleNumber(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Driver / Logistics Staff</label>
-              <input
-                type="text"
-                required
-                value={driverName}
-                onChange={(e) => setDriverName(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-          </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Driver / Logistics Staff *</label>
+                  <input
+                    type="text"
+                    required
+                    value={driverName}
+                    onChange={(e) => setDriverName(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-white border border-emerald-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Driver Phone Number</label>
-            <input
-              type="text"
-              required
-              value={driverPhone}
-              onChange={(e) => setDriverPhone(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Driver Phone Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={driverPhone}
+                    onChange={(e) => setDriverPhone(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           <div className="flex justify-end space-x-2 pt-4 border-t border-slate-100">
             <button
@@ -671,7 +675,15 @@ export const OrdersList = () => {
               className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5"
             >
               <Truck size={15} />
-              <span>Issue DC & Reduce Physical Stock (F12/F13)</span>
+              <span>
+                {deliveryMethod === 'Third Party Express Courier'
+                  ? 'Confirm Courier Dispatch'
+                  : deliveryMethod === 'Supplier Direct Delivery'
+                    ? 'Confirm Supplier Direct Dispatch'
+                    : deliveryMethod === 'Buyer Pickup from Supplier Site'
+                      ? 'Confirm Buyer Self Pickup'
+                      : 'Dispatch FPO Vehicle & Issue DC'}
+              </span>
             </button>
           </div>
         </form>
