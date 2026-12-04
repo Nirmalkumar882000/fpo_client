@@ -51,7 +51,9 @@ export const OrdersList = () => {
   const [vehicleNumber, setVehicleNumber] = useState('TN-38-BZ-4102');
   const [driverName, setDriverName] = useState('S. Murugan (FPO Field Team)');
   const [driverPhone, setDriverPhone] = useState('+91 96299 55667');
-  const [deliveryMethod, setDeliveryMethod] = useState('FPO Delivery Vehicle');
+  const [deliveryMethod, setDeliveryMethod] = useState('Third Party Express Courier');
+  const [courierCompany, setCourierCompany] = useState('ST Courier');
+  const [courierEta, setCourierEta] = useState('2-3 Business Days');
 
   // Wholesale Credit Settlement modal & Comms Modal
   const [settleModalOrder, setSettleModalOrder] = useState(null);
@@ -79,7 +81,16 @@ export const OrdersList = () => {
 
   const handleOpenDcModal = (order) => {
     setSelectedOrder(order);
-    setDeliveryMethod(order.deliveryMode === 'Buyer Pickup from Supplier Site' ? 'Buyer Pickup' : 'FPO Delivery Vehicle');
+    const modeStr = (order.deliveryMode || '').toLowerCase();
+    setDeliveryMethod(
+      modeStr.includes('pickup')
+        ? 'Buyer Pickup from Supplier Site'
+        : modeStr.includes('courier')
+          ? 'Third Party Express Courier'
+          : 'FPO Delivery Vehicle'
+    );
+    setCourierCompany(order.courierCompany || 'ST Courier');
+    setCourierEta(order.courierEta || '2-3 Business Days');
     setIsDcModalOpen(true);
   };
 
@@ -90,7 +101,9 @@ export const OrdersList = () => {
       vehicleNumber,
       driverName,
       driverPhone,
-      deliveryMethod
+      deliveryMethod,
+      courierCompany,
+      courierEta
     });
     setIsDcModalOpen(false);
   };
@@ -426,10 +439,11 @@ export const OrdersList = () => {
           {(row.orderStatus === 'Confirmed' || row.orderStatus === 'Payment Verified') && (
             <button
               onClick={() => handleOpenDcModal(row)}
-              className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+              className="px-2.5 py-1 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-semibold text-xs rounded-xl transition flex items-center space-x-1"
+              title="Dispatch Courier & Generate Delivery Challan"
             >
               <Truck size={13} />
-              <span>Issue DC (F12)</span>
+              <span>Courier Dispatch</span>
             </button>
           )}
 
@@ -553,11 +567,11 @@ export const OrdersList = () => {
         filterOptions={['Pending', 'Confirmed', 'Payment Verified', 'DC Generated', 'Delivered', 'Cancelled']}
       />
 
-      {/* Generate Delivery Challan Modal (F12) */}
+      {/* Courier Dispatch / Generate Delivery Challan Modal */}
       <Modal
         isOpen={isDcModalOpen}
         onClose={() => setIsDcModalOpen(false)}
-        title={`Generate Delivery Challan (DC) - ${selectedOrder?.id}`}
+        title={`Courier Dispatch & Delivery Challan - ${selectedOrder?.id}`}
         subtitle={`Buyer: ${selectedOrder?.buyer?.name} • Destination: ${selectedOrder?.buyer?.district}`}
         maxWidth="max-w-lg"
       >
@@ -582,6 +596,32 @@ export const OrdersList = () => {
               <option value="Third Party Express Courier">Third Party Express Courier</option>
             </select>
           </div>
+
+          {deliveryMethod === 'Third Party Express Courier' && (
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-sky-50/70 border border-sky-200">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Courier Company *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. ST Courier / DTDC"
+                  value={courierCompany}
+                  onChange={(e) => setCourierCompany(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-white border border-sky-200 rounded-lg text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Expected Delivery (ETA)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 2-3 Business Days"
+                  value={courierEta}
+                  onChange={(e) => setCourierEta(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-white border border-sky-200 rounded-lg text-xs font-semibold"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

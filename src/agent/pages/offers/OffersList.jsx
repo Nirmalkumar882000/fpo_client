@@ -198,9 +198,9 @@ export const OffersList = () => {
       header: 'Offer ID & Date',
       accessor: 'id',
       render: (row) => (
-        <div>
-          <span className="font-mono font-bold text-slate-900">{row.id}</span>
-          <p className="text-[11px] text-slate-400 mt-0.5">Harvest: {row.harvestDate || 'Fresh'}</p>
+        <div className="whitespace-nowrap">
+          <span className="font-mono font-bold text-xs text-slate-900 block">{row.id}</span>
+          <p className="text-[11px] text-slate-400 mt-0.5">{formatDate(row.harvestDate)}</p>
         </div>
       )
     },
@@ -208,9 +208,13 @@ export const OffersList = () => {
       header: 'Supplier & Farm',
       accessor: 'supplierName',
       render: (row) => (
-        <div>
-          <span className="font-semibold text-slate-800">{row.supplierName}</span>
-          <p className="text-[11px] text-slate-500">{row.farmLocation}</p>
+        <div className="max-w-[145px]">
+          <span className="font-semibold text-xs text-slate-800 block truncate" title={row.supplierName}>
+            {row.supplierName}
+          </span>
+          <p className="text-[11px] text-slate-500 truncate" title={row.farmLocation}>
+            {row.farmLocation}
+          </p>
         </div>
       )
     },
@@ -218,58 +222,56 @@ export const OffersList = () => {
       header: 'Produce & Variety',
       accessor: 'productName',
       render: (row) => (
-        <div>
-          <span className="font-bold text-emerald-950">{row.productName || row.product || 'Produce Item'}</span>
-          <p className="text-[11px] text-slate-500">{row.variety || 'Standard Quality'} • {row.quantity} {row.unit}</p>
+        <div className="max-w-[175px]">
+          <span className="font-bold text-xs text-emerald-950 block truncate" title={row.productName || row.product}>
+            {row.productName || row.product || 'Produce Item'}
+          </span>
+          <p className="text-[11px] text-slate-500 truncate" title={`${row.variety || 'Standard'} • ${row.quantity} ${row.unit}`}>
+            {row.variety || 'Standard'} • {row.quantity} {row.unit}
+          </p>
         </div>
       )
     },
     {
-      header: 'Scenario & Routing (F03 Step 4)',
+      header: 'Scenario & Routing',
       accessor: 'scenario',
       render: (row) => {
         const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
         return (
-          <div className="space-y-1">
-            <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
+          <div className="space-y-1 max-w-[170px]">
+            <span className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] font-bold ${
               isScenarioA
-                ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                : 'bg-sky-100 text-sky-900 border border-sky-300'
+                ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
+                : 'bg-sky-100 text-sky-900 border border-sky-200'
             }`}>
-              {isScenarioA ? 'Scenario A -> F04 QC' : 'Scenario B -> F16 Route'}
+              {isScenarioA ? 'Scenario A → F04 QC' : 'Scenario B → F16 Route'}
             </span>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-500 truncate" title={isScenarioA ? row.assignedQcStaff : row.sourcingRoute}>
               {isScenarioA
-                ? (row.assignedQcStaff ? `QC Assigned: ${row.assignedQcStaff}` : 'Commission (Supplier Site QC)')
-                : (row.sourcingRoute ? `F16: ${row.sourcingRoute}` : 'Awaiting F16 Pickup/Delivery Route')}
+                ? (row.assignedQcStaff ? `QC: ${row.assignedQcStaff}` : 'Commission (Supplier QC)')
+                : (row.sourcingRoute ? `F16: ${row.sourcingRoute}` : 'Awaiting F16 Route')}
             </p>
           </div>
         );
       }
     },
     {
-      header: 'Price Negotiation (F03 Step 5)',
+      header: 'Price Negotiation',
       accessor: 'agreedPrice',
       render: (row) => {
-        const askVal = row.supplierExpectedPrice || row.expectedPrice || row.askPrice || (row.agreedPrice ? Number(row.agreedPrice) + 10 : 350);
+        const askVal = row.supplierExpectedPrice || row.expectedPrice || row.askPrice || (row.agreedPrice ? Number(row.agreedPrice) + 10 : 0);
         return (
-          <div className="text-xs space-y-0.5">
+          <div className="text-xs space-y-0.5 whitespace-nowrap">
             <div className="flex items-center space-x-1">
-              <span className="text-slate-400">Ask:</span>
-              <span className="font-semibold text-slate-700">₹{askVal}</span>
+              <span className="text-slate-400 text-[11px]">Ask:</span>
+              <span className="font-mono font-semibold text-slate-700 text-[11px]">₹{askVal}</span>
             </div>
             <div className="flex items-center space-x-1">
-              <span className="text-emerald-700 font-bold">Agreed:</span>
-              <span className="font-bold text-emerald-900 text-sm">
+              <span className="text-emerald-700 font-bold text-[11px]">Agreed:</span>
+              <span className="font-mono font-bold text-emerald-900 text-xs">
                 {row.agreedPrice ? `₹${row.agreedPrice}/${row.unit}` : 'Pending'}
               </span>
             </div>
-            {row.smsConfirmationSent && (
-              <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                <CheckCircle2 size={10} />
-                <span>SMS Confirm Sent</span>
-              </span>
-            )}
           </div>
         );
       }
@@ -287,11 +289,11 @@ export const OffersList = () => {
 
         return (
           <div className="space-y-1">
-            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-block ${badgeColor}`}>
+            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-block whitespace-nowrap ${badgeColor}`}>
               {row.status}
             </span>
             {row.rejectionReason && (
-              <p className="text-[10px] text-rose-700 max-w-[140px] truncate" title={row.rejectionReason}>
+              <p className="text-[10px] text-rose-700 max-w-[130px] truncate" title={row.rejectionReason}>
                 Reason: {row.rejectionReason}
               </p>
             )}
@@ -305,35 +307,35 @@ export const OffersList = () => {
       render: (row) => {
         const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
         return (
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <div className="inline-grid grid-cols-2 gap-1 text-left">
             <button
               type="button"
               onClick={() => setViewOffer(row)}
-              className="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-xs rounded-xl shadow-2xs transition"
+              className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
               title="View Complete Offer Details"
             >
-              <Eye size={13} />
+              <Eye size={12} />
               <span>View</span>
             </button>
 
             {row.status !== 'Accepted' && row.status !== 'QC Failed' && row.status !== 'Closed - Not Agreed' && (
               <button
                 onClick={() => handleOpenNegotiate(row)}
-                className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-[#EAF6F0] text-[#007D6B] border border-[#C8E4D6] hover:bg-[#D2ECE0] font-semibold text-xs rounded-xl shadow-2xs transition"
+                className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-[#EAF6F0] text-[#007D6B] border border-[#C8E4D6] hover:bg-[#D2ECE0] font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
                 title="Negotiate Price (F03)"
               >
-                <IndianRupee size={13} />
-                <span>Negotiate Price</span>
+                <IndianRupee size={12} />
+                <span>Negotiate</span>
               </button>
             )}
 
             {(row.status === 'Price Agreed' || row.status === 'Closed - Not Agreed') && (
               <button
                 onClick={() => handleOpenCommsForOffer(row)}
-                className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 font-semibold text-xs rounded-xl shadow-2xs transition"
+                className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
                 title="Send SMS / WhatsApp Web to Supplier (F03 Step 5)"
               >
-                <MessageSquare size={13} />
+                <MessageSquare size={12} />
                 <span>SMS / WA</span>
               </button>
             )}
@@ -342,19 +344,19 @@ export const OffersList = () => {
               <>
                 <button
                   onClick={() => handleOpenQcAssign(row)}
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-semibold text-xs rounded-xl shadow-2xs transition"
+                  className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
                   title="Assign QC Staff before QC Stage (F04 Step 1)"
                 >
-                  <UserCheck size={13} />
-                  <span>{row.assignedQcStaff ? 'Reassign QC' : 'Assign QC'}</span>
+                  <UserCheck size={12} />
+                  <span>{row.assignedQcStaff ? 'Reassign' : 'Assign QC'}</span>
                 </button>
 
                 <button
                   onClick={() => navigate(`/agent/quality-control?offerId=${row.id}&mobile=true`)}
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-[#F5AE39] hover:bg-[#e59e28] text-[#081E24] font-bold text-xs rounded-xl shadow-xs transition"
+                  className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-[#F5AE39] hover:bg-[#e59e28] text-[#081E24] font-bold text-[11px] rounded-lg transition whitespace-nowrap"
                   title="Open Mobile QC Screen (F04)"
                 >
-                  <Smartphone size={13} />
+                  <Smartphone size={12} />
                   <span>Start QC</span>
                 </button>
               </>
@@ -364,10 +366,10 @@ export const OffersList = () => {
               <>
                 <button
                   onClick={() => handleOpenF16Modal(row)}
-                  className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 bg-[#007D6B] hover:bg-[#006657] text-white font-semibold text-xs rounded-xl shadow-xs transition"
+                  className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
                   title="F03 Step 4 No -> F16 Choose Sourcing Route (FPO Pickup vs Supplier Delivery)"
                 >
-                  <Truck size={13} />
+                  <Truck size={12} />
                   <span>{row.sourcingRoute ? 'Update F16 Route' : 'F16 Route'}</span>
                 </button>
 
