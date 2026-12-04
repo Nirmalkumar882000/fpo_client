@@ -966,6 +966,90 @@ export const initialInvoices = [
       fpoCommission: 5000,
       settlementStatus: "Pending Disbursement" // F14 check
     }
+  },
+  {
+    id: "INV-2026-002",
+    invoiceNumber: "INV/VB/2026/002",
+    orderId: "VB-ORD-9022",
+    date: "2026-11-24",
+    dueDate: "2026-12-09",
+    scenario: "Scenario B",
+    fpoDetails: initialFpoProfile,
+    buyerDetails: {
+      name: "Cauvery Organic Retail",
+      phone: "+91 94432 99881",
+      email: "procurement@cauveryorganic.in",
+      address: "18, Big Bazaar Street, Trichy, Tamil Nadu - 620008",
+      gst: "33AAACC4421L1Z9"
+    },
+    items: [
+      {
+        productName: "Pathaneer (Fresh Palm Nectar - Chilled)",
+        hsn: "22029990",
+        unitPrice: 45,
+        quantity: 200,
+        unit: "Liter",
+        subtotal: 9000
+      }
+    ],
+    subtotal: 9000,
+    deliveryCharge: 400,
+    gstRate: 5,
+    gstAmount: 450,
+    grandTotal: 9850,
+    paymentStatus: "Payment Pending",
+    paymentMode: "NEFT / Bank Transfer",
+    settlementDetails: {
+      supplierId: "sup_01",
+      supplierName: "Murugan Palmyra Collective",
+      agreedSupplierPrice: 32,
+      deliveredQuantity: 200,
+      supplierPayable: 6400,
+      fpoCommission: 2600,
+      settlementStatus: "Awaiting Buyer Settlement"
+    }
+  },
+  {
+    id: "INV-2026-003",
+    invoiceNumber: "INV/VB/2026/003",
+    orderId: "VB-ORD-9023",
+    date: "2026-11-26",
+    dueDate: "2026-11-26",
+    scenario: "Scenario A",
+    fpoDetails: initialFpoProfile,
+    buyerDetails: {
+      name: "Kovai Heritage Foods",
+      phone: "+91 98940 55123",
+      email: "orders@kovaiheritage.com",
+      address: "105, Avinashi Road, Coimbatore, Tamil Nadu - 641018",
+      gst: "33AABCK7712M1Z2"
+    },
+    items: [
+      {
+        productName: "Panangkarkandu (Palm Candy Crystals)",
+        hsn: "17019990",
+        unitPrice: 320,
+        quantity: 50,
+        unit: "KG",
+        subtotal: 16000
+      }
+    ],
+    subtotal: 16000,
+    deliveryCharge: 500,
+    gstRate: 12,
+    gstAmount: 1920,
+    grandTotal: 18420,
+    paymentStatus: "COD",
+    paymentMode: "Cash on Delivery",
+    settlementDetails: {
+      supplierId: "sup_03",
+      supplierName: "Thoothukudi Palm Growers FPO",
+      agreedSupplierPrice: 260,
+      deliveredQuantity: 50,
+      supplierPayable: 13000,
+      fpoCommission: 3000,
+      settlementStatus: "Pending Disbursement"
+    }
   }
 ];
 

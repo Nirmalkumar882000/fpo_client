@@ -62,8 +62,8 @@ export const STAGES = [
   {
     id: 'sourcing',
     label: 'Sourcing',
-    nextLabel: 'QC',
-    nextTo: '/agent/quality-control',
+    nextLabel: 'Inventory',
+    nextTo: '/agent/inventory',
     icon: FileSpreadsheet,
     items: [
       { to: '/agent/offers', label: 'Produce Offers & Neg.', icon: FileSpreadsheet, badgeKey: 'offers', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
@@ -76,7 +76,7 @@ export const STAGES = [
     nextTo: '/agent/inventory',
     icon: CheckCircle2,
     items: [
-      { to: '/agent/quality-control', label: 'Quality Control (QC)', icon: CheckCircle2, badgeKey: 'qc', roles: ['FPO Admin', 'Super Admin', 'QC Staff'] },
+      // { to: '/agent/quality-control', label: 'Quality Control (QC)', icon: CheckCircle2, badgeKey: 'qc', roles: ['FPO Admin', 'Super Admin', 'QC Staff'] },
       { to: '/agent/complaints', label: 'Quality Complaints', icon: AlertTriangle, badgeKey: 'complaints', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Field Staff'] }
     ]
   },

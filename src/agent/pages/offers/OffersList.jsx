@@ -318,7 +318,8 @@ export const OffersList = () => {
               <span>View</span>
             </button>
 
-            {row.status !== 'Accepted' && row.status !== 'QC Failed' && row.status !== 'Closed - Not Agreed' && (
+            {/* Negotiate Price & QC buttons commented out for direct-to-inventory flow */}
+            {/* {row.status !== 'Accepted' && row.status !== 'QC Failed' && row.status !== 'Closed - Not Agreed' && (
               <button
                 onClick={() => handleOpenNegotiate(row)}
                 className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-[#EAF6F0] text-[#007D6B] border border-[#C8E4D6] hover:bg-[#D2ECE0] font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
@@ -327,7 +328,7 @@ export const OffersList = () => {
                 <IndianRupee size={12} />
                 <span>Negotiate</span>
               </button>
-            )}
+            )} */}
 
             {(row.status === 'Price Agreed' || row.status === 'Closed - Not Agreed') && (
               <button
@@ -340,6 +341,7 @@ export const OffersList = () => {
               </button>
             )}
 
+            {/* QC Actions commented out for direct-to-inventory flow
             {row.status === 'Price Agreed' && isScenarioA && (
               <>
                 <button
@@ -390,6 +392,7 @@ export const OffersList = () => {
                 )}
               </>
             )}
+            */}
           </div>
         );
       }

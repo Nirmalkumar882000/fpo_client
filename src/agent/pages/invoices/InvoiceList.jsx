@@ -8,16 +8,85 @@ import {
   CheckCircle2,
   Calendar,
   Building2,
-  User
+  User,
+  Edit3
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 
 export const InvoiceList = () => {
-  const { invoices, fpo } = useApp();
+  const { invoices, fpo, updateInvoice } = useApp();
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    invoiceNumber: '',
+    date: '',
+    buyerName: '',
+    buyerAddress: '',
+    paymentStatus: 'Paid',
+    subtotal: 0,
+    deliveryCharge: 0,
+    gstRate: 5,
+    gstAmount: 0,
+    grandTotal: 0
+  });
+
+  const handleOpenEdit = (inv) => {
+    const subtotal = Number(inv.subtotal ?? inv.grandTotal ?? 0);
+    const deliveryCharge = Number(inv.deliveryCharge ?? 0);
+    const gstAmount = Number(inv.gstAmount ?? 0);
+    const gstRate = inv.gstRate ?? (subtotal > 0 ? Math.round((gstAmount / subtotal) * 100) : 5);
+    const grandTotal = Number(inv.grandTotal ?? (subtotal + gstAmount + deliveryCharge));
+    setSelectedInvoice(inv);
+    setEditForm({
+      invoiceNumber: inv.invoiceNumber || '',
+      date: inv.date || new Date().toISOString().split('T')[0],
+      buyerName: inv.buyerDetails?.name || '',
+      buyerAddress: inv.buyerDetails?.address || '',
+      paymentStatus: inv.paymentStatus || 'Paid',
+      subtotal,
+      deliveryCharge,
+      gstRate,
+      gstAmount,
+      grandTotal
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const recalcTotals = (next) => {
+    const sub = Number(next.subtotal) || 0;
+    const del = Number(next.deliveryCharge) || 0;
+    const rate = Number(next.gstRate) || 0;
+    const gst = Math.round((sub * rate) / 100);
+    return {
+      ...next,
+      gstAmount: gst,
+      grandTotal: sub + gst + del
+    };
+  };
+
+  const handleSaveEdit = (e) => {
+    e.preventDefault();
+    if (!selectedInvoice) return;
+    updateInvoice(selectedInvoice.id || selectedInvoice.invoiceNumber, {
+      invoiceNumber: editForm.invoiceNumber,
+      date: editForm.date,
+      paymentStatus: editForm.paymentStatus,
+      subtotal: Number(editForm.subtotal) || 0,
+      deliveryCharge: Number(editForm.deliveryCharge) || 0,
+      gstRate: Number(editForm.gstRate) || 0,
+      gstAmount: Number(editForm.gstAmount) || 0,
+      grandTotal: Number(editForm.grandTotal) || 0,
+      buyerDetails: {
+        ...(selectedInvoice.buyerDetails || {}),
+        name: editForm.buyerName,
+        address: editForm.buyerAddress
+      }
+    });
+    setIsEditModalOpen(false);
+  };
 
   const handlePrint = () => {
     window.print();
@@ -80,16 +149,26 @@ export const InvoiceList = () => {
       header: 'Actions',
       className: 'text-right',
       render: (row) => (
-        <button
-          onClick={() => {
-            setSelectedInvoice(row);
-            setIsPrintModalOpen(true);
-          }}
-          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-        >
-          <Printer size={13} />
-          <span>Print Tax Invoice (F13)</span>
-        </button>
+        <div className="flex items-center justify-end space-x-2">
+          <button
+            onClick={() => handleOpenEdit(row)}
+            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            title="Edit Invoice Amount, GST & Details"
+          >
+            <Edit3 size={13} />
+            <span>Edit</span>
+          </button>
+          <button
+            onClick={() => {
+              setSelectedInvoice(row);
+              setIsPrintModalOpen(true);
+            }}
+            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+          >
+            <Printer size={13} />
+            <span>Print Tax Invoice (F13)</span>
+          </button>
+        </div>
       )
     }
   ];
@@ -108,6 +187,25 @@ export const InvoiceList = () => {
           <p className="text-xs text-slate-500 mt-1">
             Official B2B/B2C tax invoices generated upon order dispatch. Contains itemized produce, delivery charges, and GST details.
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value=""
+            onChange={(e) => {
+              const inv = invoices.find(
+                (i) => (i.id || i.invoiceNumber) === e.target.value || i.invoiceNumber === e.target.value
+              );
+              if (inv) handleOpenEdit(inv);
+            }}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="">Select Invoice to Edit...</option>
+            {invoices.map((inv) => (
+              <option key={inv.id || inv.invoiceNumber} value={inv.id || inv.invoiceNumber}>
+                {inv.invoiceNumber || inv.orderId} — {inv.buyerDetails?.name || 'Buyer'} (₹{(inv.grandTotal || 0).toLocaleString()})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -249,6 +347,154 @@ export const InvoiceList = () => {
             </div>
           </div>
         </div>
+      </Modal>
+
+      {/* Edit Invoice Modal */}
+      <Modal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        title={`Edit Invoice — ${editForm.invoiceNumber || selectedInvoice?.orderId}`}
+        subtitle="Manually adjust invoice amount, GST, delivery charges, buyer details, or payment status."
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Invoice Number</label>
+              <input
+                type="text"
+                value={editForm.invoiceNumber}
+                onChange={(e) => setEditForm({ ...editForm, invoiceNumber: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Invoice Date</label>
+              <input
+                type="date"
+                value={editForm.date}
+                onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer Name</label>
+              <input
+                type="text"
+                value={editForm.buyerName}
+                onChange={(e) => setEditForm({ ...editForm, buyerName: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Status</label>
+              <select
+                value={editForm.paymentStatus}
+                onChange={(e) => setEditForm({ ...editForm, paymentStatus: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="Paid">Paid</option>
+                <option value="COD">COD</option>
+                <option value="Payment Pending">Payment Pending</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer Address</label>
+            <input
+              type="text"
+              value={editForm.buyerAddress}
+              onChange={(e) => setEditForm({ ...editForm, buyerAddress: e.target.value })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">Amount & GST Breakdown</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subtotal (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.subtotal}
+                  onChange={(e) => setEditForm(recalcTotals({ ...editForm, subtotal: Number(e.target.value) }))}
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">GST %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={editForm.gstRate}
+                  onChange={(e) => setEditForm(recalcTotals({ ...editForm, gstRate: Number(e.target.value) }))}
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">GST Amt (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.gstAmount}
+                  onChange={(e) => {
+                    const gst = Number(e.target.value) || 0;
+                    setEditForm({
+                      ...editForm,
+                      gstAmount: gst,
+                      grandTotal: (Number(editForm.subtotal) || 0) + gst + (Number(editForm.deliveryCharge) || 0)
+                    });
+                  }}
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Delivery (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.deliveryCharge}
+                  onChange={(e) => setEditForm(recalcTotals({ ...editForm, deliveryCharge: Number(e.target.value) }))}
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+              <span className="text-xs font-bold text-slate-700">Grand Total (₹)</span>
+              <input
+                type="number"
+                min="0"
+                value={editForm.grandTotal}
+                onChange={(e) => setEditForm({ ...editForm, grandTotal: Number(e.target.value) })}
+                className="w-36 px-3 py-1.5 border border-emerald-300 bg-white rounded-lg text-right text-sm font-bold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsEditModalOpen(false)}
+              className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition"
+            >
+              Save Invoice Changes
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

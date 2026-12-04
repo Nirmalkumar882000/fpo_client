@@ -52,10 +52,10 @@ export const CreateOffer = () => {
       commissionOrMargin: Number(formData.salesPrice) > 0 ? Number(formData.salesPrice) - Number(formData.negotiatedPrice) : 0,
       giEligible: selectedSupplier?.giEligibility || false,
       images: [formData.images],
-      status: 'Submitted'
+      status: 'Added to Inventory'
     });
 
-    navigate('/agent/offers');
+    navigate('/agent/inventory');
   };
 
   return (

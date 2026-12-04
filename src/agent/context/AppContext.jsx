@@ -299,18 +299,110 @@ export const AppProvider = ({ children }) => {
     showToast('Supplier removed.');
   };
 
-  // Offers Management (F02, F03)
+  // Offers Management (F02) - Direct to Inventory (QC & Negotiate bypassed)
   const createOffer = (offerData) => {
+    const qty = Number(offerData.quantity || 0);
+    const unitPrice = Number(offerData.agreedPrice || offerData.negotiatedPrice || offerData.supplierExpectedPrice || 0);
     const newOffer = {
       ...offerData,
       id: `OFF-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
       createdAt: new Date().toISOString(),
-      status: offerData.status || 'Submitted',
-      qcStatus: 'Not Started'
+      status: 'Added to Inventory',
+      qcStatus: 'Bypassed (Direct to Inventory)',
+      agreedPrice: unitPrice
     };
     storageService.addRecord(STORAGE_KEYS.OFFERS, newOffer);
+
+    // Direct to Inventory flow when supplier & produce are added
+    if (qty > 0) {
+      const ts = Date.now();
+      const prodName = `${offerData.productName}${offerData.variety ? ` (${offerData.variety})` : ''}`;
+      if (offerData.scenario === 'Scenario A') {
+        const invRecord = {
+          id: `INV-SUP-${ts}`,
+          productId: `PROD-${ts}`,
+          productName: prodName,
+          scenario: 'Scenario A',
+          supplierId: offerData.supplierId,
+          supplierName: offerData.supplierName,
+          location: offerData.farmLocation || `${offerData.supplierName} Site`,
+          agreedSupplierPrice: unitPrice,
+          qcAcceptedQuantity: qty,
+          totalStock: qty,
+          availableQuantity: qty,
+          lockedQuantity: 0,
+          soldQuantity: 0,
+          unit: offerData.unit,
+          stockStatus: 'In Stock',
+          ownership: 'Supplier',
+          supplierLockStatus: 'Pending Supplier Confirm (D07)',
+          confirmationChannel: 'Direct Inventory Entry',
+          stockLockHistory: [
+            {
+              action: 'Direct to Inventory (Supplier & Produce Added)',
+              quantity: qty,
+              time: new Date().toISOString(),
+              by: 'FPO Admin'
+            }
+          ],
+          lastUpdated: new Date().toISOString().split('T')[0]
+        };
+        storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
+
+        const productRecord = {
+          id: invRecord.productId,
+          name: prodName,
+          category: offerData.category,
+          variety: offerData.variety,
+          scenario: 'Scenario A',
+          sellerName: offerData.supplierName,
+          supplierId: offerData.supplierId,
+          supplierPrice: unitPrice,
+          salesPrice: offerData.salesPrice || Math.round(unitPrice * 1.25),
+          commissionOrMargin: (offerData.salesPrice || Math.round(unitPrice * 1.25)) - unitPrice,
+          availableQuantity: qty,
+          totalStock: qty,
+          lockedQuantity: 0,
+          soldQuantity: 0,
+          unit: offerData.unit,
+          description: `${offerData.expectedQuality || 'Fresh produce'}. Sourced directly from ${offerData.supplierName}.`,
+          fpoTag: true,
+          giTag: offerData.giEligible || false,
+          giDetails: offerData.giEligible ? 'Authentic Registered GI Produce' : '',
+          status: 'Published',
+          images: offerData.images,
+          pickupAddress: offerData.farmLocation,
+          rating: 4.8,
+          reviewsCount: 1
+        };
+        storageService.addRecord(STORAGE_KEYS.PRODUCTS, productRecord);
+      } else {
+        const invRecord = {
+          id: `INV-FPO-${ts}`,
+          productId: `PROD-${ts}`,
+          productName: prodName,
+          scenario: 'Scenario B',
+          supplierId: offerData.supplierId,
+          supplierName: offerData.supplierName,
+          fpoWarehouse: fpo?.address || 'Velaan Bay Central Hub, Udumalpet',
+          purchasePrice: unitPrice,
+          acceptedQuantity: qty,
+          rejectedQuantity: 0,
+          totalStock: qty,
+          availableQuantity: qty,
+          lockedQuantity: 0,
+          soldQuantity: 0,
+          unit: offerData.unit,
+          stockStatus: 'In Stock',
+          ownership: 'FPO',
+          lastUpdated: new Date().toISOString().split('T')[0]
+        };
+        storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
+      }
+    }
+
     reloadAll();
-    showToast(`Supply offer ${newOffer.id} created.`);
+    showToast(`Produce ${newOffer.productName} added directly to Inventory.`);
     return newOffer;
   };
 
@@ -2103,6 +2195,19 @@ export const AppProvider = ({ children }) => {
     return created;
   };
 
+  // Update Invoice (Manual Edit for Amount, GST, Delivery, Buyer Details, Payment Status)
+  const updateInvoice = (invoiceId, updates) => {
+    const currentInvoices = storageService.getData(STORAGE_KEYS.INVOICES) || [];
+    const updatedInvoices = currentInvoices.map(inv =>
+      inv.id === invoiceId || inv.invoiceNumber === invoiceId
+        ? { ...inv, ...updates, updatedAt: new Date().toISOString() }
+        : inv
+    );
+    storageService.setData(STORAGE_KEYS.INVOICES, updatedInvoices);
+    reloadAll();
+    showToast(`Invoice ${updates.invoiceNumber || invoiceId} updated successfully.`);
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2141,6 +2246,7 @@ export const AppProvider = ({ children }) => {
         markOrderDelivered,
         deliveries,
         invoices,
+        updateInvoice,
         complaints,
         resolveComplaint,
         restoreSupplierTags,

@@ -121,7 +121,7 @@ class StorageService {
       localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.DELIVERIES, JSON.stringify([]));
-      localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(initialInvoices));
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.LEDGERS, JSON.stringify({ supplierLedger: [], fpoCommissionLedger: [] }));
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialOpenDecisionsSettings));
