@@ -77,7 +77,7 @@ export const STAGES = [
     icon: CheckCircle2,
     items: [
       // { to: '/agent/quality-control', label: 'Quality Control (QC)', icon: CheckCircle2, badgeKey: 'qc', roles: ['FPO Admin', 'Super Admin', 'QC Staff'] },
-      { to: '/agent/complaints', label: 'Quality Complaints', icon: AlertTriangle, badgeKey: 'complaints', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Field Staff'] }
+      { to: '/agent/complaints', label: 'Complaints', icon: AlertTriangle, badgeKey: 'complaints', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Field Staff'] }
     ]
   },
   {

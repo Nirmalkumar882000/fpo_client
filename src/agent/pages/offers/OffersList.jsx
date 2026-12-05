@@ -244,7 +244,7 @@ export const OffersList = () => {
                 ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
                 : 'bg-sky-100 text-sky-900 border border-sky-200'
             }`}>
-              {isScenarioA ? 'Scenario A → F04 QC' : 'Scenario B → F16 Route'}
+              {isScenarioA ? 'Scenario A' : 'Scenario B'}
             </span>
             <p className="text-[10px] text-slate-500 truncate" title={isScenarioA ? row.assignedQcStaff : row.sourcingRoute}>
               {isScenarioA

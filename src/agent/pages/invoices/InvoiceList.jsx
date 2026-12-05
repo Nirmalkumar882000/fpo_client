@@ -30,7 +30,8 @@ export const InvoiceList = () => {
     deliveryCharge: 0,
     gstRate: 5,
     gstAmount: 0,
-    grandTotal: 0
+    grandTotal: 0,
+    notes: ''
   });
 
   const handleOpenEdit = (inv) => {
@@ -50,7 +51,8 @@ export const InvoiceList = () => {
       deliveryCharge,
       gstRate,
       gstAmount,
-      grandTotal
+      grandTotal,
+      notes: inv.notes || ''
     });
     setIsEditModalOpen(true);
   };
@@ -79,6 +81,7 @@ export const InvoiceList = () => {
       gstRate: Number(editForm.gstRate) || 0,
       gstAmount: Number(editForm.gstAmount) || 0,
       grandTotal: Number(editForm.grandTotal) || 0,
+      notes: editForm.notes || '',
       buyerDetails: {
         ...(selectedInvoice.buyerDetails || {}),
         name: editForm.buyerName,
@@ -334,6 +337,14 @@ export const InvoiceList = () => {
               </div>
             </div>
 
+            {/* Notes (if any) */}
+            {selectedInvoice?.notes && (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
+                <p className="font-bold text-slate-800 uppercase tracking-wider text-[10px] mb-1">Note / Remarks</p>
+                <p className="whitespace-pre-line">{selectedInvoice.notes}</p>
+              </div>
+            )}
+
             {/* Signature */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pt-8 text-xs border-t border-slate-200">
               <p className="text-[10px] text-slate-400 max-w-xs">
@@ -477,6 +488,17 @@ export const InvoiceList = () => {
                 className="w-36 px-3 py-1.5 border border-emerald-300 bg-white rounded-lg text-right text-sm font-bold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Note / Remarks (Visible in Print)</label>
+            <textarea
+              rows={2}
+              value={editForm.notes}
+              onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+              placeholder="Add any invoice note, payment terms, or remarks..."
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
           </div>
 
           <div className="flex justify-end space-x-2 pt-2">
