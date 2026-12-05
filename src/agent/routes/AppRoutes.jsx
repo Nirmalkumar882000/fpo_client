@@ -15,6 +15,7 @@ import { InventoryManagement } from '../pages/inventory/InventoryManagement';
 import { PricingManagement } from '../pages/pricing/PricingManagement';
 import { DiscountManagement } from '../pages/pricing/DiscountManagement';
 import { CatalogueList } from '../pages/products/CatalogueList';
+import { ProductDetailsList } from '../pages/products/ProductDetailsList';
 import { ClientsList } from '../pages/clients/ClientsList';
 import { OrdersList } from '../pages/orders/OrdersList';
 import { OrderDetail } from '../pages/orders/OrderDetail';
@@ -73,6 +74,7 @@ export const AppRoutes = () => {
         <Route path="pricing" element={<PricingManagement />} />
         <Route path="discounts" element={<DiscountManagement />} />
         <Route path="catalogue" element={<CatalogueList />} />
+        <Route path="product-details" element={<ProductDetailsList />} />
         <Route path="products" element={<CatalogueList />} />
         <Route path="clients" element={<ClientsList />} />
 

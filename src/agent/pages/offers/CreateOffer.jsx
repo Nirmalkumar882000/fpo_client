@@ -31,6 +31,14 @@ export const CreateOffer = () => {
 
   const selectedSupplier = suppliers.find(s => s.id === formData.supplierId);
 
+  const masterProducts = products.filter(p => !(p.id || '').startsWith('PALM-'));
+  const getScopedProducts = (cat) => {
+    if (masterProducts.length > 0) {
+      return masterProducts.filter(p => !cat || p.category === cat);
+    }
+    return getProductsForCategory(cat, products);
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const newOffer = createOffer({
@@ -176,7 +184,7 @@ export const CreateOffer = () => {
                 value={formData.category}
                 onChange={(e) => {
                   const newCat = e.target.value;
-                  const catItems = getProductsForCategory(newCat, products);
+                  const catItems = getScopedProducts(newCat);
                   const first = catItems[0];
                   setFormData({
                     ...formData,
@@ -204,7 +212,7 @@ export const CreateOffer = () => {
                 Product Name ({formData.category || 'Palm Products'})
               </label>
               {(() => {
-                const catProducts = getProductsForCategory(formData.category, products);
+                const catProducts = getScopedProducts(formData.category);
                 const isKnown = catProducts.some(p => p.name === formData.productName);
                 return (
                   <>

@@ -99,7 +99,8 @@ export const STAGES = [
     items: [
       { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
       { to: '/agent/discounts', label: 'Discounts & Coupons', icon: Percent, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
-      { to: '/agent/catalogue', label: 'Produce Catalogue', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] }
+      { to: '/agent/catalogue', label: 'Produce Catalogue', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
+      { to: '/agent/product-details', label: 'Product Details', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] }
     ]
   },
   {
