@@ -71,7 +71,7 @@ export const STAGES = [
   },
   {
     id: 'qc',
-    label: 'QC',
+    label: 'Quality Complaints',
     nextLabel: 'Inventory',
     nextTo: '/agent/inventory',
     icon: CheckCircle2,
