@@ -298,7 +298,7 @@ export const CreateOffer = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Supplier Expected Price (₹ per {formData.unit || 'KG'})
+                Agreed Price (₹ per {formData.unit || 'KG'})
               </label>
               <div className="relative">
                 <input
