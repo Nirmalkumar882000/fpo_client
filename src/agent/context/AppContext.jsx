@@ -826,6 +826,28 @@ export const AppProvider = ({ children }) => {
     const sup = suppliers.find(s => s.id === productData.supplierId) || suppliers[0];
     const prodId = `PROD-${Date.now().toString().slice(-6)}`;
     const availQty = Math.max(0, Number(productData.availableQuantity) || 0);
+    const trimmedName = productData.name.trim();
+
+    // Prevent duplicate product in Catalogue: if same product name exists, merge stock instead
+    const existingProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    const duplicate = existingProducts.find(
+      (p) => (p.name || '').trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (duplicate) {
+      const updatedAvail = Number(duplicate.availableQuantity || 0) + availQty;
+      const updatedTotal = Number(duplicate.totalStock || duplicate.availableQuantity || 0) + availQty;
+      storageService.updateRecord(STORAGE_KEYS.PRODUCTS, duplicate.id, {
+        availableQuantity: updatedAvail,
+        totalStock: updatedTotal,
+        totalQuantity: updatedTotal,
+        salesPrice: salesPrice > 0 ? salesPrice : duplicate.salesPrice,
+        price: salesPrice > 0 ? salesPrice : duplicate.price
+      });
+      reloadAll();
+      showToast(`"${trimmedName}" already exists in Catalogue — added +${availQty} ${duplicate.unit || 'KG'} to existing stock.`);
+      return duplicate;
+    }
+
     const uploadedImg = productData.imageUrl || productData.images?.[0] || '';
     const sellerDisplay =
       scenario === 'Scenario A'

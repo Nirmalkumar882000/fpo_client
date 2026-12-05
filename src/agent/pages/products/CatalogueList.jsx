@@ -392,7 +392,8 @@ export const CatalogueList = () => {
 
                   {/* Display Identity (A-I6 / B-I6) */}
                   <div className="pt-2 border-t border-slate-100 text-[11px] flex items-center justify-between">
-                    <span className="text-slate-400 truncate">Sold Under: <strong className="text-slate-800">{prod.sellerName}</strong></span>
+                    {/* Seller-based label hidden for selling catalogue */}
+                    {/* <span className="text-slate-400 truncate">Sold Under: <strong className="text-slate-800">{prod.sellerName}</strong></span> */}
                     <span className="font-mono text-[10px] text-slate-400">{prod.id}</span>
                   </div>
                 </div>
@@ -410,13 +411,14 @@ export const CatalogueList = () => {
                       MRP ₹{prod.mrp || Math.round(Number(prod.salesPrice || 0) * 1.2)}
                     </span>
                   </div>
-                  <div className="flex items-center space-x-2 text-[10px] text-slate-500 font-mono">
+                  {/* Cost & Margin hidden on Produce Catalogue (shown only on Supplier/Warehouse side) */}
+                  {/* <div className="flex items-center space-x-2 text-[10px] text-slate-500 font-mono">
                     <span>Cost: ₹{prod.baseCost ?? prod.supplierPrice ?? prod.purchasePrice ?? 0}/{prod.unit}</span>
                     <span>•</span>
                     <span className="text-emerald-700 font-bold">
                       Margin: ₹{Math.max(0, Number(prod.salesPrice || 0) - Number(prod.baseCost ?? prod.supplierPrice ?? prod.purchasePrice ?? 0))}
                     </span>
-                  </div>
+                  </div> */}
                 </div>
 
                 <div className="flex items-center space-x-1">
