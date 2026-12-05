@@ -222,7 +222,7 @@ export const CreateOffer = () => {
                       onChange={(e) => {
                         const val = e.target.value;
                         if (val === '__CUSTOM__') {
-                          setFormData({ ...formData, productName: '' });
+                          navigate('/agent/product-details');
                           return;
                         }
                         const matched = catProducts.find(p => p.name === val);
