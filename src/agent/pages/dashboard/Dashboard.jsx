@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -15,7 +15,8 @@ import {
   Truck,
   TrendingUp,
   ShieldCheck,
-  Tag
+  Tag,
+  Calendar
 } from 'lucide-react';
 import {
   BarChart,
@@ -39,11 +40,68 @@ export const Dashboard = () => {
   const { suppliers = [], products = [], offers = [], qcRecords = [], inventory = [], orders = [], complaints = [], ledgers = {} } = useApp();
   const navigate = useNavigate();
 
+  const [dateFilter, setDateFilter] = useState('all'); // 'all' | 'today' | 'week' | 'month' | 'year' | 'custom'
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+
+  const isWithinDateRange = (rawDate) => {
+    if (dateFilter === 'all') return true;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return false;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    if (dateFilter === 'today') {
+      return d >= startOfToday && d < new Date(startOfToday.getTime() + 86400000);
+    }
+    if (dateFilter === 'week') {
+      const weekAgo = new Date(startOfToday.getTime() - 6 * 86400000);
+      return d >= weekAgo && d <= now;
+    }
+    if (dateFilter === 'month') {
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }
+    if (dateFilter === 'year') {
+      return d.getFullYear() === now.getFullYear();
+    }
+    if (dateFilter === 'custom') {
+      const start = customStart ? new Date(`${customStart}T00:00:00`) : null;
+      const end = customEnd ? new Date(`${customEnd}T23:59:59`) : null;
+      if (start && d < start) return false;
+      if (end && d > end) return false;
+      return true;
+    }
+    return true;
+  };
+
+  const filteredOffers = useMemo(
+    () => offers.filter(o => isWithinDateRange(o.createdAt || o.date || o.harvestDate)),
+    [offers, dateFilter, customStart, customEnd]
+  );
+  const filteredOrders = useMemo(
+    () => orders.filter(o => isWithinDateRange(o.createdAt || o.orderDate || o.date)),
+    [orders, dateFilter, customStart, customEnd]
+  );
+  const filteredComplaints = useMemo(
+    () => complaints.filter(c => isWithinDateRange(c.createdAt || c.date)),
+    [complaints, dateFilter, customStart, customEnd]
+  );
+  const filteredCommissionLedger = useMemo(
+    () => (ledgers?.fpoCommissionLedger || []).filter(l => isWithinDateRange(l.date || l.createdAt)),
+    [ledgers, dateFilter, customStart, customEnd]
+  );
+  const filteredSupplierLedger = useMemo(
+    () => (ledgers?.supplierLedger || []).filter(l => isWithinDateRange(l.date || l.createdAt)),
+    [ledgers, dateFilter, customStart, customEnd]
+  );
+
   // Dynamic calculations from LocalStorage
   const totalSuppliersCount = suppliers.length;
   const activeProductsCount = products.filter(p => p.status === 'Published').length;
-  const totalOffersCount = offers.length;
-  const pendingQcCount = offers.filter(o => o.status === 'Price Agreed').length;
+  const totalOffersCount = filteredOffers.length;
+  const pendingQcCount = filteredOffers.filter(o => o.status === 'Price Agreed').length;
 
   // Stock calculations
   const supplierStockQty = inventory
@@ -54,31 +112,31 @@ export const Dashboard = () => {
     .filter(i => i.scenario === 'Scenario B')
     .reduce((acc, curr) => acc + (Number(curr.availableQuantity) || 0), 0);
 
-  const activeOrdersCount = orders.filter(
+  const activeOrdersCount = filteredOrders.filter(
     o => o.orderStatus !== 'Delivered' && o.orderStatus !== 'Cancelled'
   ).length;
 
-  const pendingPaymentsCount = orders.filter(
+  const pendingPaymentsCount = filteredOrders.filter(
     o => o.paymentStatus === 'Payment Submitted - To Verify' || o.paymentStatus === 'Payment Pending'
   ).length;
 
-  const totalSalesRevenue = orders
+  const totalSalesRevenue = filteredOrders
     .filter(o => o.orderStatus !== 'Cancelled')
     .reduce((acc, curr) => acc + (Number(curr.grandTotal) || 0), 0);
 
-  const totalCommissionEarned = ledgers?.fpoCommissionLedger?.reduce(
+  const totalCommissionEarned = filteredCommissionLedger.reduce(
     (acc, curr) => acc + (Number(curr.commissionEarned) || 0),
     0
-  ) || 0;
+  );
 
-  const openComplaintsCount = complaints.filter(
+  const openComplaintsCount = filteredComplaints.filter(
     c => c.status === 'Submitted' || c.status === 'Under Investigation'
   ).length;
 
-  const totalSupplierPayables = ledgers?.supplierLedger?.reduce(
+  const totalSupplierPayables = filteredSupplierLedger.reduce(
     (acc, curr) => acc + (Number(curr.balance) || 0),
     0
-  ) || 0;
+  );
 
   // Chart data: Monthly Sales
   const monthlySalesData = [
@@ -143,6 +201,59 @@ export const Dashboard = () => {
             <span>Manual Order (F09)</span>
           </button>
         </div>
+      </div>
+
+      {/* Date Range Filter Bar */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-bold text-slate-600 flex items-center space-x-1.5 mr-2">
+            <Calendar size={14} className="text-emerald-700" />
+            <span>Period:</span>
+          </span>
+          {[
+            { id: 'all', label: 'All Time' },
+            { id: 'today', label: 'Today' },
+            { id: 'week', label: 'Weekly' },
+            { id: 'month', label: 'Monthly' },
+            { id: 'year', label: 'Yearly' },
+            { id: 'custom', label: 'Custom Date' }
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              onClick={() => setDateFilter(opt.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                dateFilter === opt.id
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {dateFilter === 'custom' && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex items-center space-x-1.5">
+              <span className="text-slate-500 font-semibold">From:</span>
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div className="flex items-center space-x-1.5">
+              <span className="text-slate-500 font-semibold">To:</span>
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* KPI Cards Grid */}
