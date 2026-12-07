@@ -217,8 +217,18 @@ export const AppProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    // Storage events are dispatched synchronously, and reloadAll() itself may write
+    // healed data back to storage. Ignore events fired while a reload is in progress
+    // to prevent recursive reloads (Maximum call stack size exceeded).
+    let isReloading = false;
     const handleStorageUpdate = () => {
-      reloadAll();
+      if (isReloading) return;
+      isReloading = true;
+      try {
+        reloadAll();
+      } finally {
+        isReloading = false;
+      }
     };
 
     window.addEventListener('velaan_storage_update', handleStorageUpdate);

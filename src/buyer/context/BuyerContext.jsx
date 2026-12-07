@@ -101,8 +101,17 @@ export const BuyerProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    // Guard against recursive reloads: reloadBuyerData() may write healed products
+    // back to storage, which synchronously dispatches the same events again.
+    let isReloading = false;
     const handleUpdate = () => {
-      reloadBuyerData();
+      if (isReloading) return;
+      isReloading = true;
+      try {
+        reloadBuyerData();
+      } finally {
+        isReloading = false;
+      }
     };
     window.addEventListener('velaan_buyer_storage_update', handleUpdate);
     window.addEventListener('velaan_storage_update', handleUpdate);

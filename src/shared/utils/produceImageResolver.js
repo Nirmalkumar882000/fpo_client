@@ -164,7 +164,21 @@ export const sanitizeProduceCatalog = (productsList = []) => {
     const updatedImages = [correctImage];
     const imageOutOfSync = prod.image !== correctImage || prod.images?.[0] !== correctImage;
 
-    if (needsImageFix || imageOutOfSync || !prod.mrp || !prod.discountPercent) {
+    // Only flag a change when a stored value actually differs. A discountPercent of 0
+    // is valid (no MRP above price) — treating it as "missing" made every heal pass
+    // report a change, re-write storage, and re-trigger the sync listeners forever.
+    if (
+      needsImageFix ||
+      imageOutOfSync ||
+      prod.mrp !== mrp ||
+      prod.discountPercent !== discountPercent ||
+      prod.price !== price ||
+      prod.salesPrice !== price ||
+      prod.marketPrice !== mrp ||
+      prod.savingsAmount !== savings ||
+      !prod.rating ||
+      !prod.reviewsCount
+    ) {
       wasModified = true;
     }
 

@@ -53,7 +53,10 @@ export const unifiedStorageService = {
 
   set: (key, value) => {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      const serialized = JSON.stringify(value);
+      // Skip no-op writes so sync listeners don't re-trigger each other endlessly.
+      if (localStorage.getItem(key) === serialized) return;
+      localStorage.setItem(key, serialized);
       // Dispatch both custom event and storage event trigger
       window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME, { detail: { key, value } }));
       window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key } }));

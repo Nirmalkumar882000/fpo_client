@@ -49,7 +49,10 @@ class BuyerStorageService {
 
   setData(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      const serialized = JSON.stringify(value);
+      // Skip no-op writes so sync listeners don't re-trigger each other endlessly.
+      if (localStorage.getItem(key) === serialized) return true;
+      localStorage.setItem(key, serialized);
       window.dispatchEvent(new CustomEvent('velaan_buyer_storage_update', { detail: { key } }));
       window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key } }));
       return true;

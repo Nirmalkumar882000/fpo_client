@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileSpreadsheet, Save, Info, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -29,6 +29,9 @@ export const CreateOffer = () => {
     images: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80'
   });
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
   const selectedSupplier = suppliers.find(s => s.id === formData.supplierId);
 
   const masterProducts = products.filter(p => !(p.id || '').startsWith('PALM-'));
@@ -41,27 +44,39 @@ export const CreateOffer = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const newOffer = createOffer({
-      supplierId: formData.supplierId,
-      supplierName: selectedSupplier ? selectedSupplier.name : 'Unknown Supplier',
-      productName: formData.productName,
-      variety: formData.variety,
-      category: formData.category,
-      scenario: formData.scenario,
-      quantity: Number(formData.quantity),
-      unit: formData.unit,
-      expectedQuality: formData.expectedQuality,
-      harvestDate: formData.harvestDate,
-      farmLocation: formData.farmLocation || selectedSupplier?.farmLocation,
-      supplierExpectedPrice: Number(formData.supplierExpectedPrice),
-      negotiatedPrice: Number(formData.negotiatedPrice),
-      agreedPrice: Number(formData.negotiatedPrice),
-      salesPrice: Number(formData.salesPrice) || 0,
-      commissionOrMargin: Number(formData.salesPrice) > 0 ? Number(formData.salesPrice) - Number(formData.negotiatedPrice) : 0,
-      giEligible: selectedSupplier?.giEligibility || false,
-      images: [formData.images],
-      status: 'Added to Inventory'
-    });
+    // Prevent duplicate offers from double-clicks / repeated Enter presses
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      createOffer({
+        supplierId: formData.supplierId,
+        supplierName: selectedSupplier ? selectedSupplier.name : 'Unknown Supplier',
+        productName: formData.productName,
+        variety: formData.variety,
+        category: formData.category,
+        scenario: formData.scenario,
+        quantity: Number(formData.quantity),
+        unit: formData.unit,
+        expectedQuality: formData.expectedQuality,
+        harvestDate: formData.harvestDate,
+        farmLocation: formData.farmLocation || selectedSupplier?.farmLocation,
+        supplierExpectedPrice: Number(formData.supplierExpectedPrice),
+        negotiatedPrice: Number(formData.negotiatedPrice),
+        agreedPrice: Number(formData.negotiatedPrice),
+        salesPrice: Number(formData.salesPrice) || 0,
+        commissionOrMargin: Number(formData.salesPrice) > 0 ? Number(formData.salesPrice) - Number(formData.negotiatedPrice) : 0,
+        giEligible: selectedSupplier?.giEligibility || false,
+        images: [formData.images],
+        status: 'Added to Inventory'
+      });
+    } catch (err) {
+      console.error('Failed to create offer:', err);
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      return;
+    }
 
     navigate('/agent/inventory');
   };
@@ -375,10 +390,11 @@ export const CreateOffer = () => {
           </button>
           <button
             type="submit"
-            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2"
+            disabled={isSubmitting}
+            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Save size={16} />
-            <span>Submit Offer & Proceed to Price Agreement (F03)</span>
+            <span>{isSubmitting ? 'Submitting…' : 'Submit Offer & Proceed to Price Agreement (F03)'}</span>
           </button>
         </div>
       </form>

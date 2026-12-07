@@ -65,7 +65,11 @@ class StorageService {
 
   setData(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      const serialized = JSON.stringify(value);
+      // No-op writes must not broadcast sync events, otherwise listeners that
+      // re-read and re-save data can trigger each other in an endless loop.
+      if (localStorage.getItem(key) === serialized) return true;
+      localStorage.setItem(key, serialized);
       window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key } }));
       window.dispatchEvent(new CustomEvent('velaan_buyer_storage_update', { detail: { key } }));
       return true;
