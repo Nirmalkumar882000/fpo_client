@@ -15,6 +15,8 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 
+const isProforma = (inv) => inv?.invoiceType === 'Proforma Invoice';
+
 export const InvoiceList = () => {
   const { invoices, fpo, updateInvoice } = useApp();
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -102,7 +104,17 @@ export const InvoiceList = () => {
       render: (row) => (
         <div>
           <span className="font-mono font-bold text-slate-900">{row.invoiceNumber}</span>
+          <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+            isProforma(row)
+              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+          }`}>
+            {isProforma(row) ? 'Proforma' : 'Tax Invoice'}
+          </span>
           <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
+          {!isProforma(row) && row.proformaNumber && (
+            <p className="text-[10px] text-slate-400 font-mono">Proforma Ref: {row.proformaNumber}</p>
+          )}
         </div>
       )
     },
@@ -169,7 +181,7 @@ export const InvoiceList = () => {
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
           >
             <Printer size={13} />
-            <span>Print Tax Invoice (F13)</span>
+            <span>{isProforma(row) ? 'Print Proforma Invoice' : 'Print Tax Invoice (F13)'}</span>
           </button>
         </div>
       )
@@ -188,7 +200,7 @@ export const InvoiceList = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Official B2B/B2C tax invoices generated upon order dispatch. Contains itemized produce, delivery charges, and GST details.
+            One invoice per order: a Proforma Invoice is raised at checkout and converted into the GST Tax Invoice when the order is fulfilled.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -225,7 +237,7 @@ export const InvoiceList = () => {
       <Modal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
-        title="Official Tax Invoice Document"
+        title={isProforma(selectedInvoice) ? 'Proforma Invoice Document' : 'Official Tax Invoice Document'}
         subtitle={`Invoice: ${selectedInvoice?.invoiceNumber} • Order: ${selectedInvoice?.orderId}`}
         maxWidth="max-w-3xl"
       >
@@ -236,7 +248,7 @@ export const InvoiceList = () => {
               className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
             >
               <Printer size={15} />
-              <span>Print Official Tax Invoice</span>
+              <span>{isProforma(selectedInvoice) ? 'Print Proforma Invoice' : 'Print Official Tax Invoice'}</span>
             </button>
           </div>
 
@@ -258,7 +270,7 @@ export const InvoiceList = () => {
 
               <div className="sm:text-right">
                 <span className="text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-950 px-3 py-1 rounded inline-block mb-2">
-                  TAX INVOICE
+                  {isProforma(selectedInvoice) ? 'PROFORMA INVOICE' : 'TAX INVOICE'}
                 </span>
                 <p className="font-mono font-bold text-base text-slate-900">{selectedInvoice?.invoiceNumber}</p>
                 <p className="text-xs text-slate-500 mt-0.5">Date: {selectedInvoice?.date}</p>
@@ -348,7 +360,9 @@ export const InvoiceList = () => {
             {/* Signature */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pt-8 text-xs border-t border-slate-200">
               <p className="text-[10px] text-slate-400 max-w-xs">
-                This is a computer-generated tax invoice issued by Velaan Bay FPO Agent Portal under statutory FPO guidelines.
+                {isProforma(selectedInvoice)
+                  ? 'This is a proforma invoice, not a GST tax invoice. The Tax Invoice is issued when the order is fulfilled.'
+                  : 'This is a computer-generated tax invoice issued by Velaan Bay FPO Agent Portal under statutory FPO guidelines.'}
               </p>
               <div className="text-center">
                 <p className="font-bold text-slate-900">For {fpo?.name}</p>

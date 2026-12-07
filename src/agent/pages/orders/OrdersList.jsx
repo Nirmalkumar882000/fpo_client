@@ -230,7 +230,7 @@ export const OrdersList = () => {
       render: (row) => {
         let badge = 'bg-slate-100 text-slate-700';
         if (row.orderStatus === 'Confirmed' || row.orderStatus === 'Payment Verified') badge = 'bg-blue-50 text-blue-800';
-        if (row.orderStatus === 'DC Generated') badge = 'bg-purple-50 text-purple-800';
+        if (row.orderStatus === 'Order Fulfilled') badge = 'bg-purple-50 text-purple-800';
         if (row.orderStatus === 'Delivered') badge = 'bg-emerald-50 text-emerald-800';
         if (row.orderStatus === 'Cancelled') badge = 'bg-rose-50 text-rose-800';
 
@@ -244,7 +244,7 @@ export const OrdersList = () => {
               {row.stockReduced ? (
                 <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
                   <Lock size={10} />
-                  <span>Deducted (DC)</span>
+                  <span>Deducted (Proforma Invoice)</span>
                 </span>
               ) : (
                 <button
@@ -448,7 +448,7 @@ export const OrdersList = () => {
           )}
 
           {/* Mark Delivered (F13/F14) */}
-          {row.orderStatus === 'DC Generated' && (
+          {row.orderStatus === 'Order Fulfilled' && (
             <button
               onClick={() => markOrderDelivered(row.id)}
               className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition"
@@ -564,7 +564,7 @@ export const OrdersList = () => {
         data={filteredByChannelOrders}
         searchPlaceholder="Search order ID, buyer, produce, status..."
         filterKey="orderStatus"
-        filterOptions={['Pending', 'Confirmed', 'Payment Verified', 'DC Generated', 'Delivered', 'Cancelled']}
+        filterOptions={['Pending', 'Confirmed', 'Payment Verified', 'Order Fulfilled', 'Delivered', 'Cancelled']}
       />
 
       {/* Courier Dispatch / Generate Delivery Challan Modal */}

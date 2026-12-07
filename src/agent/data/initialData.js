@@ -831,7 +831,7 @@ export const initialOrders = [
     gatewayFee: 500, // 2% gateway fee simulation
     transactionId: "pay_rzp_mock_88192301",
     paymentStatus: "Paid", // Paid, COD, Payment Submitted, Payment Verified
-    orderStatus: "DC Generated", // Pending, Payment Verified, Confirmed, DC Generated, Dispatched, Delivered, Cancelled
+    orderStatus: "Order Fulfilled", // Pending, Payment Verified, Confirmed, Order Fulfilled, Dispatched, Delivered, Cancelled
     stockLocked: true,
     stockReduced: true,
     deliveryChallanId: "DC-2026-001",
@@ -841,7 +841,7 @@ export const initialOrders = [
       { status: "Payment Received", time: "2026-11-25T10:31:00Z", note: "Razorpay online payment captured. Txn ID: pay_rzp_mock_88192301" },
       { status: "Stock Locked", time: "2026-11-25T10:31:05Z", note: "100 KG locked at Udangudi Supplier site" },
       { status: "Order Confirmed", time: "2026-11-25T11:00:00Z", note: "FPO Sales staff verified supplier availability & payment" },
-      { status: "DC Generated", time: "2026-11-25T14:15:00Z", note: "Delivery Challan DC-2026-001 issued. Assigned to FPO Logistics vehicle TN-38-BZ-4102" }
+      { status: "Order Fulfilled", time: "2026-11-25T14:15:00Z", note: "Delivery Challan DC-2026-001 issued. Assigned to FPO Logistics vehicle TN-38-BZ-4102" }
     ]
   },
   {

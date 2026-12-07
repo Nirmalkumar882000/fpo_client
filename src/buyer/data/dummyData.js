@@ -405,7 +405,7 @@ export const initialBuyerOrders = [
     gatewayFee: 500,
     transactionId: "pay_rzp_mock_88192301",
     paymentStatus: "Paid",
-    orderStatus: "DC Generated",
+    orderStatus: "Order Fulfilled",
     deliveryChallanId: "DC-2026-001",
     invoiceId: "INV-2026-001",
     deliveryAddress: "42, South Veli Street, Madurai, Tamil Nadu - 625001"

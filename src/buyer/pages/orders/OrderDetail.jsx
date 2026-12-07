@@ -58,7 +58,7 @@ export const OrderDetail = () => {
             <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
               currentStatus === 'Delivered'
                 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                : currentStatus === 'DC Generated' || currentStatus === 'Dispatched'
+                : (currentStatus === 'DC Generated' || currentStatus === 'Order Fulfilled') || currentStatus === 'Dispatched'
                 ? 'bg-purple-50 text-purple-800 border border-purple-200'
                 : 'bg-blue-50 text-blue-800 border border-blue-200'
             }`}>
@@ -173,7 +173,7 @@ export const OrderDetail = () => {
                 <p className="text-slate-500 mt-0.5">Mode: {order.paymentMode} {order.paymentReference ? `(${order.paymentReference})` : ''}</p>
               </div>
 
-              {(order.deliveryChallanId || currentStatus === 'DC Generated' || currentStatus === 'Dispatched' || currentStatus === 'Delivered') && (
+              {(order.deliveryChallanId || (currentStatus === 'DC Generated' || currentStatus === 'Order Fulfilled') || currentStatus === 'Dispatched' || currentStatus === 'Delivered') && (
                 <div className="relative pl-4">
                   <span className="absolute -left-[23px] top-1 w-2.5 h-2.5 rounded-full bg-purple-600 ring-4 ring-white" />
                   <p className="font-bold text-slate-900">Delivery Challan Issued ({order.deliveryDetails?.challanNumber || order.deliveryChallanId || 'DC Generated'})</p>

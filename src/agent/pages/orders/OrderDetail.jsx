@@ -191,7 +191,7 @@ export const OrderDetail = () => {
               <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                 order.orderStatus === 'Delivered'
                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : order.orderStatus === 'DC Generated'
+                  : order.orderStatus === 'Order Fulfilled'
                   ? 'bg-purple-50 text-purple-800 border border-purple-200'
                   : order.orderStatus === 'Cancelled'
                   ? 'bg-rose-50 text-rose-800 border border-rose-200'
@@ -312,7 +312,7 @@ export const OrderDetail = () => {
             )}
 
             {/* Mark Delivered & Trigger Settlement (Flow F12 Step 6 / F13 / F14) */}
-            {order.orderStatus === 'DC Generated' && (
+            {order.orderStatus === 'Order Fulfilled' && (
               <button
                 onClick={() => markOrderDelivered(order.id)}
                 className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1.5"

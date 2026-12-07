@@ -28,6 +28,52 @@ const loadAndHealAgentProducts = () => {
 const AppContext = createContext(null);
 
 // Automatically heals and repairs any order items with missing prices or generic names
+export const ORDER_FULFILLED_STATUS = 'Order Fulfilled';
+const LEGACY_FULFILLED_STATUS = 'DC Generated';
+
+// One invoice per order: a Proforma Invoice is raised at checkout and is
+// converted in place into the Tax Invoice when the order is fulfilled.
+// Older data may hold two records for the same order (checkout + dispatch);
+// collapse them, keeping the Tax Invoice and remembering the proforma number.
+const sanitizeInvoicesList = (rawInvoices) => {
+  if (!Array.isArray(rawInvoices)) return [];
+  const byOrder = new Map();
+  const result = [];
+  let changed = false;
+
+  rawInvoices.forEach(inv => {
+    if (!inv || !inv.orderId) {
+      result.push(inv);
+      return;
+    }
+    const existingIdx = byOrder.get(inv.orderId);
+    if (existingIdx === undefined) {
+      byOrder.set(inv.orderId, result.length);
+      result.push(inv);
+      return;
+    }
+    changed = true;
+    const kept = result[existingIdx];
+    const isTax = (i) => i.invoiceType === 'Tax Invoice' || (!i.invoiceType && !!i.fpoDetails);
+    const [primary, secondary] = isTax(inv) && !isTax(kept) ? [inv, kept] : [kept, inv];
+    result[existingIdx] = {
+      ...secondary,
+      ...primary,
+      invoiceType: primary.invoiceType || (isTax(primary) ? 'Tax Invoice' : 'Proforma Invoice'),
+      proformaNumber: primary.proformaNumber || secondary.proformaNumber || secondary.invoiceNumber
+    };
+  });
+
+  if (changed) {
+    try {
+      storageService.setData(STORAGE_KEYS.INVOICES, result);
+    } catch (e) {
+      console.warn('Could not auto-persist de-duplicated invoices', e);
+    }
+  }
+  return result;
+};
+
 const sanitizeOrdersList = (rawOrders, allProducts = []) => {
   if (!Array.isArray(rawOrders)) return [];
   let needsUpdate = false;
@@ -82,8 +128,22 @@ const sanitizeOrdersList = (rawOrders, allProducts = []) => {
       needsUpdate = true;
     }
 
+    // Legacy status rename: 'DC Generated' -> 'Order Fulfilled'
+    let orderStatus = order.orderStatus;
+    let timeline = order.timeline;
+    if (orderStatus === LEGACY_FULFILLED_STATUS) {
+      orderStatus = ORDER_FULFILLED_STATUS;
+      needsUpdate = true;
+    }
+    if (Array.isArray(timeline) && timeline.some(t => t?.status === LEGACY_FULFILLED_STATUS)) {
+      timeline = timeline.map(t => (t?.status === LEGACY_FULFILLED_STATUS ? { ...t, status: ORDER_FULFILLED_STATUS } : t));
+      needsUpdate = true;
+    }
+
     return {
       ...order,
+      orderStatus,
+      timeline,
       items: sanitizedItems,
       itemsSubtotal: order.itemsSubtotal || runningSubtotal,
       grandTotal: order.grandTotal || (runningSubtotal + (order.deliveryCharges || 0))
@@ -121,7 +181,7 @@ export const AppProvider = ({ children }) => {
     return sanitizeOrdersList(rawOrders, prods);
   });
   const [deliveries, setDeliveries] = useState(() => storageService.getData(STORAGE_KEYS.DELIVERIES) || []);
-  const [invoices, setInvoices] = useState(() => storageService.getData(STORAGE_KEYS.INVOICES) || []);
+  const [invoices, setInvoices] = useState(() => sanitizeInvoicesList(storageService.getData(STORAGE_KEYS.INVOICES) || []));
   const [complaints, setComplaints] = useState(() => storageService.getData(STORAGE_KEYS.COMPLAINTS) || []);
   const [ledgers, setLedgers] = useState(() => storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] });
   const [settings, setSettings] = useState(() => storageService.getData(STORAGE_KEYS.SETTINGS) || {});
@@ -161,7 +221,7 @@ export const AppProvider = ({ children }) => {
     setProducts(currentProducts);
     setOrders(sanitizeOrdersList(rawOrders, currentProducts));
     setDeliveries(storageService.getData(STORAGE_KEYS.DELIVERIES) || []);
-    setInvoices(storageService.getData(STORAGE_KEYS.INVOICES) || []);
+    setInvoices(sanitizeInvoicesList(storageService.getData(STORAGE_KEYS.INVOICES) || []));
     setComplaints(storageService.getData(STORAGE_KEYS.COMPLAINTS) || []);
     setLedgers(storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] });
     setSettings(storageService.getData(STORAGE_KEYS.SETTINGS) || {});
@@ -1481,7 +1541,12 @@ export const AppProvider = ({ children }) => {
     }
 
     // Generate Invoice automatically with GST calculation (F13 / F08 Step 5 / F09)
-    const invId = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    // If a Proforma Invoice already exists for this order (raised at checkout),
+    // convert that same record into the Tax Invoice — never create a second one.
+    const existingInvoices = storageService.getData(STORAGE_KEYS.INVOICES) || [];
+    const existingInvoice = existingInvoices.find(inv => inv.orderId === orderId);
+    const alreadyTax = existingInvoice?.invoiceType === 'Tax Invoice';
+    const invId = existingInvoice?.id || `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
     const gstSummary = calculateOrderGstSummary({
       items: order.items || [],
       deliveryCharges: order.deliveryCharges || order.deliveryFee || 0,
@@ -1496,7 +1561,13 @@ export const AppProvider = ({ children }) => {
 
     const newInvoice = {
       id: invId,
-      invoiceNumber: `INV/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
+      invoiceType: 'Tax Invoice',
+      proformaNumber: alreadyTax
+        ? existingInvoice.proformaNumber
+        : (existingInvoice?.proformaNumber || existingInvoice?.invoiceNumber),
+      invoiceNumber: alreadyTax
+        ? existingInvoice.invoiceNumber
+        : `INV/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
       orderId,
       date: new Date().toISOString().split('T')[0],
       dueDate: new Date().toISOString().split('T')[0],
@@ -1535,18 +1606,22 @@ export const AppProvider = ({ children }) => {
       } : null
     };
 
-    storageService.addRecord(STORAGE_KEYS.INVOICES, newInvoice);
+    if (existingInvoice) {
+      storageService.updateRecord(STORAGE_KEYS.INVOICES, existingInvoice.id, newInvoice);
+    } else {
+      storageService.addRecord(STORAGE_KEYS.INVOICES, newInvoice);
+    }
 
     // Update order status and attach live delivery info
     const timeline = order.timeline || [];
     timeline.push({
-      status: 'DC Generated',
+      status: ORDER_FULFILLED_STATUS,
       time: new Date().toISOString(),
-      note: `Delivery Challan ${challanNumber} generated. Vehicle: ${newDC.vehicleNumber}, Driver: ${newDC.driverName}. Physical stock permanently reduced. Invoice created.`
+      note: `Delivery Challan ${challanNumber} generated. Vehicle: ${newDC.vehicleNumber}, Driver: ${newDC.driverName}. Physical stock permanently reduced. ${existingInvoice && !alreadyTax ? `Proforma Invoice ${newInvoice.proformaNumber} converted to Tax Invoice ${newInvoice.invoiceNumber}.` : `Tax Invoice ${newInvoice.invoiceNumber} issued.`}`
     });
 
     storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
-      orderStatus: 'DC Generated',
+      orderStatus: ORDER_FULFILLED_STATUS,
       status: 'Dispatched',
       deliveryChallanId: dcId,
       invoiceId: invId,
@@ -1561,7 +1636,7 @@ export const AppProvider = ({ children }) => {
     });
 
     reloadAll();
-    showToast(`Delivery Challan & Invoice generated for ${orderId}.`);
+    showToast(`Order ${orderId} fulfilled. Tax Invoice ${newInvoice.invoiceNumber} issued.`);
     return { dc: newDC, invoice: newInvoice };
   };
 

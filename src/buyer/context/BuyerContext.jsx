@@ -296,11 +296,13 @@ export const BuyerProvider = ({ children }) => {
     });
     buyerStorageService.setData('vb_platform_clients', updatedClients);
 
-    // Also auto-generate invoice record
+    // Raise a Proforma Invoice at checkout. The agent converts this same record
+    // into the GST Tax Invoice when the order is fulfilled (no duplicate invoice).
     const invoiceId = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
     const newInvoice = {
       id: invoiceId,
-      invoiceNumber: `INV/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
+      invoiceType: 'Proforma Invoice',
+      invoiceNumber: `PI/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
       orderId,
       date: new Date().toISOString().split('T')[0],
       orderCategory: resolvedOrderCategory,

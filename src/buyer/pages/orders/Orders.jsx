@@ -61,7 +61,7 @@ export const Orders = () => {
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                     order.orderStatus === 'Delivered' || order.status === 'Delivered'
                       ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                      : order.orderStatus === 'DC Generated' || order.status === 'Dispatched'
+                      : (order.orderStatus === 'DC Generated' || order.orderStatus === 'Order Fulfilled') || order.status === 'Dispatched'
                       ? 'bg-purple-50 text-purple-800 border border-purple-200'
                       : order.orderStatus === 'Confirmed' || order.status === 'Confirmed'
                       ? 'bg-blue-50 text-blue-800 border border-blue-200'
