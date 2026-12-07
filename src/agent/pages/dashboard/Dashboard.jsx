@@ -191,7 +191,7 @@ export const Dashboard = () => {
             className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
           >
             <FileSpreadsheet size={15} />
-            <span>New Supplier Offer (F02)</span>
+            <span>New Supply Proposal (F02)</span>
           </button>
           <button
             onClick={() => navigate('/agent/manual-orders')}

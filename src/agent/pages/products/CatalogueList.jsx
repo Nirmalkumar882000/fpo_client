@@ -14,13 +14,18 @@ import {
   EyeOff,
   Sparkles,
   AlertTriangle,
-  X
+  X,
+  List,
+  LayoutGrid,
+  User
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
 import { initialCategories } from '../../../buyer/data/dummyData';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
 import { PALM_PRODUCTS_MASTER, getProductsForCategory } from '../../../shared/data/palmProductsCatalog';
+
+const VIEW_MODE_KEY = 'buyerPortalDetails.viewMode';
 
 const getProduceThumbnail = (prod) => {
   return resolveProduceImage(prod, prod?.category || '');
@@ -95,6 +100,22 @@ export const CatalogueList = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem(VIEW_MODE_KEY) === 'table' ? 'table' : 'card';
+    } catch {
+      return 'card';
+    }
+  });
+  const changeViewMode = (mode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, mode);
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+
   const [searchQuery, setSearchQuery] = useState('');
   const [scenarioFilter, setScenarioFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -108,13 +129,21 @@ export const CatalogueList = () => {
   // Delete Confirmation Modal State
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  const getSupplierInfo = (prod) => {
+    const sup = suppliers.find(s => s.id === prod.supplierId);
+    return {
+      name: sup?.name || prod.supplierName || prod.sellerName || '',
+      location: sup?.farmLocation || prod.pickupAddress || ''
+    };
+  };
+
   const filteredProducts = products.filter(p => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       !q ||
       (p.name || '').toLowerCase().includes(q) ||
       (p.category || '').toLowerCase().includes(q) ||
-      (p.sellerName || '').toLowerCase().includes(q) ||
+      getSupplierInfo(p).name.toLowerCase().includes(q) ||
       (p.variety || '').toLowerCase().includes(q);
     const matchesScenario = scenarioFilter === 'All' || p.scenario === scenarioFilter;
     const matchesStatus = statusFilter === 'All' || p.status === statusFilter;
@@ -146,7 +175,7 @@ export const CatalogueList = () => {
       availableQuantity: Number(prod.availableQuantity ?? 0),
       baseCost,
       salesPrice: Number(prod.salesPrice ?? prod.price ?? 0),
-      mrp: Number(prod.mrp ?? prod.marketPrice ?? 0),
+      mrp: prod.mrp ?? prod.marketPrice ?? '',
       giTag: Boolean(prod.giTag),
       giCertificate: prod.giCertificate || prod.giDetails || 'GI-AUTH-TN-2026',
       fpoTag: prod.fpoTag !== false,
@@ -229,13 +258,57 @@ export const CatalogueList = () => {
   const previewImg = formData.imageUrl || resolveProduceImage({ name: formData.name || 'karupatti', category: formData.category }, formData.category);
   const computedMargin = Number(formData.salesPrice || 0) - Number(formData.baseCost || 0);
 
+  const renderActions = (prod) => (
+    <div className="flex items-center space-x-1">
+      <button
+        type="button"
+        onClick={() => handleToggleStatus(prod)}
+        className={`p-1.5 rounded-lg border text-xs transition ${
+          prod.status === 'Published'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+            : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+        }`}
+        title={prod.status === 'Published' ? 'Published (Click to set Draft)' : 'Draft (Click to Publish Live)'}
+      >
+        {prod.status === 'Published' ? <Eye size={14} /> : <EyeOff size={14} />}
+      </button>
+  
+      <button
+        type="button"
+        onClick={() => window.open(`/buyer/product/${prod.id}`, '_blank')}
+        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-sky-700 hover:border-sky-300 transition"
+        title="Preview in Buyer Portal"
+      >
+        <ExternalLink size={14} />
+      </button>
+  
+      <button
+        type="button"
+        onClick={() => handleOpenEditModal(prod)}
+        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 transition"
+        title="Edit Product Details & Image"
+      >
+        <Pencil size={14} />
+      </button>
+  
+      <button
+        type="button"
+        onClick={() => setDeleteTarget(prod)}
+        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition"
+        title="Delete Product"
+      >
+        <Trash2 size={14} />
+      </button>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Product Catalogue Master</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Buyer Portal Details</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               {products.length} Products • Live Sync
             </span>
@@ -299,6 +372,26 @@ export const CatalogueList = () => {
             <option value="Published">Published Live</option>
             <option value="Draft">Draft / Hidden</option>
           </select>
+
+          <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
+            {[
+              { id: 'table', label: 'Table', icon: List },
+              { id: 'card', label: 'Cards', icon: LayoutGrid }
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => changeViewMode(id)}
+                aria-pressed={viewMode === id}
+                className={`px-3 py-1 rounded-lg font-bold flex items-center space-x-1.5 transition ${
+                  viewMode === id ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <Icon size={14} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -314,6 +407,123 @@ export const CatalogueList = () => {
           >
             + Add New Product
           </button>
+        </div>
+      ) : viewMode === 'table' ? (
+        /* Table View */
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4">Product</th>
+                  <th className="py-3 px-4">Supplier</th>
+                  <th className="py-3 px-4">Scenario</th>
+                  <th className="py-3 px-4">Tags</th>
+                  <th className="py-3 px-4">Stock</th>
+                  <th className="py-3 px-4">Selling Price</th>
+                  <th className="py-3 px-4">MRP</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredProducts.map((prod) => {
+                  const outOfStock = Number(prod.availableQuantity) === 0;
+                  const supplier = getSupplierInfo(prod);
+                  return (
+                    <tr key={prod.id} className="hover:bg-slate-50/70 transition">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center space-x-3 min-w-[240px]">
+                          <img
+                            src={getProduceThumbnail(prod)}
+                            alt={prod.name}
+                            onError={(e) => {
+                              e.currentTarget.src = resolveProduceImage(prod.name, prod.category);
+                            }}
+                            className="w-11 h-11 rounded-lg object-cover border border-slate-200 flex-shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-800 truncate max-w-[280px]" title={prod.name}>{prod.name}</p>
+                            <p className="text-[11px] text-slate-500 truncate max-w-[280px]">
+                              {prod.category}
+                              {prod.variety ? ` • ${prod.variety}` : ''}
+                            </p>
+                            <p className="font-mono text-[10px] text-slate-400">{prod.id}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        {supplier.name ? (
+                          <div className="min-w-[140px]">
+                            <p className="font-semibold text-slate-800 flex items-center gap-1">
+                              <User size={12} className="text-slate-400 flex-shrink-0" />
+                              <span className="truncate max-w-[180px]" title={supplier.name}>{supplier.name}</span>
+                            </p>
+                            {supplier.location && (
+                              <p className="text-[11px] text-slate-500 truncate max-w-[180px]" title={supplier.location}>
+                                {supplier.location}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${
+                          prod.scenario === 'Scenario A' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
+                        }`}>
+                          {prod.scenario}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-col items-start gap-1">
+                          {prod.giTag && (
+                            <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center space-x-1 whitespace-nowrap">
+                              <Award size={10} />
+                              <span>GI Certified</span>
+                            </span>
+                          )}
+                          {prod.fpoTag && (
+                            <span className="bg-emerald-50 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-semibold whitespace-nowrap">
+                              FPO Assured
+                            </span>
+                          )}
+                          {!prod.giTag && !prod.fpoTag && <span className="text-slate-300">—</span>}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className={`font-semibold ${outOfStock ? 'text-rose-600' : 'text-slate-700'}`}>
+                          {prod.availableQuantity} {prod.unit}
+                        </span>
+                        {outOfStock && (
+                          <p className="text-[10px] text-rose-500 font-semibold">
+                            {prod.scenario === 'Scenario A' ? 'Hidden on Buyer Portal' : 'Out of Stock'}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-extrabold text-[#0f766e] whitespace-nowrap">
+                        ₹{prod.salesPrice}/{prod.unit}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                        {Number(prod.mrp) > 0 ? <span className="line-through">₹{prod.mrp}</span> : <span className="text-slate-300">—</span>}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                          prod.status === 'Published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {prod.status === 'Published' ? 'Published' : `${prod.status} (Hidden)`}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex justify-end">{renderActions(prod)}</div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6">
@@ -391,10 +601,14 @@ export const CatalogueList = () => {
                   </p>
 
                   {/* Display Identity (A-I6 / B-I6) */}
-                  <div className="pt-2 border-t border-slate-100 text-[11px] flex items-center justify-between">
-                    {/* Seller-based label hidden for selling catalogue */}
-                    {/* <span className="text-slate-400 truncate">Sold Under: <strong className="text-slate-800">{prod.sellerName}</strong></span> */}
-                    <span className="font-mono text-[10px] text-slate-400">{prod.id}</span>
+                  <div className="pt-2 border-t border-slate-100 text-[11px] flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1 text-slate-500 min-w-0" title={getSupplierInfo(prod).location}>
+                      <User size={12} className="text-slate-400 flex-shrink-0" />
+                      <span className="truncate">
+                        Supplier: <strong className="text-slate-800">{getSupplierInfo(prod).name || '—'}</strong>
+                      </span>
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-400 flex-shrink-0">{prod.id}</span>
                   </div>
                 </div>
               </div>
@@ -407,9 +621,11 @@ export const CatalogueList = () => {
                     <span className="text-sm font-extrabold text-[#0f766e] font-mono">
                       ₹{prod.salesPrice}/{prod.unit}
                     </span>
-                    <span className="text-[11px] text-slate-400 line-through font-mono">
-                      MRP ₹{prod.mrp || Math.round(Number(prod.salesPrice || 0) * 1.2)}
-                    </span>
+                    {Number(prod.mrp) > 0 && (
+                      <span className="text-[11px] text-slate-400 line-through font-mono">
+                        MRP ₹{prod.mrp}
+                      </span>
+                    )}
                   </div>
                   {/* Cost & Margin hidden on Produce Catalogue (shown only on Supplier/Warehouse side) */}
                   {/* <div className="flex items-center space-x-2 text-[10px] text-slate-500 font-mono">
@@ -421,47 +637,7 @@ export const CatalogueList = () => {
                   </div> */}
                 </div>
 
-                <div className="flex items-center space-x-1">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleStatus(prod)}
-                    className={`p-1.5 rounded-lg border text-xs transition ${
-                      prod.status === 'Published'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                        : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
-                    }`}
-                    title={prod.status === 'Published' ? 'Published (Click to set Draft)' : 'Draft (Click to Publish Live)'}
-                  >
-                    {prod.status === 'Published' ? <Eye size={14} /> : <EyeOff size={14} />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => window.open(`/buyer/product/${prod.id}`, '_blank')}
-                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-sky-700 hover:border-sky-300 transition"
-                    title="Preview in Buyer Portal"
-                  >
-                    <ExternalLink size={14} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEditModal(prod)}
-                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 transition"
-                    title="Edit Product Details & Image"
-                  >
-                    <Pencil size={14} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(prod)}
-                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition"
-                    title="Delete Product"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+                {renderActions(prod)}
               </div>
             </div>
           ))}
@@ -741,10 +917,11 @@ export const CatalogueList = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Market MRP (₹)</label>
+              <label className="block font-bold text-slate-700 mb-1">Market MRP (₹) <span className="font-normal text-slate-400">(Optional)</span></label>
               <input
                 type="number"
                 min="1"
+                placeholder="Optional"
                 value={formData.mrp}
                 onChange={(e) => setFormData(prev => ({ ...prev, mrp: e.target.value }))}
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"

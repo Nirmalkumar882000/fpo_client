@@ -16,8 +16,8 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const ReportsHub = () => {
-  const { suppliers, products, orders, qcRecords, inventory, ledgers, complaints } = useApp();
-  const [activeReport, setActiveReport] = useState('supplier'); // supplier, products, scenarios, qc, commission, complaints
+  const { suppliers, products, orders, inventory, ledgers, complaints } = useApp();
+  const [activeReport, setActiveReport] = useState('supplier'); // supplier, products, scenarios, commission, complaints
 
   const exportCSV = (filename, rows) => {
     if (!rows || !rows.length) return;
@@ -56,14 +56,11 @@ export const ReportsHub = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">FPO Statutory Reports & Audit Center</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Business Reports</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Audit & Compliance
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Generate and export CSV summaries and printable audits across suppliers, orders, QC compliance, and commissions.
-          </p>
         </div>
 
         <div className="flex items-center space-x-2">
@@ -81,9 +78,8 @@ export const ReportsHub = () => {
       <div className="flex flex-wrap gap-2 p-1.5 bg-slate-200/80 rounded-2xl">
         {[
           { id: 'supplier', label: 'Supplier Performance' },
-          { id: 'products', label: 'Product Catalogue Sales' },
+          { id: 'products', label: 'Sales & Margin Report' },
           { id: 'scenarios', label: 'Scenario A vs B Audit' },
-          { id: 'qc', label: 'QC Inspections Log' },
           { id: 'commission', label: 'Commission Realization' },
           { id: 'complaints', label: 'Complaints & Tag Penalties' }
         ].map(tab => (
@@ -154,7 +150,7 @@ export const ReportsHub = () => {
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Product Catalogue Sales & Margin Report</h2>
+                <h2 className="text-base font-bold text-slate-900">Sales & Margin Report</h2>
                 <p className="text-xs text-slate-500">Sales prices, commissions, available inventory and status</p>
               </div>
               <button
@@ -227,56 +223,6 @@ export const ReportsHub = () => {
                   <p>• Orders Fulfilled: {orders.filter(o => o.scenario === 'Scenario B').length}</p>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* QC Report */}
-        {activeReport === 'qc' && (
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Quality Inspection Audit Log (F04 / F17 / F18)</h2>
-                <p className="text-xs text-slate-500">Traceability records for accepted vs rejected agricultural produce</p>
-              </div>
-              <button
-                onClick={() => exportCSV('qc_records', qcRecords)}
-                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-              >
-                <Download size={13} />
-                <span>Export CSV</span>
-              </button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-600 font-bold border-b">
-                  <tr>
-                    <th className="p-3">QC ID</th>
-                    <th className="p-3">Date</th>
-                    <th className="p-3">Produce</th>
-                    <th className="p-3">Supplier</th>
-                    <th className="p-3">Good Qty</th>
-                    <th className="p-3">Rejected Qty</th>
-                    <th className="p-3">Decision</th>
-                    <th className="p-3">Inspector</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {qcRecords.map(q => (
-                    <tr key={q.id}>
-                      <td className="p-3 font-mono font-bold">{q.id}</td>
-                      <td className="p-3">{q.inspectionDate}</td>
-                      <td className="p-3 font-semibold">{q.productName}</td>
-                      <td className="p-3">{q.supplierName}</td>
-                      <td className="p-3 text-emerald-800 font-bold">{q.goodQuantity} {q.unit}</td>
-                      <td className="p-3 text-rose-700 font-bold">{q.rejectedQuantity} {q.unit}</td>
-                      <td className="p-3 font-semibold">{q.decision}</td>
-                      <td className="p-3 text-slate-600">{q.qcStaff}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           </div>
         )}

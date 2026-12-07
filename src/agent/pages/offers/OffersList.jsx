@@ -256,16 +256,11 @@ export const OffersList = () => {
       }
     },
     {
-      header: 'Price Negotiation',
+      header: 'Price Agreed',
       accessor: 'agreedPrice',
       render: (row) => {
-        const askVal = row.supplierExpectedPrice || row.expectedPrice || row.askPrice || (row.agreedPrice ? Number(row.agreedPrice) + 10 : 0);
         return (
           <div className="text-xs space-y-0.5 whitespace-nowrap">
-            <div className="flex items-center space-x-1">
-              <span className="text-slate-400 text-[11px]">Ask:</span>
-              <span className="font-mono font-semibold text-slate-700 text-[11px]">₹{askVal}</span>
-            </div>
             <div className="flex items-center space-x-1">
               <span className="text-emerald-700 font-bold text-[11px]">Agreed:</span>
               <span className="font-mono font-bold text-emerald-900 text-xs">
@@ -404,7 +399,7 @@ export const OffersList = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Supplier Offers & Price Negotiation</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Supplier Proposal & Price</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F02, F03 & F16
             </span>
@@ -419,7 +414,7 @@ export const OffersList = () => {
           className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
         >
           <Plus size={16} />
-          <span>New Supplier Offer (F02)</span>
+          <span>New Supply Proposal (F02)</span>
         </button>
       </div>
 

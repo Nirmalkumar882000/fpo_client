@@ -119,14 +119,9 @@ export const resolveProduceImage = (productOrName, category = '') => {
 export const computeProducePricing = (product) => {
   const price = Number(product.salesPrice ?? product.price ?? 100);
   
-  // Established authentic market MRPs or dynamic calculation
+  // MRP is optional: if not provided (or not above selling price), no MRP/discount is shown
   let mrp = Number(product.mrp || product.marketPrice || 0);
-  if (!mrp || mrp <= price) {
-    if (price >= 400) mrp = Math.round(price * 1.18);
-    else if (price >= 200) mrp = Math.round(price * 1.25);
-    else if (price >= 100) mrp = Math.round(price * 1.30);
-    else mrp = Math.round(price * 1.35);
-  }
+  if (!mrp || mrp <= price) mrp = price;
 
   const savings = Math.max(0, mrp - price);
   const discountPercent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;

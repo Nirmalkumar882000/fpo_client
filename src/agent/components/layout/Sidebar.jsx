@@ -15,8 +15,6 @@ import {
   CreditCard,
   AlertTriangle,
   BarChart3,
-  Sliders,
-  Database,
   Percent,
   PlusCircle,
   Store,
@@ -39,19 +37,18 @@ export const STAGES = [
   {
     id: 'setup',
     label: 'Setup',
-    nextLabel: 'Buyers & Clients',
+    nextLabel: 'Buyers / Clients',
     nextTo: '/agent/clients',
     icon: LayoutGrid,
     items: [
       { to: '/agent/dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'QC Staff', 'Accounts Staff', 'Field Staff'] },
       { to: '/agent/fpo-profile', label: 'FPO Profile & Config', icon: Building2, roles: ['FPO Admin', 'Super Admin'] },
-      { to: '/agent/suppliers', label: 'Suppliers Directory', icon: Users, roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] },
-      { to: '/agent/settings', label: 'Decisions Matrix', icon: Sliders, roles: ['FPO Admin', 'Super Admin'] }
+      { to: '/agent/suppliers', label: 'Suppliers Directory', icon: Users, roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
     ]
   },
   {
     id: 'demand',
-    label: 'Buyers & Clients',
+    label: 'Buyers / Clients',
     nextLabel: 'Sourcing',
     nextTo: '/agent/offers',
     icon: Store,
@@ -66,7 +63,7 @@ export const STAGES = [
     nextTo: '/agent/inventory',
     icon: FileSpreadsheet,
     items: [
-      { to: '/agent/offers', label: 'Produce Offers & Neg.', icon: FileSpreadsheet, badgeKey: 'offers', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
+      { to: '/agent/offers', label: 'Supply Proposal', icon: FileSpreadsheet, badgeKey: 'offers', roles: ['FPO Admin', 'Super Admin', 'QC Staff', 'Field Staff'] }
     ]
   },
   {
@@ -99,8 +96,8 @@ export const STAGES = [
     items: [
       { to: '/agent/pricing', label: 'Pricing & Margins', icon: Tags, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
       { to: '/agent/discounts', label: 'Discounts & Coupons', icon: Percent, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
-      { to: '/agent/catalogue', label: 'Produce Catalogue', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
-      { to: '/agent/product-details', label: 'Product Details', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] }
+      { to: '/agent/product-details', label: 'Product Catalogue', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
+      { to: '/agent/catalogue', label: 'Buyer Portal Details', icon: BookOpen, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] }
     ]
   },
   {
@@ -112,30 +109,28 @@ export const STAGES = [
     items: [
       { to: '/agent/orders', label: 'Orders Queue', icon: ShoppingCart, badgeKey: 'orders', roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Accounts Staff'] },
       { to: '/agent/manual-orders', label: 'Manual Order Entry', icon: PlusCircle, roles: ['FPO Admin', 'Super Admin', 'Sales Staff'] },
-      { to: '/agent/delivery', label: 'Dispatch & Challans', icon: Truck, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Field Staff'] }
+      { to: '/agent/delivery', label: 'Dispatch Management', icon: Truck, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Field Staff'] }
     ]
   },
   {
     id: 'billing',
     label: 'Billing & Ledgers',
-    nextLabel: 'Inventory & Audit',
+    nextLabel: 'Reports & Insights',
     nextTo: '/agent/reports',
     icon: Receipt,
     items: [
       { to: '/agent/invoices', label: 'Tax Invoices & Billing', icon: FileText, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
-      { to: '/agent/accounts', label: 'Accounts & Ledgers', icon: CreditCard, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
-      { to: '/agent/supplier-payments', label: 'Supplier Settlements', icon: Percent, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] }
+      { to: '/agent/accounts', label: 'Accounts & Ledgers', icon: CreditCard, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] }
     ]
   },
   {
     id: 'audit',
-    label: 'Inventory & Audit',
+    label: 'Reports & Insights',
     nextLabel: 'Setup',
     nextTo: '/agent/dashboard',
     icon: ClipboardList,
     items: [
-      { to: '/agent/reports', label: 'Audit Reports & BI', icon: BarChart3, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
-      { to: '/agent/data-management', label: 'JSON Data Bridge', icon: Database, roles: ['FPO Admin', 'Super Admin'] }
+      { to: '/agent/reports', label: 'Business Reports', icon: BarChart3, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] }
     ]
   }
 ];
