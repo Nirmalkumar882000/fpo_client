@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
 import {
   Truck,
   MapPin,
@@ -14,37 +14,55 @@ import { useBuyer } from '../../context/BuyerContext';
 import { calculateOrderGstSummary } from '../../../shared/utils/gstCalculator';
 import { isWholesaleClient } from '../../../shared/utils/wholesaleEngine';
 
+// Saved addresses (Profile → Saved Warehouses & Delivery Sites) use recipient/addressLine1;
+// map them onto the checkout form fields.
+const toDeliveryForm = (addr) => ({
+  name: addr?.recipient || addr?.name || '',
+  phone: addr?.phone || '',
+  address: addr?.addressLine1 || addr?.address || '',
+  district: addr?.district || addr?.city || '',
+  pincode: addr?.pincode || ''
+});
+
 export const Checkout = () => {
   const navigate = useNavigate();
   const { cartItems, enrichedCartItems = [], isWholesaleAccount, wholesaleSavings = 0, subtotal, finalSubtotal, discountAmount = 0, appliedCoupon } = useCart();
   const { user } = useBuyerAuth();
   const { addresses, saveAddress, activeClient } = useBuyer();
 
-  // If cart empty, redirect
-  if (cartItems.length === 0) {
-    navigate('/buyer/cart');
-    return null;
-  }
-
   // Detect dominant scenario
   const primaryScenario = cartItems[0]?.product?.scenario || 'Scenario A';
 
-  const defaultAddr = user?.addresses?.[0] || {
-    name: activeClient?.name || user?.name || 'Senthil Kumar',
-    phone: activeClient?.phone || user?.phone || '+91 98433 12901',
-    address: activeClient?.billingAddress || '42, South Veli Street, Madurai',
-    district: activeClient?.district || 'Madurai',
-    pincode: activeClient?.pincode || '625001'
+  // Default to the buyer's Primary Delivery Site saved in Profile
+  const savedAddresses = addresses?.length ? addresses : (user?.addresses || []);
+  const primaryAddress = savedAddresses.find(a => a.isDefault) || savedAddresses[0] || null;
+  const [selectedAddressId, setSelectedAddressId] = useState(primaryAddress?.id || '');
+
+  const [deliveryInfo, setDeliveryInfo] = useState(() => {
+    const fromSaved = toDeliveryForm(primaryAddress);
+    return {
+      name: fromSaved.name || activeClient?.name || user?.name || '',
+      phone: fromSaved.phone || activeClient?.phone || user?.phone || '',
+      email: activeClient?.email || user?.email || '',
+      address: fromSaved.address || activeClient?.billingAddress || '',
+      district: fromSaved.district || activeClient?.district || activeClient?.city || '',
+      pincode: fromSaved.pincode || activeClient?.pincode || ''
+    };
+  });
+
+  const applySavedAddress = (addrId) => {
+    setSelectedAddressId(addrId);
+    const addr = savedAddresses.find(a => a.id === addrId);
+    if (addr) {
+      setDeliveryInfo(prev => ({ ...prev, ...toDeliveryForm(addr), phone: addr.phone || prev.phone }));
+    }
   };
 
-  const [deliveryInfo, setDeliveryInfo] = useState({
-    name: activeClient?.businessName ? `${activeClient.name} (${activeClient.businessName})` : defaultAddr.name,
-    phone: activeClient?.phone || defaultAddr.phone,
-    email: activeClient?.email || user?.email || 'buyer@velaanbay.com',
-    address: activeClient?.billingAddress || defaultAddr.address,
-    district: activeClient?.district || defaultAddr.district || 'Madurai',
-    pincode: activeClient?.pincode || defaultAddr.pincode || '625001'
-  });
+  // Editing a field by hand means the form no longer matches a saved address
+  const editDelivery = (patch) => {
+    setSelectedAddressId('');
+    setDeliveryInfo(prev => ({ ...prev, ...patch }));
+  };
 
   const isWholesaleOrder = false;
   const [orderCategory, setOrderCategory] = useState('Retail / Direct');
@@ -73,6 +91,10 @@ export const Checkout = () => {
     discountAmount
   });
   const grandTotal = gstSummary.grandTotal;
+
+  if (cartItems.length === 0) {
+    return <Navigate to="/buyer/cart" replace />;
+  }
 
   const handleProceedToPayment = (e) => {
     e.preventDefault();
@@ -150,6 +172,54 @@ export const Checkout = () => {
               <span>Step 1: Recipient & Delivery Address</span>
             </h2>
 
+            {savedAddresses.length > 0 ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Deliver to a saved address</span>
+                  <Link to="/buyer/profile" className="text-[11px] font-semibold text-emerald-700 hover:underline">Manage addresses</Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {savedAddresses.map(addr => {
+                    const f = toDeliveryForm(addr);
+                    const selected = selectedAddressId === addr.id;
+                    return (
+                      <label
+                        key={addr.id}
+                        className={`p-3 rounded-2xl border-2 cursor-pointer text-xs transition ${
+                          selected ? 'border-emerald-600 bg-emerald-50/50' : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 font-bold text-slate-900">
+                            <input
+                              type="radio"
+                              name="savedAddress"
+                              checked={selected}
+                              onChange={() => applySavedAddress(addr.id)}
+                              className="text-emerald-600 focus:ring-emerald-500"
+                            />
+                            {f.name || 'Delivery Site'}
+                          </span>
+                          {addr.isDefault && (
+                            <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Primary</span>
+                          )}
+                        </div>
+                        <p className="text-slate-600 mt-1 pl-5">{f.address}{f.pincode && !f.address.includes(f.pincode) ? ` - ${f.pincode}` : ''}</p>
+                        {f.phone && <p className="text-slate-500 font-mono text-[11px] pl-5">{f.phone}</p>}
+                      </label>
+                    );
+                  })}
+                </div>
+                {!selectedAddressId && (
+                  <p className="text-[11px] text-amber-700">Using the address typed below for this order.</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                No saved address yet — enter one below, or <Link to="/buyer/profile" className="font-semibold text-emerald-700 hover:underline">add one in your profile</Link>.
+              </p>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Customer / Contact Name</label>
@@ -157,7 +227,7 @@ export const Checkout = () => {
                   type="text"
                   required
                   value={deliveryInfo.name}
-                  onChange={(e) => setDeliveryInfo({ ...deliveryInfo, name: e.target.value })}
+                  onChange={(e) => editDelivery({ name: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
@@ -168,7 +238,7 @@ export const Checkout = () => {
                   type="text"
                   required
                   value={deliveryInfo.phone}
-                  onChange={(e) => setDeliveryInfo({ ...deliveryInfo, phone: e.target.value })}
+                  onChange={(e) => editDelivery({ phone: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
@@ -179,7 +249,7 @@ export const Checkout = () => {
                   type="text"
                   required
                   value={deliveryInfo.address}
-                  onChange={(e) => setDeliveryInfo({ ...deliveryInfo, address: e.target.value })}
+                  onChange={(e) => editDelivery({ address: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
@@ -190,7 +260,7 @@ export const Checkout = () => {
                   type="text"
                   required
                   value={deliveryInfo.district}
-                  onChange={(e) => setDeliveryInfo({ ...deliveryInfo, district: e.target.value })}
+                  onChange={(e) => editDelivery({ district: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
@@ -201,7 +271,7 @@ export const Checkout = () => {
                   type="text"
                   required
                   value={deliveryInfo.pincode}
-                  onChange={(e) => setDeliveryInfo({ ...deliveryInfo, pincode: e.target.value })}
+                  onChange={(e) => editDelivery({ pincode: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
