@@ -3,15 +3,11 @@ import { buyerStorageService, BUYER_STORAGE_KEYS } from '../services/storageServ
 import { initialCategories } from '../data/dummyData';
 import { unifiedStorageService } from '../../shared/services/unifiedStorageService';
 import { initialFpoProfile, initialClients } from '../../shared/data/initialData';
-import { buildDefaultPalmCatalogProducts } from '../../shared/data/palmProductsCatalog';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 
 const loadAndHealBuyerProducts = () => {
-  let raw = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
-  if (!Array.isArray(raw) || raw.length === 0) {
-    raw = buildDefaultPalmCatalogProducts();
-    buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, raw);
-  }
+  // Buyer Portal shows only products that exist in the agent's Product Catalogue.
+  const raw = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
   const res = sanitizeProduceCatalog(raw);
   const healed = Array.isArray(res) ? res : (res?.products || []);
   if (res?.wasModified) {

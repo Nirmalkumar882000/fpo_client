@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -11,89 +11,45 @@ import {
   CheckCircle2,
   Tag
 } from 'lucide-react';
-import { AUTHENTIC_PRODUCE_IMAGES } from '../../../shared/utils/produceImageResolver';
+import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
+import { useBuyer } from '../../context/BuyerContext';
 
 export const EcommerceHeroSlideshow = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  const slides = [
-    {
-      id: 1,
-      badge: 'GI Tag Certified (GI-438)',
-      badgeColor: 'bg-amber-500',
-      discountTag: '15% OFF Flash Harvest',
-      title: 'Traditional Udangudi Karupatti (Palmyra Palm Jaggery)',
-      subtitle: '100% Pure Neera • Traditional Firewood Boiling • Zero Sulphur & Chemical-Free',
-      description: 'Handcrafted by hereditary climber artisans in Udangudi, Thoothukudi. Loaded with natural bioavailable iron, potassium, and magnesium.',
-      fpoPrice: 380,
-      mrp: 450,
-      savings: 70,
-      unit: 'KG',
-      image: AUTHENTIC_PRODUCE_IMAGES.KARUPATTI,
-      linkTo: '/buyer/shop?category=Palmyra+Products',
-      ctaText: 'Shop Karupatti Now',
-      producer: 'Arumugam Nadar & Sons, Udangudi',
-      tagline: 'Direct Farmer Procurement'
-    },
-    {
-      id: 2,
-      badge: 'Pollachi Certified Origin',
-      badgeColor: 'bg-emerald-600',
-      discountTag: '23% OFF Farm Direct',
-      title: 'Pollachi GI Sweet Tender Coconuts (Chowghat Orange)',
-      subtitle: 'Harvested at Dawn from Kaveri River Basin • 450ml+ Naturally Sweet Electrolyte Water',
-      description: 'Sourced directly from riverfront coconut plantations in Pollachi and Anaimalai. Rich in potassium, natural enzymes, and refreshing soft jelly kernel.',
-      fpoPrice: 50,
-      mrp: 65,
-      savings: 15,
-      unit: 'Piece',
-      image: AUTHENTIC_PRODUCE_IMAGES.TENDER_COCONUT,
-      linkTo: '/buyer/shop?category=Coconut',
-      ctaText: 'Order Fresh Coconuts',
-      producer: 'Velaan Bay Central Hub, Pollachi',
-      tagline: 'Same-Day Farm Dispatch'
-    },
-    {
-      id: 3,
-      badge: 'Heritage 90-Day Crystallization',
-      badgeColor: 'bg-amber-600',
-      discountTag: '14% OFF Natural Sweetener',
-      title: 'Pure Sun-Crystallized Panangarkandu (Palm Sugar Candy)',
-      subtitle: 'Slow Crystallization in Earthen Pots • Low GI Ancient Therapeutic Sweetener',
-      description: 'Traditional unrefined therapeutic palm candy crystals valued for cooling the body, soothing sore throats, and supporting child nutrition.',
-      fpoPrice: 480,
-      mrp: 560,
-      savings: 80,
-      unit: 'KG',
-      image: AUTHENTIC_PRODUCE_IMAGES.PANANGARKANDU,
-      linkTo: '/buyer/shop?category=Natural+Sweeteners',
-      ctaText: 'Explore Palm Candy',
-      producer: 'Member Palmyra Farmers Collective',
-      tagline: '100% Natural Raw Crystals'
-    },
-    {
-      id: 4,
-      badge: 'Erode Manjal (GI-284)',
-      badgeColor: 'bg-yellow-600',
-      discountTag: '23% OFF Golden Spice',
-      title: 'Curcumin-Rich Erode Cured Turmeric & Heritage Millets',
-      subtitle: 'Guaranteed Curcumin > 3.8% • Unpolished Chettinad Desi Kambu Millets',
-      description: 'Naturally steam-cured golden finger turmeric along with drought-hardy heritage pearl millets sourced from dryland organic farmer groups.',
-      fpoPrice: 185,
-      mrp: 240,
-      savings: 55,
-      unit: 'KG',
-      image: AUTHENTIC_PRODUCE_IMAGES.TURMERIC,
-      linkTo: '/buyer/shop?category=Spices',
-      ctaText: 'Shop Spices & Millets',
-      producer: 'Green Valley Organic Collective, Erode',
-      tagline: 'Chemical-Free Laboratory Verified'
-    }
-  ];
+  // Slides are built from live Product Catalogue items (best discount first),
+  // so the hero never shows a product or price that is not in the catalogue.
+  const { products = [] } = useBuyer();
+  const slides = useMemo(() => {
+    const COLORS = ['bg-amber-500', 'bg-emerald-600', 'bg-amber-600', 'bg-yellow-600'];
+    return products
+      .filter(p => Number(p.availableQuantity) > 0)
+      .map(p => ({ p, pricing: computeProducePricing(p) }))
+      .sort((x, y) => y.pricing.discountPercent - x.pricing.discountPercent)
+      .slice(0, 4)
+      .map(({ p, pricing }, i) => ({
+        id: p.id,
+        badge: p.giTag ? 'GI Tag Certified' : 'FPO Assured Quality',
+        badgeColor: COLORS[i % COLORS.length],
+        discountTag: pricing.discountPercent > 0 ? `${pricing.discountPercent}% OFF Farm Direct` : 'Farm Direct Price',
+        title: p.name,
+        subtitle: [p.category, p.variety].filter(Boolean).join(' • '),
+        description: p.description || '',
+        fpoPrice: pricing.price,
+        mrp: pricing.mrp,
+        savings: pricing.savings,
+        unit: p.unit || 'KG',
+        image: resolveProduceImage(p),
+        linkTo: `/buyer/product/${p.id}`,
+        ctaText: 'Shop Now',
+        producer: p.sellerName || p.supplierName || 'Velaan Bay FPO',
+        tagline: p.scenario === 'Scenario B' ? 'FPO Warehouse Dispatch' : 'Direct Farmer Procurement'
+      }));
+  }, [products]);
 
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || slides.length < 2) return;
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 5500);
@@ -103,7 +59,8 @@ export const EcommerceHeroSlideshow = () => {
   const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
 
-  const active = slides[currentSlide];
+  const active = slides[currentSlide % Math.max(slides.length, 1)];
+  if (!active) return null;
 
   return (
     <div
@@ -164,9 +121,11 @@ export const EcommerceHeroSlideshow = () => {
                             ₹{active.fpoPrice.toLocaleString()}
                           </span>
                             <span className="text-xs text-slate-300">/{active.unit}</span>
-                            <span className="text-sm text-slate-400 line-through font-mono tabular-nums">
-                              ₹{active.mrp.toLocaleString()}
-                            </span>
+                            {active.mrp > active.fpoPrice && (
+                              <span className="text-sm text-slate-400 line-through font-mono tabular-nums">
+                                ₹{active.mrp.toLocaleString()}
+                              </span>
+                            )}
                           </div>
                       </div>
 

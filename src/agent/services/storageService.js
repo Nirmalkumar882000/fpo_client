@@ -1,18 +1,8 @@
 import {
   initialFpoProfile,
   initialUsers,
-  initialSuppliers,
-  initialOffers,
-  initialQcRecords,
-  initialInventory,
-  initialOrders,
-  initialDeliveries,
-  initialInvoices,
-  initialComplaints,
-  initialLedgers,
   initialOpenDecisionsSettings
 } from '../data/initialData';
-import { initialProducts } from '../../shared/data/initialData';
 
 export const STORAGE_KEYS = {
   AUTH: 'vb_platform_auth_agent',
@@ -125,7 +115,7 @@ class StorageService {
       localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.DELIVERIES, JSON.stringify([]));
-      localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(initialInvoices));
+      localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.LEDGERS, JSON.stringify({ supplierLedger: [], fpoCommissionLedger: [] }));
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialOpenDecisionsSettings));
@@ -178,6 +168,8 @@ class StorageService {
         scenario: p.scenario, // Scenario A or B
         sellerName: p.scenario === 'Scenario A' ? p.sellerName : fpo.name,
         price: p.salesPrice,
+        salesPrice: p.salesPrice,
+        mrp: p.mrp ?? null,
         availableQuantity: p.availableQuantity,
         totalStock: p.totalStock,
         lockedQuantity: p.lockedQuantity,

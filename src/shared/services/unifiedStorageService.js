@@ -14,7 +14,6 @@ import {
   initialQcRecords,
   initialClients
 } from '../data/initialData';
-import { buildDefaultPalmCatalogProducts } from '../data/palmProductsCatalog';
 
 export const UNIFIED_STORAGE_KEYS = {
   PRODUCTS: 'vb_platform_products',
@@ -37,6 +36,7 @@ export const UNIFIED_STORAGE_KEYS = {
 };
 
 const SYNC_EVENT_NAME = 'velaan_platform_sync';
+const CATALOGUE_MASTER_FLAG = 'vb_catalogue_master_v2';
 
 export const unifiedStorageService = {
   // Generic getters and setters
@@ -84,16 +84,8 @@ export const unifiedStorageService = {
       localStorage.removeItem('vb_platform_notifications');
     }
 
-    if (!localStorage.getItem('vb_palm_catalog_v1')) {
-      localStorage.setItem('vb_palm_catalog_v1', '1');
-      const currProds = unifiedStorageService.get(UNIFIED_STORAGE_KEYS.PRODUCTS, []);
-      if (!Array.isArray(currProds) || currProds.length === 0) {
-        unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, buildDefaultPalmCatalogProducts());
-      }
-    }
-
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.PRODUCTS)) {
-      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, buildDefaultPalmCatalogProducts());
+      unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, initialProducts);
     }
     if (!localStorage.getItem(UNIFIED_STORAGE_KEYS.ORDERS)) {
       unifiedStorageService.set(UNIFIED_STORAGE_KEYS.ORDERS, []);
@@ -161,6 +153,17 @@ export const unifiedStorageService = {
     }
   },
 
+  // One-time migration to the Product Catalogue master.
+  // Old builds stored one product per supplier offer (duplicate names, hard-coded
+  // palm list, mismatched prices). Replace that legacy dummy data with the new
+  // linked demo set where catalogue, offers, inventory and orders share product ids.
+  ensureCatalogueMaster: () => {
+    if (typeof window === 'undefined') return;
+    if (localStorage.getItem(CATALOGUE_MASTER_FLAG)) return;
+    unifiedStorageService.seedDemoData();
+    localStorage.setItem(CATALOGUE_MASTER_FLAG, '1');
+  },
+
   // Seed full demo dataset across Agent & Buyer portals on demand
   seedDemoData: () => {
     unifiedStorageService.set(UNIFIED_STORAGE_KEYS.PRODUCTS, initialProducts);
@@ -177,11 +180,11 @@ export const unifiedStorageService = {
       {
         id: 'DC-VB-2026-0042',
         orderId: 'VB-ORD-9022',
-        date: '2026-11-24',
+        date: '2026-12-04',
         vehicleNo: 'TN 38 BS 9104',
         driverName: 'K. Rangarajan',
         driverPhone: '+91 97890 44102',
-        items: [{ name: 'Pollachi GI Sweet Tender Coconut (Chowghat Orange)', quantity: 50, unit: 'Piece' }],
+        items: [{ productId: 'CAT-005', name: 'Pollachi Tender Coconut', quantity: 50, unit: 'Piece' }],
         status: 'Delivered'
       }
     ];
@@ -191,7 +194,7 @@ export const unifiedStorageService = {
       {
         id: 'INV-VB-2026-0038',
         orderId: 'VB-ORD-9022',
-        date: '2026-11-24',
+        date: '2026-12-04',
         buyerName: 'Coimbatore Organic Co-operative',
         subtotal: 2500,
         gstAmount: 125,
@@ -201,6 +204,11 @@ export const unifiedStorageService = {
       }
     ]);
     unifiedStorageService.set(UNIFIED_STORAGE_KEYS.COMPLAINTS, []);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.CART, []);
+    unifiedStorageService.set(UNIFIED_STORAGE_KEYS.WISHLIST, []);
+    localStorage.setItem('vb_platform_ledgers', JSON.stringify({ supplierLedger: [], fpoCommissionLedger: [] }));
+    localStorage.setItem('vb_platform_stock_requests', JSON.stringify([]));
+    localStorage.setItem('vb_platform_wholesale_rfqs', JSON.stringify([]));
     unifiedStorageService.set(UNIFIED_STORAGE_KEYS.LEDGER, [
       {
         id: 'TXN-8810',

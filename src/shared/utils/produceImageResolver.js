@@ -45,6 +45,11 @@ const FORBIDDEN_IMAGE_PATTERNS = [
   'watch'
 ];
 
+const isUsableImage = (img = '') =>
+  Boolean(img) &&
+  (img.startsWith('data:image/') || /^https?:\/\//i.test(img)) &&
+  !FORBIDDEN_IMAGE_PATTERNS.some(p => img.includes(p));
+
 /**
  * Resolves the true authentic image for any produce item by name, category, or variety
  */
@@ -60,14 +65,9 @@ export const resolveProduceImage = (productOrName, category = '') => {
     currentImg = productOrName.images?.[0] || productOrName.image || '';
   }
 
-  // Keep custom uploaded data-URLs, explicit custom images, or already verified Wikimedia produce URLs
-  if (
-    currentImg &&
-    (currentImg.startsWith('data:image/') ||
-      currentImg.includes('commons.wikimedia.org') ||
-      (typeof productOrName === 'object' && productOrName?.isCustomImage)) &&
-    !FORBIDDEN_IMAGE_PATTERNS.some(p => currentImg.includes(p))
-  ) {
+  // Keep any image the user set in the Product Catalogue (upload or URL), unless it
+  // is one of the known broken legacy placeholders.
+  if (isUsableImage(currentImg)) {
     return currentImg;
   }
 
@@ -120,7 +120,9 @@ export const computeProducePricing = (product) => {
   const price = Number(product.salesPrice ?? product.price ?? 100);
   
   // MRP is optional: if not provided (or not above selling price), no MRP/discount is shown
-  let mrp = Number(product.mrp || product.marketPrice || 0);
+  // `mrp` (set in the Product Catalogue) wins; marketPrice is only a legacy fallback.
+  const rawMrp = product.mrp !== undefined ? product.mrp : product.marketPrice;
+  let mrp = Number(rawMrp || 0);
   if (!mrp || mrp <= price) mrp = price;
 
   const savings = Math.max(0, mrp - price);
@@ -148,33 +150,23 @@ export const sanitizeProduceCatalog = (productsList = []) => {
   const healed = productsList.map(prod => {
     if (!prod) return prod;
 
+    // resolveProduceImage keeps the catalogue image when it is usable and only
+    // falls back to an authentic produce photo when it is missing or broken.
     const correctImage = resolveProduceImage(prod);
-    const currentImg = prod.images?.[0] || prod.image || '';
-    const isVerifiedOrUpload =
-      currentImg.startsWith('data:image/') ||
-      currentImg.includes('commons.wikimedia.org') ||
-      Boolean(prod.isCustomImage);
-    const hasForbiddenImage = !isVerifiedOrUpload || currentImg.split(',').some(img =>
-      FORBIDDEN_IMAGE_PATTERNS.some(pattern => img.includes(pattern))
-    );
-
-    const needsImageFix = !prod.images?.[0] || hasForbiddenImage;
     const { price, mrp, savings, discountPercent } = computeProducePricing(prod);
+    // Store MRP only when the catalogue set one above the selling price.
+    const storedMrp = mrp > price ? mrp : null;
 
-    const updatedImages = [correctImage];
-    const imageOutOfSync = prod.image !== correctImage || prod.images?.[0] !== correctImage;
-
-    // Only flag a change when a stored value actually differs. A discountPercent of 0
-    // is valid (no MRP above price) — treating it as "missing" made every heal pass
-    // report a change, re-write storage, and re-trigger the sync listeners forever.
+    // Only flag a change when a stored value actually differs, otherwise every heal
+    // pass re-writes storage and re-triggers the sync listeners forever.
     if (
-      needsImageFix ||
-      imageOutOfSync ||
-      prod.mrp !== mrp ||
+      prod.image !== correctImage ||
+      prod.images?.[0] !== correctImage ||
+      (prod.mrp ?? null) !== storedMrp ||
+      prod.marketPrice !== mrp ||
       prod.discountPercent !== discountPercent ||
       prod.price !== price ||
       prod.salesPrice !== price ||
-      prod.marketPrice !== mrp ||
       prod.savingsAmount !== savings ||
       !prod.rating ||
       !prod.reviewsCount
@@ -185,13 +177,13 @@ export const sanitizeProduceCatalog = (productsList = []) => {
     return {
       ...prod,
       image: correctImage,
-      images: updatedImages,
-      price: price,
+      images: [correctImage],
+      price,
       salesPrice: price,
-      mrp: mrp,
+      mrp: storedMrp,
       marketPrice: mrp,
       savingsAmount: savings,
-      discountPercent: discountPercent,
+      discountPercent,
       isFlashDeal: prod.isFlashDeal ?? (discountPercent >= 15),
       rating: prod.rating || 4.8,
       reviewsCount: prod.reviewsCount || Math.floor(15 + Math.random() * 35)

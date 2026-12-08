@@ -21,9 +21,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
-import { initialCategories } from '../../../buyer/data/dummyData';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
-import { PALM_PRODUCTS_MASTER, getProductsForCategory } from '../../../shared/data/palmProductsCatalog';
+import { getEffectiveMrp } from '../../../shared/data/productCatalogue';
 
 const VIEW_MODE_KEY = 'buyerPortalDetails.viewMode';
 
@@ -92,7 +91,6 @@ export const CatalogueList = () => {
     products = [],
     suppliers = [],
     fpo,
-    addProduct,
     updateProduct,
     deleteProduct,
     showToast
@@ -150,17 +148,6 @@ export const CatalogueList = () => {
     return matchesSearch && matchesScenario && matchesStatus;
   });
 
-  const handleOpenAddModal = () => {
-    const defaultSup = suppliers[0];
-    setEditingId(null);
-    setFormData({
-      ...EMPTY_FORM,
-      supplierId: defaultSup?.id || 'SUP-001',
-      pickupAddress: defaultSup?.farmLocation || 'Palmyra Groves, Udangudi, Thoothukudi'
-    });
-    setIsFormOpen(true);
-  };
-
   const handleOpenEditModal = (prod) => {
     setEditingId(prod.id);
     const existingImg = prod.images?.[0] || prod.image || '';
@@ -175,7 +162,7 @@ export const CatalogueList = () => {
       availableQuantity: Number(prod.availableQuantity ?? 0),
       baseCost,
       salesPrice: Number(prod.salesPrice ?? prod.price ?? 0),
-      mrp: prod.mrp ?? prod.marketPrice ?? '',
+      mrp: getEffectiveMrp(prod) || '',
       giTag: Boolean(prod.giTag),
       giCertificate: prod.giCertificate || prod.giDetails || 'GI-AUTH-TN-2026',
       fpoTag: prod.fpoTag !== false,
@@ -224,10 +211,6 @@ export const CatalogueList = () => {
 
   const handleSubmitProduct = (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      showToast('Product name is required.', 'error');
-      return;
-    }
 
     const payload = {
       ...formData,
@@ -235,13 +218,11 @@ export const CatalogueList = () => {
       isCustomImage: Boolean(formData.imageUrl)
     };
 
-    if (editingId) {
-      const ok = updateProduct(editingId, payload);
-      if (ok) setIsFormOpen(false);
-    } else {
-      const created = addProduct(payload);
-      if (created) setIsFormOpen(false);
-    }
+    if (!editingId) return;
+    // Name, category, unit, Selling Price and MRP belong to the Product Catalogue page.
+    const { name, category, unit, salesPrice, mrp, ...buyerDetails } = payload;
+    const ok = updateProduct(editingId, buyerDetails);
+    if (ok) setIsFormOpen(false);
   };
 
   const handleToggleStatus = (prod) => {
@@ -314,7 +295,7 @@ export const CatalogueList = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Add new agricultural produce with image upload, edit pricing/stock, toggle publish visibility, or delete listings synced to Buyer Portal.
+            Manage how catalogue products appear on the Buyer Portal (photo, description, tags, visibility). Products, Selling Price & MRP are managed in Product Catalogue.
           </p>
         </div>
 
@@ -326,11 +307,11 @@ export const CatalogueList = () => {
             Pricing & Margins (F06/F20)
           </button>
           <button
-            onClick={handleOpenAddModal}
+            onClick={() => navigate('/agent/product-details')}
             className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
           >
             <Plus size={15} />
-            <span>Add New Product</span>
+            <span>Add Product in Catalogue</span>
           </button>
         </div>
       </div>
@@ -400,12 +381,12 @@ export const CatalogueList = () => {
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
           <ImageIcon size={32} className="mx-auto text-slate-300" />
           <h3 className="text-sm font-bold text-slate-800">No Matching Products Found</h3>
-          <p className="text-xs text-slate-500">Adjust your filters or add a new produce item with an image upload.</p>
+          <p className="text-xs text-slate-500">Adjust your filters, or add products in the Product Catalogue.</p>
           <button
-            onClick={handleOpenAddModal}
+            onClick={() => navigate('/agent/product-details')}
             className="px-4 py-2 bg-emerald-700 text-white text-xs font-bold rounded-xl"
           >
-            + Add New Product
+            Open Product Catalogue
           </button>
         </div>
       ) : viewMode === 'table' ? (
@@ -648,8 +629,8 @@ export const CatalogueList = () => {
       <Modal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        title={editingId ? `Edit Produce: ${formData.name}` : 'Add New Agricultural Produce'}
-        subtitle={editingId ? `ID: ${editingId} • Updates sync live to Buyer Portal & Inventory` : 'Upload produce photo, set farmer/FPO scenario, stock & pricing'}
+        title={`Buyer Portal Details: ${formData.name}`}
+        subtitle={`ID: ${editingId} • Updates sync live to Buyer Portal`}
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSubmitProduct} className="space-y-4 text-xs">
@@ -720,101 +701,31 @@ export const CatalogueList = () => {
             </div>
           </div>
 
-          {/* Core Details: Category first, then Product Name filtered by Category */}
+          {/* Catalogue master values (read-only here) */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="col-span-2">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Product</span>
+              <span className="font-bold text-slate-800">{formData.name}</span>
+              <span className="block text-[11px] text-slate-500">{formData.category}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Selling Price</span>
+              <span className="font-mono font-extrabold text-emerald-700">₹{Number(formData.salesPrice || 0).toLocaleString()} / {formData.unit}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">MRP</span>
+              <span className="font-mono text-slate-600">{Number(formData.mrp) > 0 ? `₹${Number(formData.mrp).toLocaleString()}` : '—'}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/agent/product-details')}
+              className="col-span-2 sm:col-span-4 text-left text-[11px] font-semibold text-emerald-700 hover:underline"
+            >
+              Change name, category, unit, Selling Price or MRP in Product Catalogue →
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Category *</label>
-              <select
-                value={formData.category}
-                onChange={(e) => {
-                  const newCat = e.target.value;
-                  const catItems = getProductsForCategory(newCat, products);
-                  const first = catItems[0];
-                  setFormData(prev => ({
-                    ...prev,
-                    category: newCat,
-                    ...(first
-                      ? {
-                          name: first.name,
-                          variety: first.variety || prev.variety,
-                          unit: first.unit || prev.unit,
-                          baseCost: first.baseCost ?? prev.baseCost,
-                          salesPrice: first.salesPrice ?? prev.salesPrice,
-                          mrp: first.mrp ?? prev.mrp,
-                          description: first.description || prev.description
-                        }
-                      : {})
-                  }));
-                }}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
-              >
-                {initialCategories.map(cat => (
-                  <option key={cat.id} value={cat.name}>
-                    {cat.name}
-                  </option>
-                ))}
-                <option value="Coconut & Cold Pressed Oils">Coconut & Cold Pressed Oils</option>
-                <option value="Organic Spices & Herbs">Organic Spices & Herbs</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Produce Name ({formData.category || 'Palm Products'}) *
-              </label>
-              {(() => {
-                const catProducts = getProductsForCategory(formData.category, products);
-                const isKnown = catProducts.some(p => p.name === formData.name);
-                return (
-                  <>
-                    <select
-                      required
-                      value={isKnown ? formData.name : (formData.name ? '__CUSTOM__' : '')}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === '__CUSTOM__') {
-                          setFormData(prev => ({ ...prev, name: '' }));
-                          return;
-                        }
-                        const matched = catProducts.find(p => p.name === val);
-                        if (matched) {
-                          setFormData(prev => ({
-                            ...prev,
-                            name: matched.name,
-                            variety: matched.variety || prev.variety,
-                            unit: matched.unit || prev.unit,
-                            baseCost: matched.baseCost ?? prev.baseCost,
-                            salesPrice: matched.salesPrice ?? prev.salesPrice,
-                            mrp: matched.mrp ?? prev.mrp,
-                            description: matched.description || prev.description
-                          }));
-                        }
-                      }}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
-                    >
-                      <option value="">Select Product...</option>
-                      {catProducts.map(p => (
-                        <option key={p.name} value={p.name}>
-                          {p.name}
-                        </option>
-                      ))}
-                      <option value="__CUSTOM__">+ Custom Produce Name</option>
-                    </select>
-                    {!isKnown && (
-                      <input
-                        type="text"
-                        required
-                        placeholder="Enter custom product name"
-                        value={formData.name}
-                        onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                        className="mt-2 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-xs"
-                      />
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-
             <div>
               <label className="block font-bold text-slate-700 mb-1">Variety / Grade</label>
               <input
@@ -862,19 +773,10 @@ export const CatalogueList = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Unit *</label>
-                <select
-                  value={formData.unit}
-                  onChange={(e) => setFormData(prev => ({ ...prev, unit: e.target.value }))}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold"
-                >
-                  <option value="KG">KG</option>
-                  <option value="Piece">Piece</option>
-                  <option value="Box">Box</option>
-                  <option value="Set">Set</option>
-                  <option value="Litre">Litre</option>
-                  <option value="Bottle (500ml)">Bottle (500ml)</option>
-                </select>
+                <label className="block font-bold text-slate-700 mb-1">Unit</label>
+                <div className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl font-semibold text-slate-600">
+                  {formData.unit}
+                </div>
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Available Stock *</label>
@@ -906,26 +808,16 @@ export const CatalogueList = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-emerald-950 mb-1">Buyer Selling Price (₹) *</label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={formData.salesPrice}
-                onChange={(e) => setFormData(prev => ({ ...prev, salesPrice: e.target.value }))}
-                className="w-full px-3 py-2 bg-white border border-emerald-400 rounded-xl font-mono font-extrabold text-emerald-900"
-              />
+              <label className="block font-bold text-emerald-950 mb-1">Buyer Selling Price (₹)</label>
+              <div className="w-full px-3 py-2 bg-white/70 border border-emerald-200 rounded-xl font-mono font-extrabold text-emerald-900">
+                ₹{Number(formData.salesPrice || 0).toLocaleString()}
+              </div>
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Market MRP (₹) <span className="font-normal text-slate-400">(Optional)</span></label>
-              <input
-                type="number"
-                min="1"
-                placeholder="Optional"
-                value={formData.mrp}
-                onChange={(e) => setFormData(prev => ({ ...prev, mrp: e.target.value }))}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"
-              />
+              <label className="block font-bold text-slate-700 mb-1">MRP (₹)</label>
+              <div className="w-full px-3 py-2 bg-white/70 border border-slate-200 rounded-xl font-mono text-slate-600">
+                {Number(formData.mrp) > 0 ? `₹${Number(formData.mrp).toLocaleString()}` : '—'}
+              </div>
               <span className={`text-[10px] font-bold block mt-0.5 ${computedMargin > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                 FPO {formData.scenario === 'Scenario A' ? 'Commission' : 'Margin'}: ₹{computedMargin}/{formData.unit}
               </span>

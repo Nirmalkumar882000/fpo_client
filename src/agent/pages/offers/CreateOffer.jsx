@@ -1,83 +1,119 @@
-import React, { useState, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileSpreadsheet, Save, Info, AlertCircle } from 'lucide-react';
+import React, { useState, useRef, useMemo } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { ArrowLeft, Save, Info, AlertCircle, Package } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { PALM_PRODUCTS_MASTER, getProductsForCategory } from '../../../shared/data/palmProductsCatalog';
+import { PRODUCT_CATEGORIES, getEffectiveMrp } from '../../../shared/data/productCatalogue';
+
+const inputCls = 'w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500';
 
 export const CreateOffer = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const preselectedSupplierId = searchParams.get('supplierId');
 
-  const { suppliers, products = [], fpo, createOffer } = useApp();
+  const { suppliers = [], products = [], createOffer, showToast } = useApp();
 
+  // Every field starts empty — the user picks the supplier and a catalogue product.
   const [formData, setFormData] = useState({
-    supplierId: preselectedSupplierId || (suppliers[0]?.id || ''),
-    productName: PALM_PRODUCTS_MASTER[0].name,
-    variety: PALM_PRODUCTS_MASTER[0].variety,
-    category: 'Palmyra Products',
     scenario: 'Scenario A', // Scenario A (Commission) vs Scenario B (Procurement)
-    quantity: 500,
-    unit: PALM_PRODUCTS_MASTER[0].unit,
-    expectedQuality: 'Grade A Natural Unrefined Sun-dried',
-    harvestDate: new Date().toISOString().split('T')[0],
-    farmLocation: 'Palmyra Groves, Udangudi, Thoothukudi',
-    supplierExpectedPrice: PALM_PRODUCTS_MASTER[0].baseCost,
-    negotiatedPrice: PALM_PRODUCTS_MASTER[0].baseCost,
-    salesPrice: 0,
-    description: PALM_PRODUCTS_MASTER[0].description,
-    images: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80'
+    supplierId: preselectedSupplierId || '',
+    category: '',
+    productId: '',
+    variety: '',
+    quantity: '',
+    agreedPrice: '',
+    harvestDate: '',
+    expectedQuality: ''
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
+  const set = (patch) => setFormData(prev => ({ ...prev, ...patch }));
+
   const selectedSupplier = suppliers.find(s => s.id === formData.supplierId);
 
-  const masterProducts = products.filter(p => !(p.id || '').startsWith('PALM-'));
-  const getScopedProducts = (cat) => {
-    if (masterProducts.length > 0) {
-      return masterProducts.filter(p => !cat || p.category === cat);
-    }
-    return getProductsForCategory(cat, products);
-  };
+  // Only categories that actually have products in the Product Catalogue
+  const categories = useMemo(() => {
+    const used = new Set(products.map(p => p.category).filter(Boolean));
+    const ordered = PRODUCT_CATEGORIES.filter(c => used.has(c));
+    const extra = [...used].filter(c => !PRODUCT_CATEGORIES.includes(c)).sort();
+    return [...ordered, ...extra];
+  }, [products]);
+
+  const categoryProducts = useMemo(
+    () => products
+      .filter(p => !formData.category || p.category === formData.category)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+    [products, formData.category]
+  );
+
+  const selectedProduct = products.find(p => p.id === formData.productId) || null;
+  const unit = selectedProduct?.unit || 'KG';
+  const sellingPrice = Number(selectedProduct?.salesPrice ?? selectedProduct?.price ?? 0);
+  const mrp = selectedProduct ? getEffectiveMrp(selectedProduct) : 0;
+  const quantity = Number(formData.quantity) || 0;
+  const agreedPrice = Number(formData.agreedPrice) || 0;
+  const isScenarioA = formData.scenario === 'Scenario A';
+  const marginPerUnit = sellingPrice - agreedPrice;
+  const priceError = selectedProduct && agreedPrice > 0 && isScenarioA && agreedPrice >= sellingPrice
+    ? `For Scenario A the agreed price must be below the catalogue Selling Price (₹${sellingPrice}/${unit}).`
+    : '';
 
   const handleSubmit = (e) => {
     e.preventDefault();
     // Prevent duplicate offers from double-clicks / repeated Enter presses
     if (submittingRef.current) return;
+
+    if (!selectedSupplier) {
+      showToast('Please select a supplier.', 'error');
+      return;
+    }
+    if (!selectedProduct) {
+      showToast('Please select a product from the Product Catalogue.', 'error');
+      return;
+    }
+    if (quantity <= 0 || agreedPrice <= 0) {
+      showToast('Enter a valid quantity and agreed price.', 'error');
+      return;
+    }
+    if (priceError) {
+      showToast(priceError, 'error');
+      return;
+    }
+
     submittingRef.current = true;
     setIsSubmitting(true);
 
+    let created = null;
     try {
-      createOffer({
-        supplierId: formData.supplierId,
-        supplierName: selectedSupplier ? selectedSupplier.name : 'Unknown Supplier',
-        productName: formData.productName,
-        variety: formData.variety,
-        category: formData.category,
+      created = createOffer({
+        supplierId: selectedSupplier.id,
+        supplierName: selectedSupplier.name,
+        productId: selectedProduct.id,
+        productName: selectedProduct.name,
+        category: selectedProduct.category,
+        variety: formData.variety.trim(),
         scenario: formData.scenario,
-        quantity: Number(formData.quantity),
-        unit: formData.unit,
-        expectedQuality: formData.expectedQuality,
+        quantity,
+        unit,
+        expectedQuality: formData.expectedQuality.trim(),
         harvestDate: formData.harvestDate,
-        farmLocation: formData.farmLocation || selectedSupplier?.farmLocation,
-        supplierExpectedPrice: Number(formData.supplierExpectedPrice),
-        negotiatedPrice: Number(formData.negotiatedPrice),
-        agreedPrice: Number(formData.negotiatedPrice),
-        salesPrice: Number(formData.salesPrice) || 0,
-        commissionOrMargin: Number(formData.salesPrice) > 0 ? Number(formData.salesPrice) - Number(formData.negotiatedPrice) : 0,
-        giEligible: selectedSupplier?.giEligibility || false,
-        images: [formData.images],
-        status: 'Added to Inventory'
+        farmLocation: selectedSupplier.farmLocation || '',
+        supplierExpectedPrice: agreedPrice,
+        negotiatedPrice: agreedPrice,
+        agreedPrice,
+        giEligible: Boolean(selectedSupplier.giEligibility)
       });
     } catch (err) {
       console.error('Failed to create offer:', err);
+    }
+
+    if (!created) {
       submittingRef.current = false;
       setIsSubmitting(false);
       return;
     }
-
     navigate('/agent/inventory');
   };
 
@@ -177,14 +213,26 @@ export const CreateOffer = () => {
             Step 2: Produce & Supplier Details
           </h2>
 
+          {products.length === 0 ? (
+            <div className="p-6 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50 space-y-2">
+              <Package size={26} className="mx-auto text-slate-400" />
+              <p className="text-sm font-bold text-slate-700">No products in the Product Catalogue yet</p>
+              <p className="text-xs text-slate-500">Add the product with its Selling Price & MRP first, then record supply here.</p>
+              <Link to="/agent/product-details" className="inline-block mt-1 px-4 py-2 bg-emerald-700 text-white text-xs font-bold rounded-xl">
+                Go to Product Catalogue
+              </Link>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Select Supplier</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Supplier *</label>
               <select
+                required
                 value={formData.supplierId}
-                onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                onChange={(e) => set({ supplierId: e.target.value })}
+                className={inputCls}
               >
+                <option value="">Select Supplier...</option>
                 {suppliers.map(s => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.village}) {s.giEligibility ? '• [GI Certified]' : ''}
@@ -194,189 +242,139 @@ export const CreateOffer = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
               <select
+                required
                 value={formData.category}
-                onChange={(e) => {
-                  const newCat = e.target.value;
-                  const catItems = getScopedProducts(newCat);
-                  const first = catItems[0];
-                  setFormData({
-                    ...formData,
-                    category: newCat,
-                    ...(first
-                      ? {
-                          productName: first.name,
-                          variety: first.variety || formData.variety,
-                          unit: first.unit || formData.unit,
-                          description: first.description || formData.description
-                        }
-                      : {})
-                  });
-                }}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                onChange={(e) => set({ category: e.target.value, productId: '' })}
+                className={inputCls}
               >
-                {fpo?.productCategories?.map((cat, i) => (
-                  <option key={i} value={cat}>{cat}</option>
+                <option value="">Select Category...</option>
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Product Name ({formData.category || 'Palm Products'})
-              </label>
-              {(() => {
-                const catProducts = getScopedProducts(formData.category);
-                const isKnown = catProducts.some(p => p.name === formData.productName);
-                return (
-                  <>
-                    <select
-                      required
-                      value={isKnown ? formData.productName : (formData.productName ? '__CUSTOM__' : '')}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === '__CUSTOM__') {
-                          navigate('/agent/product-details');
-                          return;
-                        }
-                        const matched = catProducts.find(p => p.name === val);
-                        if (matched) {
-                          setFormData({
-                            ...formData,
-                            productName: matched.name,
-                            variety: matched.variety || formData.variety,
-                            unit: matched.unit || 'KG',
-                            description: matched.description || formData.description
-                          });
-                        } else {
-                          setFormData({ ...formData, productName: val });
-                        }
-                      }}
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="">Select Product...</option>
-                      {catProducts.map((p) => (
-                        <option key={p.name} value={p.name}>
-                          {p.name}
-                        </option>
-                      ))}
-                      <option value="__CUSTOM__">+ Custom Product</option>
-                    </select>
-                    {!isKnown && (
-                      <input
-                        type="text"
-                        required
-                        value={formData.productName}
-                        onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
-                        className="mt-2 w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        placeholder="Enter custom product name"
-                      />
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Variety / Sub-type</label>
-              <input
-                type="text"
-                required
-                value={formData.variety}
-                onChange={(e) => setFormData({ ...formData, variety: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                placeholder="e.g. Traditional Cast Block"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Available Quantity</label>
-              <input
-                type="number"
-                required
-                value={formData.quantity}
-                onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Unit of Measure</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Product * <span className="font-normal text-slate-400">(from Product Catalogue)</span></label>
               <select
-                value={formData.unit}
-                onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+                disabled={!formData.category}
+                value={formData.productId}
+                onChange={(e) => set({ productId: e.target.value })}
+                className={`${inputCls} font-semibold disabled:opacity-60`}
               >
-                <option value="KG">KG</option>
-                <option value="Quintal">Quintal</option>
-                <option value="Piece">Piece</option>
-                <option value="Box">Box</option>
-                <option value="Dozen">Dozen</option>
-                <option value="Bottle (500ml)">Bottle (500ml)</option>
-                <option value="Litre">Litre</option>
-                <option value="Set">Set</option>
+                <option value="">{formData.category ? 'Select Product...' : 'Select a category first'}</option>
+                {categoryProducts.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
               </select>
             </div>
 
             <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Variety / Grade <span className="font-normal text-slate-400">(Optional)</span></label>
+              <input
+                type="text"
+                value={formData.variety}
+                onChange={(e) => set({ variety: e.target.value })}
+                className={inputCls}
+                placeholder="e.g. Traditional Block"
+              />
+            </div>
+
+            {selectedProduct && (
+              <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Unit</span>
+                  <span className="font-bold text-slate-800">{unit}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Selling Price</span>
+                  <span className="font-mono font-extrabold text-emerald-700">₹{sellingPrice.toLocaleString('en-IN')} / {unit}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">MRP</span>
+                  <span className="font-mono text-slate-600">{mrp > 0 ? `₹${mrp.toLocaleString('en-IN')}` : '—'}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Current Stock</span>
+                  <span className="font-mono text-slate-700">{Number(selectedProduct.availableQuantity || 0).toLocaleString('en-IN')} {unit}</span>
+                </div>
+                <p className="col-span-2 sm:col-span-4 text-[10px] text-slate-500">
+                  Prices come from the Product Catalogue and can only be changed there.
+                </p>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Available Quantity ({unit}) *</label>
+              <input
+                type="number"
+                required
+                min={1}
+                value={formData.quantity}
+                onChange={(e) => set({ quantity: e.target.value })}
+                className={inputCls}
+                placeholder="0"
+              />
+            </div>
+
+            <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Agreed Price (₹ per {formData.unit || 'KG'})
+                Agreed Supplier Price (₹ per {unit}) *
               </label>
               <div className="relative">
                 <input
                   type="number"
                   required
                   min={1}
-                  value={formData.supplierExpectedPrice}
-                  onChange={(e) => setFormData({
-                    ...formData,
-                    supplierExpectedPrice: Number(e.target.value),
-                    negotiatedPrice: Number(e.target.value)
-                  })}
-                  className="w-full pl-3.5 pr-16 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={formData.agreedPrice}
+                  onChange={(e) => set({ agreedPrice: e.target.value })}
+                  className={`${inputCls} pr-16 font-mono font-semibold ${priceError ? 'border-rose-400 focus:ring-rose-400' : ''}`}
+                  placeholder="0"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#0f766e]">
-                  / {formData.unit || 'KG'}
+                  / {unit}
                 </span>
               </div>
-              <span className="text-[10px] text-slate-400 mt-1 block font-mono">
-                Total Batch Value: ₹{((Number(formData.quantity) || 0) * (Number(formData.supplierExpectedPrice) || 0)).toLocaleString('en-IN')}
-              </span>
+              {priceError ? (
+                <span className="text-[11px] font-semibold text-rose-600 mt-1 flex items-center gap-1">
+                  <AlertCircle size={12} />
+                  <span>{priceError}</span>
+                </span>
+              ) : (
+                <span className="text-[10px] text-slate-400 mt-1 block font-mono">
+                  Total Batch Value: ₹{(quantity * agreedPrice).toLocaleString('en-IN')}
+                  {selectedProduct && agreedPrice > 0 && (
+                    <> • FPO {isScenarioA ? 'Commission' : 'Margin'}: ₹{marginPerUnit.toLocaleString('en-IN')}/{unit}</>
+                  )}
+                </span>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Harvest / Production Date</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Harvest / Production Date <span className="font-normal text-slate-400">(Optional)</span></label>
               <input
                 type="date"
-                required
                 value={formData.harvestDate}
-                onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                onChange={(e) => set({ harvestDate: e.target.value })}
+                className={inputCls}
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Quality Specifications Expected</label>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Quality Specification <span className="font-normal text-slate-400">(Optional)</span></label>
               <input
                 type="text"
                 value={formData.expectedQuality}
-                onChange={(e) => setFormData({ ...formData, expectedQuality: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                placeholder="e.g. Moisture < 10%, clean aromatic block, no additives"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Product Photo URL</label>
-              <input
-                type="text"
-                value={formData.images}
-                onChange={(e) => setFormData({ ...formData, images: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                onChange={(e) => set({ expectedQuality: e.target.value })}
+                className={inputCls}
+                placeholder="e.g. Moisture < 10%, no additives"
               />
             </div>
           </div>
+          )}
         </div>
 
         {/* Submit */}
@@ -390,11 +388,11 @@ export const CreateOffer = () => {
           </button>
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || products.length === 0 || Boolean(priceError)}
             className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Save size={16} />
-            <span>{isSubmitting ? 'Submitting…' : 'Submit Offer & Proceed to Price Agreement (F03)'}</span>
+            <span>{isSubmitting ? 'Submitting…' : 'Submit & Add to Inventory'}</span>
           </button>
         </div>
       </form>

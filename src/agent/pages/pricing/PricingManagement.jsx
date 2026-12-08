@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Tags,
   Percent,
@@ -193,7 +194,7 @@ export const PricingManagement = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Configure sales prices for Buyer Portal. Scenario A: Sales Price = Agreed Supplier Price + Commission. Scenario B: Sales Price = Purchase Price + Margin.
+            Review margins against the catalogue Selling Price (set in Product Catalogue). Scenario A: Sales Price = Agreed Supplier Price + Commission. Scenario B: Sales Price = Purchase Price + Margin.
           </p>
         </div>
       </div>
@@ -211,7 +212,7 @@ export const PricingManagement = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={`Set Catalogue Sales Price: ${selectedProduct?.name}`}
+        title={`Listing Status & Margin: ${selectedProduct?.name}`}
         subtitle={`Scenario: ${selectedProduct?.scenario} • Unit: ${selectedProduct?.unit}`}
         maxWidth="max-w-lg"
       >
@@ -242,18 +243,14 @@ export const PricingManagement = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Sales Price for Buyers (₹/{selectedProduct?.unit})
+              Selling Price for Buyers (₹/{selectedProduct?.unit})
             </label>
-            <input
-              type="number"
-              required
-              value={salesPrice}
-              onChange={(e) => {
-                setSalesPrice(Number(e.target.value));
-                setErrorMessage('');
-              }}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
+            <div className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-base font-bold text-emerald-950 font-mono">
+              ₹{Number(salesPrice || 0).toLocaleString()}
+            </div>
+            <Link to="/agent/product-details" className="mt-1 inline-block text-[11px] font-semibold text-emerald-700 hover:underline">
+              Selling Price & MRP are set in Product Catalogue →
+            </Link>
             <div className="flex items-center justify-between mt-1 text-[11px]">
               <span className="text-slate-500">
                 Calculated {selectedProduct?.scenario === 'Scenario A' ? 'Commission' : 'Margin'}:

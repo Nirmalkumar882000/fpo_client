@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { storageService, STORAGE_KEYS } from '../services/storageService';
 import { initialClients, initialSuppliers } from '../../shared/data/initialData';
-import { buildDefaultPalmCatalogProducts } from '../../shared/data/palmProductsCatalog';
+import { findDuplicateProduct, cleanProductName } from '../../shared/data/productCatalogue';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 import { calculateOrderGstSummary } from '../../shared/utils/gstCalculator';
 import {
@@ -12,11 +12,9 @@ import {
 } from '../../shared/utils/communicationService';
 
 const loadAndHealAgentProducts = () => {
-  let raw = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-  if (!Array.isArray(raw) || raw.length === 0) {
-    raw = buildDefaultPalmCatalogProducts();
-    storageService.setData(STORAGE_KEYS.PRODUCTS, raw);
-  }
+  // The Product Catalogue is the only source of products. An empty catalogue stays
+  // empty (no silent re-seeding), so removed products never come back.
+  const raw = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
   const res = sanitizeProduceCatalog(raw);
   const healed = Array.isArray(res) ? res : (res?.products || []);
   if (res?.wasModified) {
@@ -369,13 +367,75 @@ export const AppProvider = ({ children }) => {
     showToast('Supplier removed.');
   };
 
+  // Resolve a product against the Product Catalogue (by id first, then by name).
+  const findCatalogueProduct = (productId, productName) => {
+    const list = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    return list.find(p => p.id === productId) || findDuplicateProduct(list, productName) || null;
+  };
+
+  // Supply (offers / QC) only adds stock to an existing catalogue product — it never
+  // creates a new product or changes the catalogue Selling Price / MRP.
+  // Sourcing details (scenario, supplier, cost) follow the latest supply lot when the
+  // product had no stock left; otherwise the current live lot keeps them.
+  const addStockToCatalogueProduct = (productId, { quantity, scenario, supplierId, supplierName, unitCost, pickupAddress, variety }) => {
+    const existing = findCatalogueProduct(productId);
+    if (!existing) return null;
+    const qty = Math.max(0, Number(quantity) || 0);
+    const isA = scenario === 'Scenario A';
+    const salesPrice = Number(existing.salesPrice ?? existing.price ?? 0);
+    const available = Number(existing.availableQuantity) || 0;
+    const total = Number(existing.totalStock ?? existing.availableQuantity ?? 0) + qty;
+
+    const sourcing = available > 0 ? {} : {
+      scenario,
+      supplierId,
+      supplierName,
+      sellerName: isA ? supplierName : (fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO'),
+      pickupAddress: isA ? (pickupAddress || existing.pickupAddress) : (fpo?.address || existing.pickupAddress),
+      supplierPrice: isA ? unitCost : undefined,
+      agreedSupplierPrice: isA ? unitCost : undefined,
+      purchasePrice: isA ? undefined : unitCost,
+      commissionOrMargin: salesPrice - unitCost,
+      variety: variety || existing.variety
+    };
+
+    return storageService.updateRecord(STORAGE_KEYS.PRODUCTS, existing.id, {
+      ...sourcing,
+      availableQuantity: available + qty,
+      totalStock: total,
+      totalQuantity: total
+    });
+  };
+
   // Offers Management (F02) - Direct to Inventory (QC & Negotiate bypassed)
+  // The product must already exist in the Product Catalogue.
   const createOffer = (offerData) => {
+    const catalogueProduct = findCatalogueProduct(offerData.productId, offerData.productName);
+    if (!catalogueProduct) {
+      showToast('Please select a product from the Product Catalogue.', 'error');
+      return null;
+    }
+
     const qty = Number(offerData.quantity || 0);
     const unitPrice = Number(offerData.agreedPrice || offerData.negotiatedPrice || offerData.supplierExpectedPrice || 0);
+    const salesPrice = Number(catalogueProduct.salesPrice ?? catalogueProduct.price ?? 0);
+    const isScenarioA = offerData.scenario === 'Scenario A';
+
+    if (isScenarioA && salesPrice <= unitPrice) {
+      showToast(`Scenario A: agreed price (₹${unitPrice}) must be below the catalogue Selling Price (₹${salesPrice}).`, 'error');
+      return null;
+    }
+
+    const ts = Date.now();
     const newOffer = {
       ...offerData,
-      id: `OFF-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      id: `OFF-${new Date().getFullYear()}-${String(ts).slice(-6)}`,
+      productId: catalogueProduct.id,
+      productName: catalogueProduct.name,
+      category: catalogueProduct.category,
+      unit: catalogueProduct.unit,
+      salesPrice,
+      commissionOrMargin: salesPrice - unitPrice,
       createdAt: new Date().toISOString(),
       status: 'Added to Inventory',
       qcStatus: 'Bypassed (Direct to Inventory)',
@@ -385,94 +445,65 @@ export const AppProvider = ({ children }) => {
 
     // Direct to Inventory flow when supplier & produce are added
     if (qty > 0) {
-      const ts = Date.now();
-      const prodName = `${offerData.productName}${offerData.variety ? ` (${offerData.variety})` : ''}`;
-      if (offerData.scenario === 'Scenario A') {
-        const invRecord = {
-          id: `INV-SUP-${ts}`,
-          productId: `PROD-${ts}`,
-          productName: prodName,
-          scenario: 'Scenario A',
-          supplierId: offerData.supplierId,
-          supplierName: offerData.supplierName,
-          location: offerData.farmLocation || `${offerData.supplierName} Site`,
-          agreedSupplierPrice: unitPrice,
-          qcAcceptedQuantity: qty,
-          totalStock: qty,
-          availableQuantity: qty,
-          lockedQuantity: 0,
-          soldQuantity: 0,
-          unit: offerData.unit,
-          stockStatus: 'In Stock',
-          ownership: 'Supplier',
-          supplierLockStatus: 'Pending Supplier Confirm (D07)',
-          confirmationChannel: 'Direct Inventory Entry',
-          stockLockHistory: [
-            {
-              action: 'Direct to Inventory (Supplier & Produce Added)',
-              quantity: qty,
-              time: new Date().toISOString(),
-              by: 'FPO Admin'
-            }
-          ],
-          lastUpdated: new Date().toISOString().split('T')[0]
-        };
-        storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
+      const today = new Date().toISOString().split('T')[0];
+      const baseInv = {
+        productId: catalogueProduct.id,
+        productName: catalogueProduct.name,
+        offerId: newOffer.id,
+        scenario: offerData.scenario,
+        supplierId: offerData.supplierId,
+        supplierName: offerData.supplierName,
+        totalStock: qty,
+        availableQuantity: qty,
+        lockedQuantity: 0,
+        soldQuantity: 0,
+        unit: catalogueProduct.unit,
+        stockStatus: 'In Stock',
+        lastUpdated: today
+      };
+      const invRecord = isScenarioA
+        ? {
+            ...baseInv,
+            id: `INV-SUP-${ts}`,
+            location: offerData.farmLocation || `${offerData.supplierName} Site`,
+            agreedSupplierPrice: unitPrice,
+            qcAcceptedQuantity: qty,
+            ownership: 'Supplier',
+            supplierLockStatus: 'Pending Supplier Confirm (D07)',
+            confirmationChannel: 'Direct Inventory Entry',
+            stockLockHistory: [
+              {
+                action: 'Direct to Inventory (Supplier & Produce Added)',
+                quantity: qty,
+                time: new Date().toISOString(),
+                by: 'FPO Admin'
+              }
+            ]
+          }
+        : {
+            ...baseInv,
+            id: `INV-FPO-${ts}`,
+            fpoWarehouse: fpo?.address || 'Velaan Bay Central Hub, Udumalpet',
+            purchasePrice: unitPrice,
+            acceptedQuantity: qty,
+            rejectedQuantity: 0,
+            ownership: 'FPO'
+          };
+      storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
 
-        const productRecord = {
-          id: invRecord.productId,
-          name: prodName,
-          category: offerData.category,
-          variety: offerData.variety,
-          scenario: 'Scenario A',
-          sellerName: offerData.supplierName,
-          supplierId: offerData.supplierId,
-          supplierPrice: unitPrice,
-          salesPrice: offerData.salesPrice || Math.round(unitPrice * 1.25),
-          commissionOrMargin: (offerData.salesPrice || Math.round(unitPrice * 1.25)) - unitPrice,
-          availableQuantity: qty,
-          totalStock: qty,
-          lockedQuantity: 0,
-          soldQuantity: 0,
-          unit: offerData.unit,
-          description: `${offerData.expectedQuality || 'Fresh produce'}. Sourced directly from ${offerData.supplierName}.`,
-          fpoTag: true,
-          giTag: offerData.giEligible || false,
-          giDetails: offerData.giEligible ? 'Authentic Registered GI Produce' : '',
-          status: 'Published',
-          images: offerData.images,
-          pickupAddress: offerData.farmLocation,
-          rating: 4.8,
-          reviewsCount: 1
-        };
-        storageService.addRecord(STORAGE_KEYS.PRODUCTS, productRecord);
-      } else {
-        const invRecord = {
-          id: `INV-FPO-${ts}`,
-          productId: `PROD-${ts}`,
-          productName: prodName,
-          scenario: 'Scenario B',
-          supplierId: offerData.supplierId,
-          supplierName: offerData.supplierName,
-          fpoWarehouse: fpo?.address || 'Velaan Bay Central Hub, Udumalpet',
-          purchasePrice: unitPrice,
-          acceptedQuantity: qty,
-          rejectedQuantity: 0,
-          totalStock: qty,
-          availableQuantity: qty,
-          lockedQuantity: 0,
-          soldQuantity: 0,
-          unit: offerData.unit,
-          stockStatus: 'In Stock',
-          ownership: 'FPO',
-          lastUpdated: new Date().toISOString().split('T')[0]
-        };
-        storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
-      }
+      addStockToCatalogueProduct(catalogueProduct.id, {
+        quantity: qty,
+        scenario: offerData.scenario,
+        supplierId: offerData.supplierId,
+        supplierName: offerData.supplierName,
+        unitCost: unitPrice,
+        pickupAddress: offerData.farmLocation,
+        variety: offerData.variety
+      });
     }
 
     reloadAll();
-    showToast(`Produce ${newOffer.productName} added directly to Inventory.`);
+    showToast(`${qty} ${catalogueProduct.unit} of "${catalogueProduct.name}" added to Inventory.`);
     return newOffer;
   };
 
@@ -693,13 +724,27 @@ export const AppProvider = ({ children }) => {
     });
 
     // If accepted or partial, feed into inventory! (F05 for Scenario A, F19 for Scenario B)
-    if (decision !== 'Rejected' && Number(goodQuantity) > 0) {
+    // Stock is added to the matching Product Catalogue product — never a new product.
+    const qcCatalogueProduct = offer ? findCatalogueProduct(offer.productId, offer.productName) : null;
+    if (decision !== 'Rejected' && Number(goodQuantity) > 0 && !qcCatalogueProduct) {
+      showToast(`"${offer?.productName}" is not in the Product Catalogue — add it there first, then record stock.`, 'error');
+    }
+    if (decision !== 'Rejected' && Number(goodQuantity) > 0 && qcCatalogueProduct) {
+      addStockToCatalogueProduct(qcCatalogueProduct.id, {
+        quantity: Number(goodQuantity),
+        scenario: offer.scenario,
+        supplierId: offer.supplierId,
+        supplierName: offer.supplierName,
+        unitCost: Number(offer.agreedPrice || 0),
+        pickupAddress: offer.farmLocation,
+        variety: offer.variety
+      });
       if (offer.scenario === 'Scenario A') {
         // Supplier-Site Inventory
         const invRecord = {
           id: `INV-SUP-${Date.now()}`,
-          productId: `PROD-${Date.now()}`,
-          productName: `${offer.productName} (${offer.variety})`,
+          productId: qcCatalogueProduct.id,
+          productName: qcCatalogueProduct.name,
           scenario: 'Scenario A',
           supplierId: offer.supplierId,
           supplierName: offer.supplierName,
@@ -727,40 +772,12 @@ export const AppProvider = ({ children }) => {
         };
         storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
 
-        // Also create / update Catalogue Product draft (F06)
-        const productRecord = {
-          id: invRecord.productId,
-          name: `${offer.productName} (${offer.variety})`,
-          category: offer.category,
-          variety: offer.variety,
-          scenario: 'Scenario A',
-          sellerName: offer.supplierName,
-          supplierId: offer.supplierId,
-          supplierPrice: offer.agreedPrice,
-          salesPrice: offer.salesPrice || Math.round(offer.agreedPrice * 1.25),
-          commissionOrMargin: (offer.salesPrice || Math.round(offer.agreedPrice * 1.25)) - offer.agreedPrice,
-          availableQuantity: Number(goodQuantity),
-          totalStock: Number(goodQuantity),
-          lockedQuantity: 0,
-          soldQuantity: 0,
-          unit: offer.unit,
-          description: `${offer.expectedQuality}. Sourced directly from ${offer.supplierName}.`,
-          fpoTag: true,
-          giTag: offer.giEligible || false,
-          giDetails: offer.giEligible ? 'Authentic Registered GI Produce' : '',
-          status: 'Published',
-          images: offer.images,
-          pickupAddress: offer.farmLocation,
-          rating: 4.8,
-          reviewsCount: 1
-        };
-        storageService.addRecord(STORAGE_KEYS.PRODUCTS, productRecord);
       } else {
         // Scenario B: FPO Central Warehouse Inventory (F19)
         const invRecord = {
           id: `INV-FPO-${Date.now()}`,
-          productId: `PROD-${Date.now()}`,
-          productName: `${offer.productName} (${offer.variety})`,
+          productId: qcCatalogueProduct.id,
+          productName: qcCatalogueProduct.name,
           scenario: 'Scenario B',
           supplierId: offer.supplierId,
           supplierName: offer.supplierName,
@@ -786,7 +803,7 @@ export const AppProvider = ({ children }) => {
         const cycleDays = Number(matchedSup?.paymentCycleDays ?? 15);
         const receivedDate = new Date();
         const dueDate = new Date(receivedDate.getTime() + cycleDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-        const sellingUnitRate = offer.salesPrice || Math.round(offer.agreedPrice * 1.3);
+        const sellingUnitRate = Number(qcCatalogueProduct.salesPrice ?? qcCatalogueProduct.price ?? 0);
         const payableAmount = Number(goodQuantity) * Number(offer.agreedPrice || 0);
 
         currentLedgers.supplierLedger.unshift({
@@ -813,34 +830,6 @@ export const AppProvider = ({ children }) => {
         });
         storageService.setData(STORAGE_KEYS.LEDGERS, currentLedgers);
 
-        // Create product catalogue draft (F20)
-        const productRecord = {
-          id: invRecord.productId,
-          name: `${offer.productName} (${offer.variety})`,
-          category: offer.category,
-          variety: offer.variety,
-          scenario: 'Scenario B',
-          sellerName: fpo?.name || 'Velaan Bay FPO',
-          supplierId: offer.supplierId,
-          purchasePrice: offer.agreedPrice,
-          salesPrice: offer.salesPrice || Math.round(offer.agreedPrice * 1.3),
-          commissionOrMargin: (offer.salesPrice || Math.round(offer.agreedPrice * 1.3)) - offer.agreedPrice,
-          availableQuantity: Number(goodQuantity),
-          totalStock: Number(goodQuantity),
-          lockedQuantity: 0,
-          soldQuantity: 0,
-          unit: offer.unit,
-          description: `${offer.expectedQuality}. Direct FPO procurement with certified quality.`,
-          fpoTag: true,
-          giTag: offer.giEligible || false,
-          giDetails: offer.giEligible ? 'Authentic Registered GI Produce' : '',
-          status: 'Published',
-          images: offer.images,
-          pickupAddress: fpo?.address,
-          rating: 4.9,
-          reviewsCount: 1
-        };
-        storageService.addRecord(STORAGE_KEYS.PRODUCTS, productRecord);
       }
     }
 
@@ -882,69 +871,62 @@ export const AppProvider = ({ children }) => {
     return true;
   };
 
-  // Full Product Catalogue CRUD (Add with Image Upload, Update, Delete)
+  // Full Product Catalogue CRUD — only the Product Catalogue page creates products.
+  // Stock arrives later through Supply Proposals (createOffer), so a new product starts at 0.
   const addProduct = (productData) => {
     const scenario = productData.scenario === 'Scenario B' ? 'Scenario B' : 'Scenario A';
     const baseCost = Number(productData.baseCost ?? productData.supplierPrice ?? productData.purchasePrice ?? 0);
     const salesPrice = Number(productData.salesPrice ?? productData.price ?? 0);
+    const trimmedName = cleanProductName(productData.name);
 
-    if (scenario === 'Scenario A' && baseCost > 0 && salesPrice <= baseCost) {
-      showToast(`Scenario A validation: Selling Price (₹${salesPrice}) must exceed Agreed Supplier Price (₹${baseCost}).`, 'error');
+    if (!trimmedName) {
+      showToast('Product name is required.', 'error');
+      return null;
+    }
+    if (!(salesPrice > 0)) {
+      showToast('Please enter a valid Selling Price.', 'error');
       return null;
     }
 
-    const sup = suppliers.find(s => s.id === productData.supplierId) || suppliers[0];
-    const prodId = `PROD-${Date.now().toString().slice(-6)}`;
-    const availQty = Math.max(0, Number(productData.availableQuantity) || 0);
-    const trimmedName = productData.name.trim();
-
-    // Prevent duplicate product in Catalogue: if same product name exists, merge stock instead
+    // One product name = one catalogue entry
     const existingProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-    const duplicate = existingProducts.find(
-      (p) => (p.name || '').trim().toLowerCase() === trimmedName.toLowerCase()
-    );
+    const duplicate = findDuplicateProduct(existingProducts, trimmedName);
     if (duplicate) {
-      const updatedAvail = Number(duplicate.availableQuantity || 0) + availQty;
-      const updatedTotal = Number(duplicate.totalStock || duplicate.availableQuantity || 0) + availQty;
-      storageService.updateRecord(STORAGE_KEYS.PRODUCTS, duplicate.id, {
-        availableQuantity: updatedAvail,
-        totalStock: updatedTotal,
-        totalQuantity: updatedTotal,
-        salesPrice: salesPrice > 0 ? salesPrice : duplicate.salesPrice,
-        price: salesPrice > 0 ? salesPrice : duplicate.price
-      });
-      reloadAll();
-      showToast(`"${trimmedName}" already exists in Catalogue — added +${availQty} ${duplicate.unit || 'KG'} to existing stock.`);
-      return duplicate;
+      showToast(`"${duplicate.name}" already exists in the Product Catalogue. Edit it instead of adding again.`, 'error');
+      return null;
     }
+
+    const sup = suppliers.find(s => s.id === productData.supplierId);
+    const prodId = `CAT-${Date.now().toString().slice(-6)}`;
+    const availQty = 0;
 
     const uploadedImg = productData.imageUrl || productData.images?.[0] || '';
     const sellerDisplay =
       scenario === 'Scenario A'
-        ? (productData.sellerName || sup?.name || 'Member Farmer')
+        ? (productData.sellerName || sup?.name || fpo?.shortTitle || fpo?.name || 'Velaan Bay FPO')
         : (fpo?.shortTitle || fpo?.name || 'Velaan Bay Central Warehouse');
 
     const newProduct = {
       id: prodId,
-      name: productData.name.trim(),
+      name: trimmedName,
       category: productData.category || 'Palmyra Products',
-      variety: productData.variety?.trim() || 'Standard GI Grade',
+      variety: productData.variety?.trim() || '',
       scenario,
-      supplierId: productData.supplierId || sup?.id || 'SUP-001',
-      supplierName: sup?.name || productData.sellerName || 'Registered Farmer',
+      supplierId: productData.supplierId || sup?.id || '',
+      supplierName: sup?.name || productData.sellerName || '',
       sellerName: sellerDisplay,
       supplierLocation: scenario === 'Scenario A'
         ? (productData.pickupAddress || sup?.farmLocation || `${sup?.village || ''}, ${sup?.district || 'Tamil Nadu'}`)
         : (fpo?.address || 'Central Warehouse, Udumalpet'),
       pickupAddress: productData.pickupAddress || (scenario === 'Scenario A' ? sup?.farmLocation : fpo?.address) || 'Udumalpet Central Hub',
       unit: productData.unit || 'KG',
-      supplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
-      agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
-      purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
+      supplierPrice: scenario === 'Scenario A' && baseCost > 0 ? baseCost : undefined,
+      agreedSupplierPrice: scenario === 'Scenario A' && baseCost > 0 ? baseCost : undefined,
+      purchasePrice: scenario === 'Scenario B' && baseCost > 0 ? baseCost : undefined,
       salesPrice,
       price: salesPrice,
-      mrp: Number(productData.mrp) > 0 ? Number(productData.mrp) : null,
-      commissionOrMargin: salesPrice - baseCost,
+      mrp: Number(productData.mrp) > salesPrice ? Number(productData.mrp) : null,
+      commissionOrMargin: baseCost > 0 ? salesPrice - baseCost : 0,
       availableQuantity: availQty,
       totalStock: availQty,
       totalQuantity: availQty,
@@ -959,7 +941,7 @@ export const AppProvider = ({ children }) => {
       isCustomImage: Boolean(uploadedImg),
       image: uploadedImg,
       images: uploadedImg ? [uploadedImg] : [],
-      description: productData.description?.trim() || 'Freshly procured direct agricultural produce from Velaan Bay member farmers.',
+      description: productData.description?.trim() || `${trimmedName} sourced directly from Velaan Bay member farmers.`,
       qcGrade: productData.qcGrade || 'Grade A',
       shelfLife: productData.shelfLife || '6 Months',
       harvestDate: new Date().toISOString().split('T')[0],
@@ -970,49 +952,36 @@ export const AppProvider = ({ children }) => {
 
     storageService.addRecord(STORAGE_KEYS.PRODUCTS, newProduct);
 
-    // Sync corresponding Inventory record
-    const invRecord = {
-      id: `INV-${prodId}`,
-      productId: prodId,
-      productName: newProduct.name,
-      scenario,
-      supplierId: newProduct.supplierId,
-      supplierName: newProduct.supplierName,
-      location: newProduct.pickupAddress,
-      fpoWarehouse: fpo?.address || 'Central Warehouse, Udumalpet',
-      agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
-      purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
-      totalStock: availQty,
-      availableQuantity: availQty,
-      lockedQuantity: 0,
-      soldQuantity: 0,
-      unit: newProduct.unit,
-      stockStatus: availQty > 0 ? 'In Stock' : 'Out of Stock',
-      ownership: scenario === 'Scenario A' ? 'Supplier' : 'FPO',
-      supplierStockLockStatus: scenario === 'Scenario A' ? 'Confirmed Locked (F05)' : 'Warehouse Verified (F19)',
-      lastUpdated: new Date().toISOString().split('T')[0]
-    };
-    storageService.addRecord(STORAGE_KEYS.INVENTORY, invRecord);
-
     logCommunication({
       channel: 'Catalogue Added',
       recipientRole: 'Buyer',
       recipientName: 'Buyer Marketplace',
-      message: `New produce added: "${newProduct.name}" (${availQty} ${newProduct.unit} @ ₹${salesPrice}/${newProduct.unit}).`,
+      message: `New product added to catalogue: "${newProduct.name}" @ ₹${salesPrice}/${newProduct.unit}.`,
       flowTag: 'New Product Published',
       entityId: prodId,
-      route: '/agent/catalogue',
+      route: '/agent/product-details',
       buyerRoute: `/buyer/product/${prodId}`
     });
 
     reloadAll();
-    showToast(`Added "${newProduct.name}" to Catalogue & Buyer Portal!`);
+    showToast(`Added "${newProduct.name}" to the Product Catalogue.`);
     return newProduct;
   };
 
   const updateProduct = (productId, updates) => {
     const existing = products.find(p => p.id === productId);
     if (!existing) return false;
+
+    const nextName = cleanProductName(updates.name ?? existing.name);
+    if (!nextName) {
+      showToast('Product name is required.', 'error');
+      return false;
+    }
+    const duplicate = findDuplicateProduct(storageService.getData(STORAGE_KEYS.PRODUCTS) || [], nextName, productId);
+    if (duplicate) {
+      showToast(`Another product named "${duplicate.name}" already exists in the Product Catalogue.`, 'error');
+      return false;
+    }
 
     const scenario = updates.scenario || existing.scenario;
     const baseCost = Number(updates.baseCost ?? existing.supplierPrice ?? existing.agreedSupplierPrice ?? existing.purchasePrice ?? 0);
@@ -1037,7 +1006,7 @@ export const AppProvider = ({ children }) => {
 
     const payload = {
       ...existing,
-      name: (updates.name ?? existing.name).trim(),
+      name: nextName,
       category: updates.category ?? existing.category,
       variety: updates.variety ?? existing.variety,
       scenario,
@@ -1051,8 +1020,10 @@ export const AppProvider = ({ children }) => {
       purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
       salesPrice,
       price: salesPrice,
-      mrp: Number(updates.mrp) > 0 ? Number(updates.mrp) : null,
-      commissionOrMargin: salesPrice - baseCost,
+      mrp: updates.mrp !== undefined
+        ? (Number(updates.mrp) > salesPrice ? Number(updates.mrp) : null)
+        : (Number(existing.mrp) > salesPrice ? Number(existing.mrp) : null),
+      commissionOrMargin: baseCost > 0 ? salesPrice - baseCost : 0,
       availableQuantity: newAvail,
       totalStock: newTotal,
       totalQuantity: newTotal,
@@ -1069,33 +1040,49 @@ export const AppProvider = ({ children }) => {
 
     storageService.updateRecord(STORAGE_KEYS.PRODUCTS, productId, payload);
 
-    // Sync matching Inventory record
+    // Sync product name / unit onto its inventory lots. Each lot keeps its own supplier,
+    // cost and quantity; stock is only copied when a single lot exists and the stock
+    // itself was edited (one product can have several supply lots).
     const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const lotCount = currentInv.filter(inv => inv.productId === productId).length;
+    const syncStock = updates.availableQuantity !== undefined && lotCount === 1;
     const updatedInv = currentInv.map(inv => {
       if (inv.productId !== productId) return inv;
       return {
         ...inv,
         productName: payload.name,
-        scenario,
         unit: payload.unit,
-        availableQuantity: newAvail,
-        totalStock: newTotal,
-        agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : inv.agreedSupplierPrice,
-        purchasePrice: scenario === 'Scenario B' ? baseCost : inv.purchasePrice,
-        stockStatus: newAvail > 0 ? 'In Stock' : 'Out of Stock',
+        ...(syncStock
+          ? {
+              availableQuantity: newAvail,
+              totalStock: newTotal,
+              stockStatus: newAvail > 0 ? 'In Stock' : 'Out of Stock'
+            }
+          : {}),
         lastUpdated: new Date().toISOString().split('T')[0]
       };
     });
     storageService.setData(STORAGE_KEYS.INVENTORY, updatedInv);
 
+    if (payload.name !== existing.name) {
+      const currentOffers = storageService.getData(STORAGE_KEYS.OFFERS) || [];
+      storageService.setData(STORAGE_KEYS.OFFERS, currentOffers.map(o =>
+        o.productId === productId ? { ...o, productName: payload.name, category: payload.category, unit: payload.unit } : o
+      ));
+    }
+
     reloadAll();
-    showToast(`Updated product "${payload.name}" cleanly.`);
+    showToast(`Updated product "${payload.name}".`);
     return true;
   };
 
   const deleteProduct = (productId) => {
     const existing = products.find(p => p.id === productId);
     if (!existing) return false;
+    if (Number(existing.lockedQuantity) > 0) {
+      showToast(`"${existing.name}" has ${existing.lockedQuantity} ${existing.unit} locked in open orders and cannot be removed.`, 'error');
+      return false;
+    }
 
     const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
     const filteredProducts = currentProducts.filter(p => p.id !== productId);
@@ -1106,7 +1093,7 @@ export const AppProvider = ({ children }) => {
     storageService.setData(STORAGE_KEYS.INVENTORY, filteredInv);
 
     reloadAll();
-    showToast(`Deleted "${existing.name}" from Catalogue & Inventory.`, 'warning');
+    showToast(`Removed "${existing.name}" from the Product Catalogue & Inventory.`, 'warning');
     return true;
   };
 
