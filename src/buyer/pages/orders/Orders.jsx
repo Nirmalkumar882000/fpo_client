@@ -12,7 +12,8 @@ import {
 import { useBuyer } from '../../context/BuyerContext';
 
 export const Orders = () => {
-  const { orders } = useBuyer();
+  const { orders, invoices = [] } = useBuyer();
+  const invoiceFor = (order) => invoices.find(i => i.orderId === order.id || i.id === order.invoiceId);
   const navigate = useNavigate();
 
   return (
@@ -55,6 +56,16 @@ export const Orders = () => {
                   <span className="text-slate-400 font-mono">
                     {new Date(order.date).toLocaleDateString()}
                   </span>
+                  {order.paymentStatus === 'Payment Submitted - To Verify' && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                      Payment Under Verification
+                    </span>
+                  )}
+                  {order.paymentStatus === 'Payment Rejected' && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                      Payment Rejected - Re-upload
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center space-x-2">
@@ -107,13 +118,20 @@ export const Orders = () => {
                     <span>View Order Details</span>
                   </Link>
 
-                  <Link
-                    to="/buyer/invoices"
-                    className="py-2 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-center transition flex items-center justify-center space-x-1"
-                  >
-                    <FileText size={14} />
-                    <span>Download Tax Invoice</span>
-                  </Link>
+                  {invoiceFor(order) ? (
+                    <Link
+                      to={`/buyer/invoices?invoice=${invoiceFor(order).id}`}
+                      className="py-2 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-center transition flex items-center justify-center space-x-1"
+                    >
+                      <FileText size={14} />
+                      <span>{invoiceFor(order).invoiceType === 'Proforma Invoice' ? 'View Proforma Invoice' : 'Download Tax Invoice'}</span>
+                    </Link>
+                  ) : (
+                    <span className="py-2 px-3 bg-slate-50 text-slate-400 font-semibold rounded-xl text-center flex items-center justify-center space-x-1">
+                      <Clock size={14} />
+                      <span>Invoice after payment verification</span>
+                    </span>
+                  )}
 
                   <Link
                     to={`/buyer/complaints?orderId=${order.id}`}

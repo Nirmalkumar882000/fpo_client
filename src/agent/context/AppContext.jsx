@@ -1415,37 +1415,173 @@ export const AppProvider = ({ children }) => {
     showToast(`Order ${orderId} confirmed & stock locked.`);
   };
 
-  const verifyPayment = (orderId, verified = true) => {
+  // Build (or convert in place) the single GST Tax Invoice for an order.
+  // Used when the agent verifies a UPI payment and when the order is fulfilled (DC).
+  const upsertTaxInvoiceForOrder = (order, overrides = {}) => {
+    const orderId = order.id;
+    const buyerName = overrides.buyerName || order.buyer?.name || order.buyerName || order.customerName || 'Customer';
+    const buyerPhone = overrides.buyerPhone || order.buyer?.phone || order.buyerPhone || order.customerMobile || '';
+    const deliveryAddress = overrides.deliveryAddress || order.buyer?.address || (typeof order.deliveryAddress === 'string'
+      ? order.deliveryAddress
+      : (order.deliveryAddress?.addressLine1 ? `${order.deliveryAddress.addressLine1}, ${order.deliveryAddress.city}` : 'Direct Customer Delivery'));
+
+    const existingInvoices = storageService.getData(STORAGE_KEYS.INVOICES) || [];
+    const existingInvoice = existingInvoices.find(inv => inv.orderId === orderId);
+    const alreadyTax = existingInvoice?.invoiceType === 'Tax Invoice';
+    const invId = existingInvoice?.id || `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const gstSummary = calculateOrderGstSummary({
+      items: order.items || [],
+      deliveryCharges: order.deliveryCharges || order.deliveryFee || 0,
+      discountAmount: order.discountAmount || 0,
+      gstOverride: order.gstRate !== undefined ? order.gstRate : 'auto'
+    });
+    const subtotal = order.itemsSubtotal || order.subtotal || gstSummary.rawItemsSubtotal || 0;
+    const deliveryFee = order.deliveryCharges || order.deliveryFee || 0;
+    const gstRate = order.gstRate !== undefined ? order.gstRate : gstSummary.gstRate;
+    const gstAmount = order.gstAmount !== undefined ? order.gstAmount : gstSummary.gstAmount;
+    const grandTotal = order.grandTotal || order.totalAmount || order.total || (subtotal - (order.discountAmount || 0) + deliveryFee + gstAmount);
+    const firstItem = order.items?.[0] || {};
+
+    const invoice = {
+      ...(existingInvoice || {}),
+      id: invId,
+      invoiceType: 'Tax Invoice',
+      proformaNumber: alreadyTax
+        ? existingInvoice.proformaNumber
+        : (existingInvoice?.proformaNumber || existingInvoice?.invoiceNumber),
+      invoiceNumber: alreadyTax
+        ? existingInvoice.invoiceNumber
+        : `INV/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
+      orderId,
+      clientId: order.buyer?.clientId || existingInvoice?.clientId || '',
+      date: alreadyTax ? existingInvoice.date : new Date().toISOString().split('T')[0],
+      dueDate: new Date().toISOString().split('T')[0],
+      scenario: order.scenario,
+      fpoDetails: fpo,
+      buyerDetails: {
+        name: buyerName,
+        phone: buyerPhone,
+        address: deliveryAddress,
+        gstNumber: order.buyerGstNumber || order.buyer?.gstNumber || ''
+      },
+      items: (order.items || []).map(item => ({
+        productName: item.productName || item.name,
+        unitPrice: item.unitPrice || item.price || 0,
+        quantity: item.quantity,
+        unit: item.unit,
+        subtotal: (item.unitPrice || item.price || 0) * item.quantity
+      })),
+      subtotal,
+      discountAmount: order.discountAmount || 0,
+      deliveryCharge: deliveryFee,
+      deliveryMode: order.deliveryMode || order.deliveryType || '',
+      gstRate,
+      gstAmount,
+      cgst: Number((gstAmount / 2).toFixed(2)),
+      sgst: Number((gstAmount / 2).toFixed(2)),
+      grandTotal,
+      paymentStatus: order.paymentStatus || 'Paid',
+      paymentMode: order.paymentMode || 'Direct',
+      paymentReference: order.utrNumber || order.paymentReference || order.transactionId || '',
+      settlementDetails: order.scenario === 'Scenario A' ? {
+        supplierId: firstItem.supplierId,
+        supplierName: firstItem.supplierName,
+        agreedSupplierPrice: firstItem.supplierPrice,
+        deliveredQuantity: firstItem.quantity,
+        supplierPayable: (firstItem.supplierPrice || 0) * (firstItem.quantity || 0),
+        fpoCommission: ((firstItem.unitPrice || firstItem.price || 0) - (firstItem.supplierPrice || 0)) * (firstItem.quantity || 0),
+        settlementStatus: 'Pending Disbursement'
+      } : null
+    };
+
+    if (existingInvoice) {
+      storageService.updateRecord(STORAGE_KEYS.INVOICES, existingInvoice.id, invoice);
+    } else {
+      storageService.addRecord(STORAGE_KEYS.INVOICES, invoice);
+    }
+    return { invoice, existingInvoice, alreadyTax };
+  };
+
+  // Push a notification that appears in the Buyer Portal bell
+  const notifyBuyer = (order, { channel, message, flowTag }) => {
+    const current = storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || [];
+    const entry = {
+      id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: new Date().toISOString(),
+      channel,
+      recipientRole: 'Buyer',
+      recipientName: order.buyer?.name || order.buyerName || order.customerName || 'Buyer',
+      recipientPhone: order.buyer?.phone || order.buyerPhone || order.customerMobile || '',
+      message,
+      flowTag,
+      entityId: order.id,
+      route: `/agent/orders/${order.id}`,
+      buyerRoute: `/buyer/orders/${order.id}`,
+      isReadByAgent: true,
+      isReadByBuyer: false,
+      status: 'Sent'
+    };
+    storageService.setData(STORAGE_KEYS.NOTIFICATIONS, [entry, ...current].slice(0, 100));
+  };
+
+  // Agent verifies (or rejects) the buyer's UPI screenshot + UTR.
+  // On verification the GST Tax Invoice is generated and shared with the buyer.
+  const verifyPayment = (orderId, verified = true, reason = '') => {
     const order = orders.find(o => o.id === orderId);
     if (!order) return;
 
-    const timeline = order.timeline || [];
+    const timeline = [...(order.timeline || [])];
+    const utr = order.utrNumber || order.transactionId || order.paymentReference || '';
+    const amount = Number(order.grandTotal || order.totalAmount || order.total || 0).toLocaleString('en-IN');
 
     if (verified) {
+      const verifiedAt = new Date().toISOString();
+      const { invoice } = upsertTaxInvoiceForOrder({ ...order, paymentStatus: 'Paid' });
+
       timeline.push({
         status: 'Payment Verified',
-        time: new Date().toISOString(),
-        note: 'Accounts staff verified bank receipt against uploaded evidence.'
+        time: verifiedAt,
+        note: `Agent verified UPI receipt (UTR ${utr || 'N/A'}) against the uploaded screenshot. Tax Invoice ${invoice.invoiceNumber} generated.`
       });
 
       storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
         paymentStatus: 'Paid',
         orderStatus: 'Payment Verified',
+        status: 'Confirmed',
+        paymentVerifiedAt: verifiedAt,
+        paymentRejectionReason: '',
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceGenerated: true,
         timeline
       });
-      showToast(`Payment for ${orderId} verified.`);
+
+      notifyBuyer(order, {
+        channel: 'Payment Verified',
+        flowTag: 'UPI Payment Verified',
+        message: `Payment of ₹${amount} for order ${orderId} (UTR ${utr || 'N/A'}) is verified. Tax Invoice ${invoice.invoiceNumber} is ready to download.`
+      });
+      showToast(`Payment for ${orderId} verified. Tax Invoice ${invoice.invoiceNumber} generated.`);
     } else {
+      const why = (reason || '').trim() || 'Uploaded payment evidence could not be matched in the bank statement.';
       timeline.push({
         status: 'Payment Rejected',
         time: new Date().toISOString(),
-        note: 'Uploaded payment evidence could not be verified in bank ledger.'
+        note: `UPI payment (UTR ${utr || 'N/A'}) rejected. Reason: ${why}`
       });
 
       storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
         paymentStatus: 'Payment Rejected',
+        paymentRejectionReason: why,
         timeline
       });
-      showToast(`Payment for ${orderId} rejected.`, 'warning');
+
+      notifyBuyer(order, {
+        channel: 'Payment Rejected',
+        flowTag: 'UPI Payment Rejected',
+        message: `Payment proof for order ${orderId} (₹${amount}) was rejected: ${why} Please re-upload the correct screenshot and UTR number.`
+      });
+      showToast(`Payment for ${orderId} rejected. Buyer notified to re-upload proof.`, 'warning');
     }
 
     reloadAll();
@@ -1528,76 +1664,14 @@ export const AppProvider = ({ children }) => {
     }
 
     // Generate Invoice automatically with GST calculation (F13 / F08 Step 5 / F09)
-    // If a Proforma Invoice already exists for this order (raised at checkout),
-    // convert that same record into the Tax Invoice — never create a second one.
-    const existingInvoices = storageService.getData(STORAGE_KEYS.INVOICES) || [];
-    const existingInvoice = existingInvoices.find(inv => inv.orderId === orderId);
-    const alreadyTax = existingInvoice?.invoiceType === 'Tax Invoice';
-    const invId = existingInvoice?.id || `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-    const gstSummary = calculateOrderGstSummary({
-      items: order.items || [],
-      deliveryCharges: order.deliveryCharges || order.deliveryFee || 0,
-      discountAmount: order.discountAmount || 0,
-      gstOverride: order.gstRate !== undefined ? order.gstRate : 'auto'
+    // If an invoice already exists for this order (Proforma raised at checkout, or the
+    // Tax Invoice issued at UPI payment verification) reuse that same record.
+    const { invoice: newInvoice, existingInvoice, alreadyTax } = upsertTaxInvoiceForOrder(order, {
+      buyerName,
+      buyerPhone,
+      deliveryAddress
     });
-    const subtotal = order.itemsSubtotal || order.subtotal || gstSummary.rawItemsSubtotal || 0;
-    const deliveryFee = order.deliveryCharges || order.deliveryFee || 0;
-    const gstRate = order.gstRate !== undefined ? order.gstRate : gstSummary.gstRate;
-    const gstAmount = order.gstAmount !== undefined ? order.gstAmount : gstSummary.gstAmount;
-    const grandTotal = order.grandTotal || order.totalAmount || order.total || (subtotal - (order.discountAmount || 0) + deliveryFee + gstAmount);
-
-    const newInvoice = {
-      id: invId,
-      invoiceType: 'Tax Invoice',
-      proformaNumber: alreadyTax
-        ? existingInvoice.proformaNumber
-        : (existingInvoice?.proformaNumber || existingInvoice?.invoiceNumber),
-      invoiceNumber: alreadyTax
-        ? existingInvoice.invoiceNumber
-        : `INV/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
-      orderId,
-      date: new Date().toISOString().split('T')[0],
-      dueDate: new Date().toISOString().split('T')[0],
-      scenario: order.scenario,
-      fpoDetails: fpo,
-      buyerDetails: {
-        name: buyerName,
-        phone: buyerPhone,
-        address: deliveryAddress
-      },
-      items: (order.items || []).map(item => ({
-        productName: item.productName || item.name,
-        unitPrice: item.unitPrice || item.price || 0,
-        quantity: item.quantity,
-        unit: item.unit,
-        subtotal: (item.unitPrice || item.price || 0) * item.quantity
-      })),
-      subtotal: subtotal,
-      discountAmount: order.discountAmount || 0,
-      deliveryCharge: deliveryFee,
-      gstRate: gstRate,
-      gstAmount: gstAmount,
-      cgst: Number((gstAmount / 2).toFixed(2)),
-      sgst: Number((gstAmount / 2).toFixed(2)),
-      grandTotal: grandTotal,
-      paymentStatus: order.paymentStatus || 'Paid',
-      paymentMode: order.paymentMode || 'Direct',
-      settlementDetails: order.scenario === 'Scenario A' ? {
-        supplierId: order.items[0]?.supplierId,
-        supplierName: order.items[0]?.supplierName,
-        agreedSupplierPrice: order.items[0]?.supplierPrice,
-        deliveredQuantity: order.items[0]?.quantity,
-        supplierPayable: (order.items[0]?.supplierPrice || 0) * (order.items[0]?.quantity || 0),
-        fpoCommission: ((order.items[0]?.unitPrice || order.items[0]?.price || 0) - (order.items[0]?.supplierPrice || 0)) * (order.items[0]?.quantity || 0),
-        settlementStatus: 'Pending Disbursement'
-      } : null
-    };
-
-    if (existingInvoice) {
-      storageService.updateRecord(STORAGE_KEYS.INVOICES, existingInvoice.id, newInvoice);
-    } else {
-      storageService.addRecord(STORAGE_KEYS.INVOICES, newInvoice);
-    }
+    const invId = newInvoice.id;
 
     // Update order status and attach live delivery info
     const timeline = order.timeline || [];

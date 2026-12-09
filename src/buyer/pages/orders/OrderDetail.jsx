@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -8,17 +8,23 @@ import {
   AlertTriangle,
   Clock,
   MapPin,
-  Camera
+  Camera,
+  Hourglass,
+  XCircle,
+  ShieldCheck
 } from 'lucide-react';
 import { useBuyer } from '../../context/BuyerContext';
+import { UpiPaymentPanel } from '../../components/payment/UpiPaymentPanel';
 
 export const OrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { orders, complaints = [] } = useBuyer();
+  const { orders, complaints = [], invoices = [], fpo, resubmitPaymentProof } = useBuyer();
+  const [showReupload, setShowReupload] = useState(false);
 
   const order = orders.find(o => o.id === id);
   const linkedComplaints = complaints.filter(c => c.orderId === id);
+  const invoice = invoices.find(i => i.orderId === id || i.id === order?.invoiceId);
 
   if (!order) {
     return (
@@ -40,6 +46,15 @@ export const OrderDetail = () => {
   const subtotal = order.itemsSubtotal || order.subtotal || grandTotal;
   const deliveryCharge = order.deliveryCharges || order.deliveryFee || 0;
   const currentStatus = order.orderStatus || order.status || 'Pending';
+  const isUpiOrder = Boolean(order.paymentProofUrl || order.utrNumber);
+  const awaitingVerification = order.paymentStatus === 'Payment Submitted - To Verify';
+  const paymentRejected = order.paymentStatus === 'Payment Rejected';
+  const usedUtrs = orders.filter(o => o.id !== order.id).map(o => o.utrNumber).filter(Boolean);
+
+  const handleReupload = (proof) => {
+    resubmitPaymentProof(order.id, proof);
+    setShowReupload(false);
+  };
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
@@ -71,13 +86,20 @@ export const OrderDetail = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/buyer/invoices"
-            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition flex items-center space-x-1"
-          >
-            <FileText size={14} />
-            <span>Tax Invoice</span>
-          </Link>
+          {invoice ? (
+            <Link
+              to={`/buyer/invoices?invoice=${invoice.id}`}
+              className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition flex items-center space-x-1"
+            >
+              <FileText size={14} />
+              <span>{invoice.invoiceType === 'Proforma Invoice' ? 'Proforma Invoice' : 'View Tax Invoice'}</span>
+            </Link>
+          ) : (
+            <span className="px-3 py-1.5 bg-slate-100 text-slate-500 text-xs font-bold rounded-xl flex items-center space-x-1" title="Invoice is generated after the agent verifies your payment">
+              <FileText size={14} />
+              <span>Invoice after payment verification</span>
+            </span>
+          )}
           <Link
             to={`/buyer/complaints?orderId=${order.id}`}
             className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold rounded-xl transition flex items-center space-x-1"
@@ -91,6 +113,80 @@ export const OrderDetail = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Items & Fulfillment Tracking */}
         <div className="lg:col-span-2 space-y-6">
+          {/* UPI Payment Verification (Courier Delivery / Agent QR) */}
+          {isUpiOrder && (
+            <div className={`p-4 sm:p-6 rounded-3xl border shadow-sm space-y-4 ${
+              paymentRejected ? 'bg-rose-50/40 border-rose-200' : awaitingVerification ? 'bg-amber-50/40 border-amber-200' : 'bg-emerald-50/40 border-emerald-200'
+            }`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center space-x-1.5">
+                  {paymentRejected ? <XCircle size={15} className="text-rose-600" /> : awaitingVerification ? <Hourglass size={15} className="text-amber-600" /> : <ShieldCheck size={15} className="text-emerald-700" />}
+                  <span>UPI Payment Verification</span>
+                </h2>
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                  paymentRejected ? 'bg-rose-100 text-rose-800 border-rose-200' : awaitingVerification ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                }`}>
+                  {paymentRejected ? 'Rejected - Re-upload Required' : awaitingVerification ? 'Awaiting Agent Verification' : 'Verified'}
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-4 text-xs">
+                {order.paymentProofUrl && (
+                  <a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                    <img src={order.paymentProofUrl} alt="Payment screenshot" className="w-24 h-24 rounded-xl object-cover border border-slate-200" />
+                  </a>
+                )}
+                <div className="space-y-1.5 flex-1">
+                  <p className="text-slate-600">UTR / UPI Ref: <strong className="font-mono text-slate-900">{order.utrNumber || order.paymentReference || '-'}</strong></p>
+                  <p className="text-slate-600">Amount: <strong className="text-slate-900">₹{grandTotal.toLocaleString('en-IN')}</strong> • Paid to: <strong className="font-mono">{fpo?.upiId || 'FPO Agent UPI'}</strong></p>
+                  {order.paymentSubmittedAt && (
+                    <p className="text-slate-500 text-[11px]">Submitted: {new Date(order.paymentSubmittedAt).toLocaleString()}</p>
+                  )}
+                  {awaitingVerification && (
+                    <p className="text-amber-800 font-semibold">The FPO agent is checking your payment against the bank statement. Your Tax Invoice will appear here once verified.</p>
+                  )}
+                  {paymentRejected && (
+                    <p className="text-rose-800 font-semibold">Reason: {order.paymentRejectionReason || 'Payment could not be verified.'}</p>
+                  )}
+                  {!awaitingVerification && !paymentRejected && (
+                    <p className="text-emerald-800 font-semibold">
+                      Payment verified{order.paymentVerifiedAt ? ` on ${new Date(order.paymentVerifiedAt).toLocaleString()}` : ''}.
+                      {invoice && <> Tax Invoice <span className="font-mono">{invoice.invoiceNumber}</span> generated.</>}
+                    </p>
+                  )}
+                  {invoice && invoice.invoiceType !== 'Proforma Invoice' && (
+                    <Link to={`/buyer/invoices?invoice=${invoice.id}`} className="inline-flex items-center gap-1 mt-1 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg">
+                      <FileText size={13} /> View / Download Tax Invoice
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {paymentRejected && !showReupload && (
+                <button
+                  type="button"
+                  onClick={() => setShowReupload(true)}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition"
+                >
+                  Re-upload Payment Screenshot & UTR
+                </button>
+              )}
+              {paymentRejected && showReupload && (
+                <div className="pt-3 border-t border-rose-200">
+                  <UpiPaymentPanel
+                    fpo={fpo}
+                    amount={grandTotal}
+                    referenceNote={`Velaan Bay order ${order.id}`}
+                    usedUtrs={usedUtrs}
+                    submitLabel="Re-submit for Verification"
+                    onSubmit={handleReupload}
+                    onCancel={() => setShowReupload(false)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Order Items */}
           <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -168,10 +264,18 @@ export const OrderDetail = () => {
               </div>
 
               <div className="relative pl-4">
-                <span className={`absolute -left-[23px] top-1 w-2.5 h-2.5 rounded-full ${order.paymentStatus === 'Paid' ? 'bg-emerald-600' : 'bg-amber-500'} ring-4 ring-white`} />
+                <span className={`absolute -left-[23px] top-1 w-2.5 h-2.5 rounded-full ${order.paymentStatus === 'Paid' ? 'bg-emerald-600' : paymentRejected ? 'bg-rose-500' : 'bg-amber-500'} ring-4 ring-white`} />
                 <p className="font-bold text-slate-900">Payment Status: {order.paymentStatus || 'Paid'}</p>
                 <p className="text-slate-500 mt-0.5">Mode: {order.paymentMode} {order.paymentReference ? `(${order.paymentReference})` : ''}</p>
               </div>
+
+              {invoice && invoice.invoiceType !== 'Proforma Invoice' && (
+                <div className="relative pl-4">
+                  <span className="absolute -left-[23px] top-1 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-white" />
+                  <p className="font-bold text-slate-900">Tax Invoice Generated ({invoice.invoiceNumber})</p>
+                  <p className="text-slate-500 mt-0.5">Issued on {invoice.date} after payment verification.</p>
+                </div>
+              )}
 
               {(order.deliveryChallanId || (currentStatus === 'DC Generated' || currentStatus === 'Order Fulfilled') || currentStatus === 'Dispatched' || currentStatus === 'Delivered') && (
                 <div className="relative pl-4">

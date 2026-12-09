@@ -1,21 +1,28 @@
 import React from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { CheckCircle2, ArrowRight, Truck, FileText, ShoppingBag } from 'lucide-react';
+import { CheckCircle2, Truck, ShoppingBag, Hourglass } from 'lucide-react';
 
 export const PaymentSuccess = () => {
   const location = useLocation();
   const order = location.state?.order;
+  const awaitingVerification = order?.paymentStatus === 'Payment Submitted - To Verify';
 
   return (
     <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-6">
-      <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-800 mx-auto flex items-center justify-center animate-in zoom-in duration-300">
-        <CheckCircle2 size={36} />
+      <div className={`w-16 h-16 rounded-full mx-auto flex items-center justify-center animate-in zoom-in duration-300 ${
+        awaitingVerification ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-800'
+      }`}>
+        {awaitingVerification ? <Hourglass size={34} /> : <CheckCircle2 size={36} />}
       </div>
 
       <div className="space-y-2">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Order Placed Successfully!</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+          {awaitingVerification ? 'Payment Submitted for Verification' : 'Order Placed Successfully!'}
+        </h1>
         <p className="text-xs text-slate-500 max-w-sm mx-auto">
-          Thank you for choosing Velaan Bay. Your order has been registered in the FPO processing pipeline.
+          {awaitingVerification
+            ? 'Your order is placed. The FPO agent will check your payment screenshot and UTR against the bank statement. Your Tax Invoice is generated as soon as the payment is verified.'
+            : 'Thank you for choosing Velaan Bay. Your order has been registered in the FPO processing pipeline.'}
         </p>
       </div>
 
@@ -31,8 +38,14 @@ export const PaymentSuccess = () => {
           </div>
           <div className="flex justify-between items-center">
             <span className="text-slate-500">Payment Status:</span>
-            <span className="font-semibold text-slate-800">{order.paymentStatus}</span>
+            <span className={`font-semibold ${awaitingVerification ? 'text-amber-700' : 'text-slate-800'}`}>{order.paymentStatus}</span>
           </div>
+          {order.utrNumber && (
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">UTR / UPI Ref:</span>
+              <span className="font-mono font-semibold text-slate-800">{order.utrNumber}</span>
+            </div>
+          )}
           <div className="flex justify-between items-center">
             <span className="text-slate-500">Delivery Mode:</span>
             <span className="font-semibold text-slate-800">{order.deliveryMode}</span>
@@ -46,11 +59,11 @@ export const PaymentSuccess = () => {
 
       <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
         <Link
-          to="/buyer/orders"
+          to={order ? `/buyer/orders/${order.id}` : '/buyer/orders'}
           className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center space-x-1.5"
         >
           <Truck size={15} />
-          <span>Track Order Status (F11/F23)</span>
+          <span>{awaitingVerification ? 'Track Payment Verification' : 'Track Order Status (F11/F23)'}</span>
         </Link>
         <Link
           to="/buyer/shop"

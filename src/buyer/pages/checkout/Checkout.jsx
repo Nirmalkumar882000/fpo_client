@@ -6,7 +6,8 @@ import {
   CheckCircle2,
   ArrowRight,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  QrCode
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
@@ -332,6 +333,14 @@ export const Checkout = () => {
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       FPO coordinates with the seller / dispatch partner to send your produce via courier to your address.
                     </p>
+                    {deliveryOption === 'Courier Delivery' && (
+                      <p className="mt-2 text-[11px] text-emerald-900 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                        <QrCode size={13} className="shrink-0 mt-0.5" />
+                        <span>
+                          Payment: pay the grand total to the <strong>FPO Agent UPI QR / UPI ID</strong> on the next step, then upload the payment screenshot and UTR number. Your Tax Invoice is generated once the agent verifies the payment.
+                        </span>
+                      </p>
+                    )}
                   </div>
                 </div>
                 <span className="font-bold text-slate-900 text-xs shrink-0">+₹350</span>
@@ -450,7 +459,7 @@ export const Checkout = () => {
             type="submit"
             className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-800/20 transition flex items-center justify-center space-x-2"
           >
-            <span>Proceed to Payment Simulation</span>
+            <span>{deliveryOption === 'Courier Delivery' ? 'Proceed to UPI Payment' : 'Proceed to Payment Simulation'}</span>
             <ArrowRight size={16} />
           </button>
         </div>

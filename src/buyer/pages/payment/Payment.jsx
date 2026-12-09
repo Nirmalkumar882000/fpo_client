@@ -14,12 +14,13 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyer } from '../../context/BuyerContext';
+import { UpiPaymentPanel } from '../../components/payment/UpiPaymentPanel';
 import { isWholesaleClient, computeClientCreditSummary } from '../../../shared/utils/wholesaleEngine';
 
 export const Payment = () => {
   const navigate = useNavigate();
   const { clearCart } = useCart();
-  const { createOrder, activeClient, orders = [] } = useBuyer();
+  const { createOrder, activeClient, orders = [], fpo } = useBuyer();
 
   // Retrieve checkout draft
   const draftStr = sessionStorage.getItem('velaan_checkout_draft');
@@ -31,6 +32,11 @@ export const Payment = () => {
   }
 
   const isScenarioA = draft.scenario === 'Scenario A' || draft.scenario === 'A';
+  // Courier Delivery orders (and Scenario B) are paid to the FPO Agent UPI QR,
+  // with screenshot + UTR verified by the agent before the invoice is issued.
+  const isCourier = draft.deliveryMode === 'Courier Delivery';
+  const useAgentUpi = isCourier || !isScenarioA;
+  const usedUtrs = orders.map(o => o.utrNumber).filter(Boolean);
   const isWholesale = false;
   const creditSummary = computeClientCreditSummary(activeClient, orders);
   const hasSufficientCredit = creditSummary.availableCredit >= Number(draft.grandTotal || 0);
@@ -41,33 +47,7 @@ export const Payment = () => {
   const razorpayFee = scenarioAMode === 'Razorpay (Online)' ? Math.round(draft.grandTotal * 0.02) : 0;
   const finalPayable = draft.grandTotal + razorpayFee;
 
-  // Scenario B Payment State: Agent QR photo evidence (Flow F22)
-  const [photoEvidenceUrl, setPhotoEvidenceUrl] = useState('');
-  const [utrNumber, setUtrNumber] = useState('');
   const [evidenceError, setEvidenceError] = useState('');
-
-  // Agent QR details
-  const agentName = 'Dr. K. Senthilvelan (FPO Lead Agent)';
-  const agentUpi = 'velaanbay@upi';
-  const qrCodeUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=velaanbay@upi&pn=Velaan%20Bay%20FPO&cu=INR';
-
-  // File upload reader
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 2 * 1024 * 1024) {
-      setEvidenceError('Photo screenshot must be smaller than 2MB for demo LocalStorage.');
-      return;
-    }
-
-    setEvidenceError('');
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setPhotoEvidenceUrl(event.target.result);
-    };
-    reader.readAsDataURL(file);
-  };
 
   // Scenario A Submit (Flow F10 + Wholesale Credit/NEFT)
   const handleScenarioASubmit = () => {
@@ -124,21 +104,17 @@ export const Payment = () => {
     navigate('/buyer/payment-success', { state: { order: newOrder } });
   };
 
-  // Scenario B Submit (Flow F22 & Decision D26)
-  const handleScenarioBSubmit = () => {
-    // Decision D26: Photo evidence attached check
-    if (!photoEvidenceUrl) {
-      setEvidenceError('Decision D26: Please attach payment screenshot/photo evidence before submitting.');
-      return;
-    }
-
+  // Agent UPI QR Submit (Courier Delivery / Scenario B, Flow F22 & Decision D26)
+  // Screenshot + UTR are mandatory; the agent verifies them, then the Tax Invoice is generated.
+  const handleAgentUpiSubmit = ({ paymentProofUrl, utrNumber }) => {
     const newOrder = createOrder({
       ...draft,
-      paymentMode: 'Agent QR (UPI)',
+      paymentMode: 'FPO Agent UPI QR',
       gatewayFee: 0,
       grandTotal: draft.grandTotal,
-      transactionId: utrNumber || `UPI-APP-${Math.floor(1000000 + Math.random() * 9000000)}`,
-      paymentProofUrl: photoEvidenceUrl,
+      transactionId: utrNumber,
+      utrNumber,
+      paymentProofUrl,
       paymentStatus: 'Payment Submitted - To Verify' // Slide 29 / F22 Step 5
     });
 
@@ -158,13 +134,13 @@ export const Payment = () => {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Payment Settlement Simulation</h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          {isScenarioA
+          {!useAgentUpi
             ? 'Scenario A Workflow (Flow F10): Simulated Razorpay Gateway with 2% fee or Cash on Delivery.'
-            : 'Scenario B Workflow (Flow F22): FPO Agent UPI QR Code with mandatory payment photo evidence.'}
+            : 'Pay the order amount to the FPO Agent UPI QR / UPI ID, then upload the payment screenshot and UTR number. The agent verifies the payment and your Tax Invoice is generated.'}
         </p>
       </div>
 
-      {isScenarioA ? (
+      {!useAgentUpi ? (
         /* SCENARIO A PAYMENT SIMULATION (FLOW F10) */
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center space-x-2 pb-3 border-b border-slate-100">
@@ -344,128 +320,59 @@ export const Payment = () => {
           </div>
         </div>
       ) : (
-        /* SCENARIO B PAYMENT SIMULATION: AGENT QR WITH PHOTO EVIDENCE (FLOW F22) */
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-          <div className="flex items-center space-x-2 pb-3 border-b border-slate-100">
-            <QrCode className="text-sky-700" size={18} />
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-              Scenario B: FPO Agent UPI QR Code (Flow F22)
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-            {/* Left: Agent QR Display */}
-            <div className="p-6 bg-sky-50/60 rounded-3xl border border-sky-100 text-center space-y-3">
-              <span className="text-[11px] font-bold uppercase text-sky-900 tracking-wider">
-                Scan with any UPI App (GPay / PhonePe / Paytm)
+        /* AGENT UPI QR PAYMENT WITH SCREENSHOT + UTR (Courier Delivery / Scenario B, FLOW F22) */
+        <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex items-center space-x-2">
+              <QrCode className="text-emerald-700" size={18} />
+              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                Pay to FPO Agent UPI {isCourier ? '(Courier Delivery)' : '(Flow F22)'}
+              </h2>
+            </div>
+            {isCourier && (
+              <span className="text-[11px] font-bold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                Includes Courier ₹{Number(draft.deliveryCharges || 0).toLocaleString('en-IN')} + GST
               </span>
-
-              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm inline-block">
-                <img
-                  src={qrCodeUrl}
-                  alt="Agent UPI QR Code"
-                  className="w-48 h-48 mx-auto"
-                />
-              </div>
-
-              <div className="text-xs space-y-1">
-                <p className="font-bold text-slate-900">{agentName}</p>
-                <p className="font-mono text-emerald-800 font-bold bg-white px-3 py-1 rounded-full border border-sky-200 inline-block">
-                  {agentUpi}
-                </p>
-                <p className="text-xs font-bold text-slate-900 pt-1">
-                  Amount to Pay: <span className="text-emerald-950 text-base font-extrabold">₹{draft.grandTotal.toLocaleString()}</span>
-                </p>
-              </div>
-            </div>
-
-            {/* Right: Mandatory Photo Evidence Upload (Decision D26) */}
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">
-                  Attach Payment Evidence (Decision D26)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  As required by Flow F22, an order without attached payment proof cannot be confirmed and remains in "Payment Pending" status.
-                </p>
-              </div>
-
-              {evidenceError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-start space-x-2 font-medium">
-                  <AlertTriangle size={15} className="shrink-0 text-rose-600 mt-0.5" />
-                  <span>{evidenceError}</span>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Upload Screenshot of Payment Success:
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer"
-                />
-              </div>
-
-              {photoEvidenceUrl && (
-                <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center space-x-3 text-xs">
-                  <img
-                    src={photoEvidenceUrl}
-                    alt="Uploaded proof"
-                    className="w-12 h-12 rounded-lg object-cover border border-emerald-300"
-                  />
-                  <div>
-                    <span className="font-bold text-emerald-950 block">Payment Screenshot Attached ✓</span>
-                    <span className="text-[10px] text-emerald-700">Ready to submit for Accounts verification</span>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  UPI UTR / Transaction Reference (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 432198001244"
-                  value={utrNumber}
-                  onChange={(e) => setUtrNumber(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div className="pt-2 space-y-2">
-                <button
-                  type="button"
-                  onClick={handleScenarioBSubmit}
-                  className="w-full py-3 bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center space-x-2"
-                >
-                  <FileCheck size={16} />
-                  <span>Submit Payment Evidence (F22)</span>
-                </button>
-
-                {isWholesale && (
-                  <button
-                    type="button"
-                    onClick={handleWholesaleCreditOrderSubmit}
-                    disabled={!hasSufficientCredit}
-                    className={`w-full py-2.5 rounded-xl font-bold text-xs border transition flex items-center justify-center space-x-2 ${
-                      hasSufficientCredit
-                        ? 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100'
-                        : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
-                    }`}
-                  >
-                    <ShieldCheck size={15} />
-                    <span>
-                      Or Book on B2B Credit (Net 30) • Available ₹{creditSummary.availableCredit.toLocaleString('en-IN')}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
+            )}
           </div>
+
+          <ol className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px]">
+            {['Scan QR & pay', 'Upload screenshot + UTR', 'Agent verifies payment', 'Tax Invoice generated'].map((step, i) => (
+              <li key={step} className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100 font-semibold text-slate-700">
+                <span className="w-5 h-5 shrink-0 rounded-full bg-emerald-700 text-white text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+
+          <UpiPaymentPanel
+            fpo={fpo}
+            amount={draft.grandTotal}
+            referenceNote={`Velaan Bay order - ${draft.buyer?.name || 'Buyer'}`}
+            usedUtrs={usedUtrs}
+            submitLabel="Submit Payment for Agent Verification"
+            onSubmit={handleAgentUpiSubmit}
+            onCancel={handleCancelPayment}
+            cancelLabel="Cancel Payment"
+          />
+
+          {isWholesale && (
+            <button
+              type="button"
+              onClick={handleWholesaleCreditOrderSubmit}
+              disabled={!hasSufficientCredit}
+              className={`w-full py-2.5 rounded-xl font-bold text-xs border transition flex items-center justify-center space-x-2 ${
+                hasSufficientCredit
+                  ? 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100'
+                  : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+              }`}
+            >
+              <ShieldCheck size={15} />
+              <span>
+                Or Book on B2B Credit (Net 30) • Available ₹{creditSummary.availableCredit.toLocaleString('en-IN')}
+              </span>
+            </button>
+          )}
         </div>
       )}
     </div>

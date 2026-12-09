@@ -417,16 +417,16 @@ export const OrdersList = () => {
           {/* Payment Verification for Scenario B Agent QR (F23 / D27) */}
           {row.paymentStatus === 'Payment Submitted - To Verify' && (
             <button
-              onClick={() => verifyPayment(row.id, true)}
+              onClick={() => navigate(`/agent/orders/${row.id}`)}
               className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-lg transition"
-              title="Verify Agent QR Bank Receipt (F23)"
+              title={`Review UPI screenshot & UTR ${row.utrNumber || row.transactionId || ''} and verify payment`}
             >
               Verify Pay
             </button>
           )}
 
           {/* Confirm Order (F11) */}
-          {row.orderStatus === 'Pending' && (
+          {row.orderStatus === 'Pending' && !['Payment Submitted - To Verify', 'Payment Rejected'].includes(row.paymentStatus) && (
             <button
               onClick={() => confirmOrder(row.id)}
               className="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition"

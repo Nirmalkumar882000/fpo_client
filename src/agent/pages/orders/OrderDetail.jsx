@@ -171,6 +171,23 @@ export const OrderDetail = () => {
     window.print();
   };
 
+  const handleRejectPayment = () => {
+    const reason = window.prompt(
+      `Reject UPI payment for ${order.id}?
+Enter the reason (shown to the buyer, who can re-upload proof):`,
+      'UTR not found in bank statement / amount mismatch.'
+    );
+    if (reason === null) return;
+    verifyPayment(order.id, false, reason);
+  };
+
+  const handleVerifyPayment = () => {
+    if (window.confirm(`Confirm ₹${Number(order.grandTotal || order.total || 0).toLocaleString('en-IN')} received for ${order.id} (UTR ${order.utrNumber || order.transactionId || 'N/A'})?
+The GST Tax Invoice will be generated and shared with the buyer.`)) {
+      verifyPayment(order.id, true);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header & Breadcrumb */}
@@ -252,7 +269,7 @@ export const OrderDetail = () => {
             {order.paymentStatus === 'Payment Submitted - To Verify' && (
               <div className="flex items-center space-x-1.5">
                 <button
-                  onClick={() => verifyPayment(order.id, true)}
+                  onClick={handleVerifyPayment}
                   className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1"
                   title="Verify Bank Statement and Confirm Payment (D27 Yes)"
                 >
@@ -260,7 +277,7 @@ export const OrderDetail = () => {
                   <span>Verify Payment (D27)</span>
                 </button>
                 <button
-                  onClick={() => verifyPayment(order.id, false)}
+                  onClick={handleRejectPayment}
                   className="px-3 py-2 border border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-xs rounded-xl transition"
                   title="Reject Payment Receipt"
                 >
@@ -271,7 +288,7 @@ export const OrderDetail = () => {
             )}
 
             {/* Confirm Order (Flow F11 / F23 Step 4) */}
-            {order.orderStatus === 'Pending' && (
+            {order.orderStatus === 'Pending' && !['Payment Submitted - To Verify', 'Payment Rejected'].includes(order.paymentStatus) && (
               <button
                 onClick={() => confirmOrder(order.id)}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1.5"
@@ -599,7 +616,7 @@ export const OrderDetail = () => {
                   </h2>
                 </div>
                 <span className="text-xs font-mono font-bold bg-amber-50 text-amber-800 px-2 py-0.5 rounded border border-amber-200">
-                  UTR / Txn: {order.transactionId || 'None'}
+                  UTR / Txn: {order.utrNumber || order.transactionId || 'None'}
                 </span>
               </div>
 
@@ -639,19 +656,55 @@ export const OrderDetail = () => {
                       <span className="text-slate-500">Amount Transferred:</span>
                       <strong className="text-slate-900 font-mono">₹{(order.grandTotal || order.total || 0).toLocaleString()}</strong>
                     </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Paid To (UPI):</span>
+                      <strong className="text-slate-800 font-mono">{fpo?.upiId || '-'}</strong>
+                    </div>
+                    {order.paymentSubmittedAt && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Submitted:</span>
+                        <strong className="text-slate-800">{new Date(order.paymentSubmittedAt).toLocaleString()}</strong>
+                      </div>
+                    )}
+                    {order.paymentVerifiedAt && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Verified:</span>
+                        <strong className="text-emerald-800">{new Date(order.paymentVerifiedAt).toLocaleString()}</strong>
+                      </div>
+                    )}
                   </div>
+
+                  {order.paymentStatus === 'Payment Rejected' && (
+                    <p className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 font-semibold">
+                      Rejected: {order.paymentRejectionReason || 'Payment could not be verified.'} Waiting for buyer to re-upload proof.
+                    </p>
+                  )}
+
+                  {order.paymentStatus === 'Paid' && taxInvoice && (
+                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
+                      <span className="text-emerald-900 font-semibold">
+                        {taxInvoice.invoiceType === 'Proforma Invoice' ? 'Proforma' : 'Tax Invoice'} <span className="font-mono">{taxInvoice.invoiceNumber}</span> generated
+                      </span>
+                      <button
+                        onClick={() => setIsInvoicePrintModalOpen(true)}
+                        className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg flex items-center gap-1"
+                      >
+                        <FileText size={12} /> View
+                      </button>
+                    </div>
+                  )}
 
                   {order.paymentStatus === 'Payment Submitted - To Verify' && (
                     <div className="flex space-x-2 pt-1">
                       <button
-                        onClick={() => verifyPayment(order.id, true)}
+                        onClick={handleVerifyPayment}
                         className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl transition flex items-center justify-center space-x-1"
                       >
                         <CheckCircle2 size={14} />
                         <span>Confirm Receipt (D27 Yes)</span>
                       </button>
                       <button
-                        onClick={() => verifyPayment(order.id, false)}
+                        onClick={handleRejectPayment}
                         className="py-2 px-3 border border-rose-200 text-rose-700 hover:bg-rose-50 font-bold rounded-xl transition"
                         title="Reject Payment Receipt"
                       >
@@ -1247,6 +1300,13 @@ export const OrderDetail = () => {
                 <span>Total Invoice Value:</span>
                 <span className="text-emerald-950 font-mono">
                   ₹{(order.grandTotal || order.total || 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-500 text-[11px] pt-1">
+                <span>Payment:</span>
+                <span className="font-semibold">
+                  {order.paymentMode} • {order.paymentStatus}
+                  {(order.utrNumber || order.paymentReference) ? ` • UTR ${order.utrNumber || order.paymentReference}` : ''}
                 </span>
               </div>
             </div>

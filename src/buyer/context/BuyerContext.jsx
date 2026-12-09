@@ -36,6 +36,7 @@ export const BuyerProvider = ({ children }) => {
   const [wholesaleRfqs, setWholesaleRfqs] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.WHOLESALE_RFQS) || []);
   const [notifications, setNotifications] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
   const [lastImportInfo, setLastImportInfo] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
+  const [invoices, setInvoices] = useState(() => buyerStorageService.getData(BUYER_STORAGE_KEYS.INVOICES) || []);
 
   const activeClient = clients.find(c => c.id === activeClientId) || clients[0] || null;
 
@@ -51,6 +52,7 @@ export const BuyerProvider = ({ children }) => {
     setWholesaleRfqs(buyerStorageService.getData(BUYER_STORAGE_KEYS.WHOLESALE_RFQS) || []);
     setNotifications(buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || []);
     setLastImportInfo(buyerStorageService.getData(BUYER_STORAGE_KEYS.LAST_CATALOGUE_IMPORT));
+    setInvoices(buyerStorageService.getData(BUYER_STORAGE_KEYS.INVOICES) || []);
   };
 
   const switchClient = (clientId) => {
@@ -188,6 +190,9 @@ export const BuyerProvider = ({ children }) => {
             ? 'COD'
             : 'Paid'
     );
+    // UPI QR orders (Courier Delivery / Scenario B) wait for agent verification:
+    // no invoice is issued until the agent confirms the payment.
+    const awaitingVerification = resolvedPaymentStatus === 'Payment Submitted - To Verify';
     const resolvedOrderCategory = orderData.orderCategory || 'Retail / Direct';
     const dueDate = isCreditMode
       ? (orderData.creditDueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
@@ -233,11 +238,25 @@ export const BuyerProvider = ({ children }) => {
       status: (orderData.paymentMode?.includes('UPI')) ? 'Pending Verification' : 'Confirmed',
       paymentReference: orderData.transactionId || orderData.paymentReference || `TXN-ONL-${Date.now().toString().slice(-6)}`,
       paymentProofUrl: orderData.paymentProofUrl || null,
+      utrNumber: orderData.utrNumber || '',
+      paymentSubmittedAt: awaitingVerification ? new Date().toISOString() : null,
+      timeline: [
+        {
+          status: 'Order Placed',
+          time: new Date().toISOString(),
+          note: `Order placed via Buyer Portal (${orderData.deliveryMode || deliveryType}).`
+        },
+        ...(awaitingVerification ? [{
+          status: 'Payment Submitted',
+          time: new Date().toISOString(),
+          note: `Buyer paid via FPO Agent UPI QR and uploaded the payment screenshot. UTR: ${orderData.utrNumber || orderData.transactionId || 'N/A'}. Awaiting agent verification.`
+        }] : [])
+      ],
       date: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       stockLocked: true,
       dcGenerated: false,
-      invoiceGenerated: true
+      invoiceGenerated: !awaitingVerification
     };
 
     // Deduct stock in platform view
@@ -265,7 +284,9 @@ export const BuyerProvider = ({ children }) => {
       recipientRole: 'FPO Agent',
       recipientName: buyerName,
       recipientPhone: buyerMobile,
-      message: `New ${resolvedOrderCategory} Order (${orderId}) placed for ₹${Number(totalAmount).toLocaleString('en-IN')} (${newOrder.paymentMode}).`,
+      message: awaitingVerification
+        ? `New Order (${orderId}) for ₹${Number(totalAmount).toLocaleString('en-IN')}: UPI payment screenshot & UTR ${newOrder.utrNumber || newOrder.paymentReference} submitted. Verify payment to generate the invoice.`
+        : `New ${resolvedOrderCategory} Order (${orderId}) placed for ₹${Number(totalAmount).toLocaleString('en-IN')} (${newOrder.paymentMode}).`,
       flowTag: resolvedOrderCategory === 'Wholesale B2B' ? 'Wholesale Order Placed' : 'New Buyer Order',
       entityId: orderId,
       route: `/agent/orders/${orderId}`,
@@ -294,12 +315,18 @@ export const BuyerProvider = ({ children }) => {
 
     // Raise a Proforma Invoice at checkout. The agent converts this same record
     // into the GST Tax Invoice when the order is fulfilled (no duplicate invoice).
+    // UPI orders awaiting verification get their Tax Invoice when the agent verifies payment.
+    if (awaitingVerification) {
+      reloadBuyerData();
+      return newOrder;
+    }
     const invoiceId = `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
     const newInvoice = {
       id: invoiceId,
       invoiceType: 'Proforma Invoice',
       invoiceNumber: `PI/VB/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`,
       orderId,
+      clientId: newOrder.buyer?.clientId || '',
       date: new Date().toISOString().split('T')[0],
       orderCategory: resolvedOrderCategory,
       poNumber: newOrder.poNumber,
@@ -328,6 +355,48 @@ export const BuyerProvider = ({ children }) => {
 
     reloadBuyerData();
     return newOrder;
+  };
+
+  // Buyer re-uploads UPI payment proof after the agent rejected it
+  const resubmitPaymentProof = (orderId, { paymentProofUrl, utrNumber }) => {
+    const all = buyerStorageService.getData(BUYER_STORAGE_KEYS.ORDERS) || [];
+    const order = all.find(o => o.id === orderId);
+    if (!order) return null;
+    const now = new Date().toISOString();
+    const updates = {
+      paymentProofUrl,
+      utrNumber,
+      transactionId: utrNumber,
+      paymentReference: utrNumber,
+      paymentStatus: 'Payment Submitted - To Verify',
+      paymentSubmittedAt: now,
+      paymentRejectionReason: '',
+      timeline: [
+        ...(order.timeline || []),
+        { status: 'Payment Re-submitted', time: now, note: `Buyer re-uploaded the payment screenshot. UTR: ${utrNumber}. Awaiting agent verification.` }
+      ]
+    };
+    buyerStorageService.updateRecord(BUYER_STORAGE_KEYS.ORDERS, orderId, updates);
+
+    const currentNotifs = buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || [];
+    const notif = {
+      id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      timestamp: now,
+      channel: 'Payment Re-submitted',
+      recipientRole: 'FPO Agent',
+      recipientName: order.buyer?.name || order.customerName || 'Buyer',
+      recipientPhone: order.buyer?.phone || order.customerMobile || '',
+      message: `Buyer re-submitted UPI payment proof for ${orderId} (UTR ${utrNumber}). Please verify.`,
+      flowTag: 'UPI Payment Re-submitted',
+      entityId: orderId,
+      route: `/agent/orders/${orderId}`,
+      isReadByAgent: false,
+      isReadByBuyer: true,
+      status: 'Received'
+    };
+    buyerStorageService.setData(BUYER_STORAGE_KEYS.NOTIFICATIONS, [notif, ...currentNotifs].slice(0, 100));
+    reloadBuyerData();
+    return { ...order, ...updates };
   };
 
   // C12: Out-of-stock "Notify Me" Buyer Request
@@ -570,6 +639,8 @@ export const BuyerProvider = ({ children }) => {
         products,
         categories,
         orders,
+        invoices,
+        resubmitPaymentProof,
         wishlist,
         toggleWishlist,
         complaints,
