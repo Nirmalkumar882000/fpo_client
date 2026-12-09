@@ -2,26 +2,52 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   User, MapPin, Phone, Mail, Plus, CheckCircle2, Building2, 
-  CreditCard, ShieldCheck, ArrowRightLeft, Briefcase, Award, BellRing, Layers
+  CreditCard, ShieldCheck, ArrowRightLeft, Briefcase, Award, BellRing, Layers, Edit3, Save
 } from 'lucide-react';
 import { useBuyerAuth } from '../../context/AuthContext';
 import { useBuyer } from '../../context/BuyerContext';
 import { computeClientCreditSummary, isWholesaleClient, WHOLESALE_SLABS } from '../../../shared/utils/wholesaleEngine';
+import { DigipinMapPicker } from '../../../shared/components/DigipinMapPicker';
 
 export const Profile = () => {
   const { user } = useBuyerAuth();
-  const { addresses, saveAddress, clients = [], activeClient, switchClient, orders = [], stockRequests = [] } = useBuyer();
+  const { addresses, saveAddress, updateClientProfile, clients = [], activeClient, switchClient, orders = [], stockRequests = [] } = useBuyer();
 
   const creditSummary = computeClientCreditSummary(activeClient, orders);
   const isWholesale = isWholesaleClient(activeClient);
   const myStockRequests = stockRequests.filter(r => !activeClient?.id || r.clientId === activeClient.id);
+
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: activeClient?.name || user?.name || '',
+    email: activeClient?.email || user?.email || '',
+    phone: activeClient?.phone || user?.phone || '',
+    billingAddress: activeClient?.billingAddress || ''
+  });
+
+  const handleOpenEditProfile = () => {
+    setProfileForm({
+      name: activeClient?.name || user?.name || '',
+      email: activeClient?.email || user?.email || '',
+      phone: activeClient?.phone || user?.phone || '',
+      billingAddress: activeClient?.billingAddress || 'No. 42, Cross Cut Road, Gandhipuram, Coimbatore - 641012'
+    });
+    setIsEditingProfile(true);
+  };
+
+  const handleSaveProfile = (e) => {
+    e.preventDefault();
+    updateClientProfile(profileForm);
+    setIsEditingProfile(false);
+  };
 
   const [newAddr, setNewAddr] = useState({
     name: activeClient?.name || user?.name || '',
     phone: activeClient?.phone || user?.phone || '',
     address: '',
     district: activeClient?.district || 'Coimbatore',
-    pincode: activeClient?.pincode || '641012'
+    pincode: activeClient?.pincode || '641012',
+    digipin: ''
   });
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -34,7 +60,8 @@ export const Profile = () => {
       phone: activeClient?.phone || user?.phone || '', 
       address: '', 
       district: activeClient?.district || 'Coimbatore', 
-      pincode: activeClient?.pincode || '641012' 
+      pincode: activeClient?.pincode || '641012',
+      digipin: ''
     });
   };
 
@@ -43,130 +70,122 @@ export const Profile = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Client Account & Buyer Profile</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My Buyer Profile</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Manage your registered B2B wholesale client profile, credit limits, and delivery destinations.
+            Manage your profile details, saved delivery addresses, and DIGIPIN locations.
           </p>
         </div>
       </div>
 
-      {/* Multi-Client Switcher Banner */}
-      <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-green-800 text-white rounded-3xl p-4 sm:p-6 shadow-md space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center text-emerald-200 shrink-0">
-              <Building2 size={24} />
-            </div>
-            <div className="min-w-0">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-300 block">
-                Active B2B Client Profile
-              </span>
-              <h2 className="text-lg sm:text-xl font-extrabold tracking-tight truncate">
-                {activeClient?.businessName || activeClient?.name || 'Aarogya Natural Stores'}
-              </h2>
-              <p className="text-xs text-emerald-200/90">
-                {activeClient?.category} • GSTIN: <span className="font-mono">{activeClient?.gstNumber}</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-emerald-950/70 p-2 rounded-2xl border border-emerald-700/50 w-full md:w-auto">
-            <span className="text-xs text-emerald-300 font-semibold pl-1 sm:pl-2 shrink-0">Switch Client:</span>
-            <select
-              value={activeClient?.id}
-              onChange={(e) => switchClient(e.target.value)}
-              className="w-full sm:w-auto bg-emerald-900 text-white text-xs font-bold py-1.5 px-3 rounded-xl border border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer"
-            >
-              {clients.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.businessName || c.name} ({c.district})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Client KPI Tiles (Live Synced with Wholesale Orders & Credit Ledger) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-emerald-700/40 text-xs">
-          <div className="bg-white/5 rounded-xl p-2.5">
-            <span className="text-emerald-300 text-[10px] block font-semibold">Account Category</span>
-            <span className="font-bold">{activeClient?.type || 'Wholesale Buyer'}</span>
-          </div>
-          <div className="bg-white/5 rounded-xl p-2.5">
-            <span className="text-emerald-300 text-[10px] block font-semibold">Available Credit / Limit</span>
-            <span className="font-bold">
-              ₹{creditSummary.availableCredit.toLocaleString('en-IN')} / ₹{creditSummary.creditLimit.toLocaleString('en-IN')}
-            </span>
-          </div>
-          <div className="bg-white/5 rounded-xl p-2.5">
-            <span className="text-emerald-300 text-[10px] block font-semibold">Completed / Active Orders</span>
-            <span className="font-bold">{creditSummary.liveOrdersCount} Orders</span>
-          </div>
-          <div className="bg-white/5 rounded-xl p-2.5">
-            <span className="text-emerald-300 text-[10px] block font-semibold">Lifetime FPO Procurement</span>
-            <span className="font-bold">₹{creditSummary.liveLifetimeSpend.toLocaleString('en-IN')}</span>
-          </div>
-        </div>
-
-        {/* Wholesale Credit Utilization Progress Bar */}
-        {isWholesale && creditSummary.creditLimit > 0 && (
-          <div className="bg-emerald-950/60 border border-emerald-700/50 rounded-2xl p-3 space-y-1.5 text-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-              <span className="font-semibold text-emerald-200">
-                Wholesale Net-30 Credit Utilization: {creditSummary.utilizationPercent}% Used
-                {creditSummary.usedCredit > 0 && ` (Pending Dues: ₹${creditSummary.usedCredit.toLocaleString('en-IN')})`}
-              </span>
-              <span className="font-bold text-amber-300">
-                Slabs Active: 25+ (-5%) • 50+ (-8%) • 100+ (-12%)
-              </span>
-            </div>
-            <div className="w-full h-2 bg-emerald-900 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  creditSummary.utilizationPercent > 80 ? 'bg-amber-400' : 'bg-emerald-400'
-                }`}
-                style={{ width: `${creditSummary.utilizationPercent}%` }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Multi-Client Switcher Banner removed for common buyer portal */}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Personal / Authorized Officer Details */}
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-800 text-white flex items-center justify-center font-bold text-lg">
-              {activeClient?.name?.charAt(0) || user?.name?.charAt(0) || 'B'}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-800 text-white flex items-center justify-center font-bold text-lg">
+                {activeClient?.name?.charAt(0) || user?.name?.charAt(0) || 'B'}
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Authorized Signatory</span>
+                <h3 className="font-bold text-slate-900 text-base">{activeClient?.name || user?.name}</h3>
+              </div>
             </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Authorized Signatory</span>
-              <h3 className="font-bold text-slate-900 text-base">{activeClient?.name || user?.name}</h3>
-            </div>
+            {!isEditingProfile && (
+              <button
+                type="button"
+                onClick={handleOpenEditProfile}
+                className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-bold flex items-center space-x-1 transition"
+              >
+                <Edit3 size={12} />
+                <span>Edit</span>
+              </button>
+            )}
           </div>
 
-          <div className="space-y-3 pt-2 text-xs border-t border-slate-100">
-            <div>
-              <span className="text-slate-400 block text-[10px] font-semibold">Official Business Email</span>
-              <span className="font-medium text-slate-800">{activeClient?.email || user?.email}</span>
+          {isEditingProfile ? (
+            <form onSubmit={handleSaveProfile} className="space-y-3 pt-2 text-xs border-t border-slate-100">
+              <div>
+                <label className="text-slate-500 block text-[10px] font-semibold mb-1">Authorized Name</label>
+                <input
+                  type="text"
+                  required
+                  value={profileForm.name}
+                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded-xl bg-slate-50 font-semibold"
+                />
+              </div>
+              <div>
+                <label className="text-slate-500 block text-[10px] font-semibold mb-1">Business Email</label>
+                <input
+                  type="email"
+                  required
+                  value={profileForm.email}
+                  onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded-xl bg-slate-50"
+                />
+              </div>
+              <div>
+                <label className="text-slate-500 block text-[10px] font-semibold mb-1">Contact Mobile</label>
+                <input
+                  type="text"
+                  required
+                  value={profileForm.phone}
+                  onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded-xl bg-slate-50 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-slate-500 block text-[10px] font-semibold mb-1">Billing Office Address</label>
+                <textarea
+                  rows={2}
+                  value={profileForm.billingAddress}
+                  onChange={(e) => setProfileForm({ ...profileForm, billingAddress: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded-xl bg-slate-50"
+                />
+              </div>
+              <div className="flex justify-end space-x-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsEditingProfile(false)}
+                  className="px-3 py-1.5 text-slate-500 hover:text-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl flex items-center space-x-1 transition"
+                >
+                  <Save size={12} />
+                  <span>Save Profile</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3 pt-2 text-xs border-t border-slate-100">
+              <div>
+                <span className="text-slate-400 block text-[10px] font-semibold">Official Business Email</span>
+                <span className="font-medium text-slate-800">{activeClient?.email || user?.email}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] font-semibold">Contact Mobile</span>
+                <span className="font-mono font-medium text-slate-800">{activeClient?.phone || user?.phone}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] font-semibold">Registered Billing Office</span>
+                <p className="text-slate-600 mt-0.5 leading-relaxed">
+                  {activeClient?.billingAddress || 'No. 42, Cross Cut Road, Gandhipuram, Coimbatore - 641012'}
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] font-semibold">Preferred Payment Mode</span>
+                <span className="font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[11px] inline-block mt-0.5">
+                  {activeClient?.preferredPaymentMode || 'Razorpay Gateway (NetBanking)'}
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-semibold">Contact Mobile</span>
-              <span className="font-mono font-medium text-slate-800">{activeClient?.phone || user?.phone}</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-semibold">Registered Billing Office</span>
-              <p className="text-slate-600 mt-0.5 leading-relaxed">
-                {activeClient?.billingAddress || 'No. 42, Cross Cut Road, Gandhipuram, Coimbatore - 641012'}
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px] font-semibold">Preferred Payment Mode</span>
-              <span className="font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[11px] inline-block mt-0.5">
-                {activeClient?.preferredPaymentMode || 'Razorpay Gateway (NetBanking)'}
-              </span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Addresses list */}
@@ -231,6 +250,23 @@ export const Profile = () => {
                   onChange={(e) => setNewAddr({ ...newAddr, pincode: e.target.value })}
                   className="p-2.5 bg-white border border-slate-200 rounded-xl font-mono"
                 />
+                <input
+                  type="text"
+                  placeholder="Delivery DIGIPIN (Optional, e.g. 39J-49L-L8T4)"
+                  value={newAddr.digipin || ''}
+                  onChange={(e) => setNewAddr({ ...newAddr, digipin: e.target.value.toUpperCase() })}
+                  className="sm:col-span-2 p-2.5 bg-white border border-slate-200 rounded-xl font-mono uppercase"
+                />
+                <div className="sm:col-span-2">
+                  <DigipinMapPicker
+                    title="Destination DIGIPIN Map"
+                    digipin={newAddr.digipin || ''}
+                    pincode={newAddr.pincode || ''}
+                    district={newAddr.district || ''}
+                    address={newAddr.address || ''}
+                    onDigipinChange={(pin) => setNewAddr((prev) => ({ ...prev, digipin: pin }))}
+                  />
+                </div>
               </div>
               <div className="flex justify-end space-x-2 pt-1">
                 <button
@@ -262,15 +298,22 @@ export const Profile = () => {
                   )}
                 </div>
                 <p className="text-slate-600">{addr.addressLine1 || addr.address}, {addr.district || addr.city} - {addr.pincode}</p>
-                <p className="text-slate-500 font-mono text-[11px]">Phone: {addr.phone || activeClient?.phone}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <p className="text-slate-500 font-mono">Phone: {addr.phone || activeClient?.phone}</p>
+                  {addr.digipin && (
+                    <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded font-mono font-bold">
+                      DIGIPIN: {addr.digipin}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Buyer Out-of-Stock Notify Me Requests (C12) & Wholesale Trade Benefits */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Buyer Out-of-Stock Notify Me Requests (C12) */}
+      <div className="grid grid-cols-1 gap-6">
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center space-x-2">
@@ -323,30 +366,7 @@ export const Profile = () => {
           )}
         </div>
 
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center space-x-2 border-b border-slate-100 pb-3">
-            <Layers size={16} className="text-indigo-700" />
-            <h3 className="font-bold text-slate-900 text-sm">B2B Wholesale Pricing & Credit Terms</h3>
-          </div>
-          <div className="space-y-2 text-xs">
-            {WHOLESALE_SLABS.slice().reverse().map(slab => (
-              <div key={slab.minQty} className="flex items-center justify-between p-2.5 bg-indigo-50/50 border border-indigo-100 rounded-xl">
-                <span className="font-semibold text-slate-800">{slab.label}</span>
-                <span className="font-extrabold text-indigo-800">{slab.badge}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Wholesale accounts receive automatic volume discounts across all agricultural produce in the cart, GST-compliant B2B tax invoices, and optional Net-30 FPO credit settlement.
-          </p>
-          <Link
-            to="/buyer/shop"
-            className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center justify-center space-x-2 transition"
-          >
-            <Building2 size={14} />
-            <span>Browse Produce Marketplace →</span>
-          </Link>
-        </div>
+        {/* B2B Wholesale Pricing & Credit Terms card removed per user request */}
       </div>
     </div>
   );

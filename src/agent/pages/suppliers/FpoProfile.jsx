@@ -8,12 +8,26 @@ import {
   Award,
   CheckCircle2,
   Users,
-  ShieldCheck
+  ShieldCheck,
+  Truck,
+  MapPin,
+  Plus,
+  Trash2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { DEFAULT_COURIER_SLABS, resolveLocationCoords } from '../../../shared/utils/courierCalculator';
+import { DigipinMapPicker } from '../../../shared/components/DigipinMapPicker';
 
 export const FpoProfile = () => {
-  const { fpo, updateFpoProfile } = useApp();
+  const { fpo, updateFpoProfile, settings, updateSettings, showToast } = useApp();
+  const [activeTab, setActiveTab] = useState('legal'); // 'legal' | 'banking' | 'courier' | 'alerts'
+
+  const existingCourier = settings?.d10_courierPricing || {};
+  const [courierConfig, setCourierConfig] = useState({
+    agentDigipin: existingCourier.agentDigipin || '',
+    agentPincode: existingCourier.agentPincode || '642126',
+    slabs: existingCourier.slabs?.length ? existingCourier.slabs : DEFAULT_COURIER_SLABS
+  });
 
   const [formData, setFormData] = useState({
     name: fpo?.name || '',
@@ -73,6 +87,8 @@ export const FpoProfile = () => {
         paymentAlerts: true
       }
     });
+    updateSettings('d10_courierPricing', courierConfig);
+    if (showToast) showToast('FPO Profile & Distance Courier Pricing saved.');
   };
 
   return (
@@ -92,8 +108,37 @@ export const FpoProfile = () => {
         </div>
       </div>
 
+      {/* Tab Navigation */}
+      <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+        {[
+          { id: 'legal', label: 'Legal Entity & Profile', icon: Building2 },
+          { id: 'banking', label: 'Banking & Agent QR', icon: CreditCard },
+          { id: 'courier', label: 'Courier & DIGIPIN Pricing', icon: Truck },
+          { id: 'alerts', label: 'GI Tags & Alerts', icon: Bell }
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
+                isActive
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Core Profile Card */}
+        {activeTab === 'legal' && (
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 pb-3 border-b border-slate-100">
             <Building2 className="text-emerald-700" size={18} />
@@ -221,8 +266,10 @@ export const FpoProfile = () => {
             </div>
           </div>
         </div>
+        )}
 
         {/* Banking & Agent QR Card (F01 / F22) */}
+        {activeTab === 'banking' && (
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 pb-3 border-b border-slate-100">
             <CreditCard className="text-emerald-700" size={18} />
@@ -314,8 +361,190 @@ export const FpoProfile = () => {
             </div>
           </div>
         </div>
+        )}
+
+        {/* Courier & DIGIPIN Distance Pricing Tab */}
+        {activeTab === 'courier' && (
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center space-x-2">
+                <Truck className="text-emerald-700" size={18} />
+                <div>
+                  <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                    DIGIPIN & Distance-Based Courier Pricing
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Set Agent Hub DIGIPIN and distance ranges (e.g. 100–400 km = ₹52, 400–1000 km = ₹100) for Buyer Checkout.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Agent / FPO Hub DIGIPIN (10-char India Post Code)
+                </label>
+                <div className="relative">
+                  <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-700" />
+                  <input
+                    type="text"
+                    placeholder="e.g. 39J-49L-L8T4"
+                    value={courierConfig.agentDigipin}
+                    onChange={(e) =>
+                      setCourierConfig((prev) => ({ ...prev, agentDigipin: e.target.value.toUpperCase() }))
+                    }
+                    className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Fallback Hub Pincode
+                </label>
+                <input
+                  type="text"
+                  placeholder="642126"
+                  value={courierConfig.agentPincode}
+                  onChange={(e) =>
+                    setCourierConfig((prev) => ({ ...prev, agentPincode: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            {(() => {
+              const resolved = resolveLocationCoords({
+                digipin: courierConfig.agentDigipin,
+                pincode: courierConfig.agentPincode,
+                district: 'Udumalpet',
+                address: formData.address
+              });
+              return resolved ? (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-semibold">
+                  Active Hub Coordinates ({resolved.source}): {resolved.lat.toFixed(4)}, {resolved.lng.toFixed(4)}
+                </div>
+              ) : null;
+            })()}
+
+            <DigipinMapPicker
+              title="Agent / FPO Hub DIGIPIN Map"
+              digipin={courierConfig.agentDigipin}
+              pincode={courierConfig.agentPincode}
+              district="Udumalpet"
+              address={formData.address}
+              onDigipinChange={(newPin) =>
+                setCourierConfig((prev) => ({ ...prev, agentDigipin: newPin }))
+              }
+            />
+
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Distance Range Slabs (KM → Courier ₹)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastMax = courierConfig.slabs[courierConfig.slabs.length - 1]?.maxKm || 1000;
+                    setCourierConfig((prev) => ({
+                      ...prev,
+                      slabs: [
+                        ...prev.slabs,
+                        { id: `slab-${Date.now()}`, minKm: lastMax, maxKm: lastMax + 500, price: 150 }
+                      ]
+                    }));
+                  }}
+                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center space-x-1 transition"
+                >
+                  <Plus size={13} />
+                  <span>Add Range</span>
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {courierConfig.slabs.map((slab, idx) => (
+                  <div
+                    key={slab.id || idx}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-center p-3 bg-slate-50 border border-slate-200 rounded-xl"
+                  >
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Min Distance (km)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={slab.minKm}
+                        onChange={(e) => {
+                          const val = Number(e.target.value) || 0;
+                          setCourierConfig((prev) => ({
+                            ...prev,
+                            slabs: prev.slabs.map((s, i) => (i === idx ? { ...s, minKm: val } : s))
+                          }));
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Max Distance (km)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={slab.maxKm}
+                        onChange={(e) => {
+                          const val = Number(e.target.value) || 0;
+                          setCourierConfig((prev) => ({
+                            ...prev,
+                            slabs: prev.slabs.map((s, i) => (i === idx ? { ...s, maxKm: val } : s))
+                          }));
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-emerald-800 mb-1">Courier Price (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={slab.price}
+                        onChange={(e) => {
+                          const val = Number(e.target.value) || 0;
+                          setCourierConfig((prev) => ({
+                            ...prev,
+                            slabs: prev.slabs.map((s, i) => (i === idx ? { ...s, price: val } : s))
+                          }));
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-sm font-mono font-bold text-emerald-900"
+                      />
+                    </div>
+                    <div className="flex justify-end pt-4">
+                      {courierConfig.slabs.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCourierConfig((prev) => ({
+                              ...prev,
+                              slabs: prev.slabs.filter((_, i) => i !== idx)
+                            }))
+                          }
+                          className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold flex items-center space-x-1 transition"
+                        >
+                          <Trash2 size={12} />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Registered GI Tags Card (F01 / D01) */}
+        {activeTab === 'alerts' && (
+        <>
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 pb-3 border-b border-slate-100">
             <Award className="text-emerald-700" size={18} />
@@ -390,6 +619,8 @@ export const FpoProfile = () => {
             </label>
           </div>
         </div>
+        </>
+        )}
 
         {/* Action Button */}
         <div className="flex justify-end">

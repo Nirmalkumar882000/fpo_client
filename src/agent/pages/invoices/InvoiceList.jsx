@@ -32,6 +32,8 @@ export const InvoiceList = () => {
     deliveryCharge: 0,
     gstRate: 5,
     gstAmount: 0,
+    igstRate: 0,
+    igstAmount: 0,
     grandTotal: 0,
     notes: ''
   });
@@ -41,7 +43,9 @@ export const InvoiceList = () => {
     const deliveryCharge = Number(inv.deliveryCharge ?? 0);
     const gstAmount = Number(inv.gstAmount ?? 0);
     const gstRate = inv.gstRate ?? (subtotal > 0 ? Math.round((gstAmount / subtotal) * 100) : 5);
-    const grandTotal = Number(inv.grandTotal ?? (subtotal + gstAmount + deliveryCharge));
+    const igstAmount = Number(inv.igstAmount ?? 0);
+    const igstRate = inv.igstRate ?? (subtotal > 0 && igstAmount > 0 ? Math.round((igstAmount / subtotal) * 100) : 0);
+    const grandTotal = Number(inv.grandTotal ?? (subtotal + gstAmount + igstAmount + deliveryCharge));
     setSelectedInvoice(inv);
     setEditForm({
       invoiceNumber: inv.invoiceNumber || '',
@@ -53,6 +57,8 @@ export const InvoiceList = () => {
       deliveryCharge,
       gstRate,
       gstAmount,
+      igstRate,
+      igstAmount,
       grandTotal,
       notes: inv.notes || ''
     });
@@ -63,11 +69,14 @@ export const InvoiceList = () => {
     const sub = Number(next.subtotal) || 0;
     const del = Number(next.deliveryCharge) || 0;
     const rate = Number(next.gstRate) || 0;
+    const iRate = Number(next.igstRate) || 0;
     const gst = Math.round((sub * rate) / 100);
+    const igst = Math.round((sub * iRate) / 100);
     return {
       ...next,
       gstAmount: gst,
-      grandTotal: sub + gst + del
+      igstAmount: igst,
+      grandTotal: sub + gst + igst + del
     };
   };
 
@@ -82,6 +91,8 @@ export const InvoiceList = () => {
       deliveryCharge: Number(editForm.deliveryCharge) || 0,
       gstRate: Number(editForm.gstRate) || 0,
       gstAmount: Number(editForm.gstAmount) || 0,
+      igstRate: Number(editForm.igstRate) || 0,
+      igstAmount: Number(editForm.igstAmount) || 0,
       grandTotal: Number(editForm.grandTotal) || 0,
       notes: editForm.notes || '',
       buyerDetails: {
@@ -342,6 +353,12 @@ export const InvoiceList = () => {
                   </span>
                   <span className="font-semibold text-slate-800">₹{(selectedInvoice?.gstAmount || 0).toLocaleString()}</span>
                 </div>
+                {Number(selectedInvoice?.igstAmount || 0) > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>IGST ({selectedInvoice?.igstRate || 0}%):</span>
+                    <span className="font-semibold text-slate-800">₹{Number(selectedInvoice.igstAmount).toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-300">
                   <span>Grand Total:</span>
                   <span className="text-emerald-950">₹{selectedInvoice?.grandTotal?.toLocaleString()}</span>
@@ -474,7 +491,36 @@ export const InvoiceList = () => {
                     setEditForm({
                       ...editForm,
                       gstAmount: gst,
-                      grandTotal: (Number(editForm.subtotal) || 0) + gst + (Number(editForm.deliveryCharge) || 0)
+                      grandTotal: (Number(editForm.subtotal) || 0) + gst + (Number(editForm.igstAmount) || 0) + (Number(editForm.deliveryCharge) || 0)
+                    });
+                  }}
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">IGST %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={editForm.igstRate}
+                  onChange={(e) => setEditForm(recalcTotals({ ...editForm, igstRate: Number(e.target.value) }))}
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">IGST Amt (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.igstAmount}
+                  onChange={(e) => {
+                    const igst = Number(e.target.value) || 0;
+                    setEditForm({
+                      ...editForm,
+                      igstAmount: igst,
+                      grandTotal: (Number(editForm.subtotal) || 0) + (Number(editForm.gstAmount) || 0) + igst + (Number(editForm.deliveryCharge) || 0)
                     });
                   }}
                   className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"

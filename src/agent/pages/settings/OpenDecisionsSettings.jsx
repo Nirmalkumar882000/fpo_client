@@ -9,6 +9,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { DEFAULT_COURIER_SLABS, resolveLocationCoords } from '../../../shared/utils/courierCalculator';
 
 export const OpenDecisionsSettings = () => {
   const { settings, updateSettings, showToast } = useApp();
@@ -265,6 +266,129 @@ export const OpenDecisionsSettings = () => {
           </span>
         </div>
       )
+    },
+    {
+      id: 'd10_courierPricing',
+      label: 'D10: DIGIPIN & Distance-Based Courier Pricing',
+      desc: 'Set Agent/FPO Hub DIGIPIN and distance-range courier charges (e.g. 100-400 km = ₹52, 400-1000 km = ₹100).',
+      render: () => {
+        const cfg = localSettings.d10_courierPricing || {};
+        const slabs = cfg.slabs?.length ? cfg.slabs : DEFAULT_COURIER_SLABS;
+        const agentDigipin = cfg.agentDigipin ?? '';
+        const agentPincode = cfg.agentPincode ?? '642126';
+        const resolved = resolveLocationCoords({ digipin: agentDigipin, pincode: agentPincode, district: 'Udumalpet' });
+
+        const updateSlab = (idx, field, val) => {
+          const nextSlabs = slabs.map((s, i) => (i === idx ? { ...s, [field]: Number(val) || 0 } : s));
+          setLocalSettings(prev => ({
+            ...prev,
+            d10_courierPricing: { ...cfg, slabs: nextSlabs }
+          }));
+        };
+
+        return (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-slate-600 font-semibold block mb-1">Agent / FPO Hub DIGIPIN</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 39J-49L-L8T4"
+                  value={agentDigipin}
+                  onChange={(e) => handleSelectChange('d10_courierPricing', 'agentDigipin', e.target.value.toUpperCase())}
+                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono uppercase"
+                />
+              </div>
+              <div>
+                <label className="text-slate-600 font-semibold block mb-1">Fallback Hub Pincode</label>
+                <input
+                  type="text"
+                  placeholder="642126"
+                  value={agentPincode}
+                  onChange={(e) => handleSelectChange('d10_courierPricing', 'agentPincode', e.target.value)}
+                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                />
+              </div>
+            </div>
+            {resolved && (
+              <p className="text-[11px] text-emerald-700 font-semibold">
+                Resolved Hub Coordinates ({resolved.source}): {resolved.lat.toFixed(4)}, {resolved.lng.toFixed(4)}
+              </p>
+            )}
+
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700">Distance Slabs (KM → Courier ₹)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastMax = slabs[slabs.length - 1]?.maxKm || 1000;
+                    const next = [...slabs, { id: `slab-${Date.now()}`, minKm: lastMax, maxKm: lastMax + 500, price: 150 }];
+                    setLocalSettings(prev => ({
+                      ...prev,
+                      d10_courierPricing: { ...cfg, slabs: next }
+                    }));
+                  }}
+                  className="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-bold text-[10px] hover:bg-emerald-100"
+                >
+                  + Add Range
+                </button>
+              </div>
+              {slabs.map((slab, idx) => (
+                <div key={slab.id || idx} className="grid grid-cols-4 gap-2 items-center bg-slate-50 p-2 rounded-lg border border-slate-200">
+                  <div>
+                    <label className="text-[10px] text-slate-500 block">Min KM</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={slab.minKm}
+                      onChange={(e) => updateSlab(idx, 'minKm', e.target.value)}
+                      className="w-full p-1.5 bg-white border rounded font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block">Max KM</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={slab.maxKm}
+                      onChange={(e) => updateSlab(idx, 'maxKm', e.target.value)}
+                      className="w-full p-1.5 bg-white border rounded font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block">Courier (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={slab.price}
+                      onChange={(e) => updateSlab(idx, 'price', e.target.value)}
+                      className="w-full p-1.5 bg-white border border-emerald-300 rounded font-mono font-bold text-emerald-800 text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end pt-3">
+                    {slabs.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = slabs.filter((_, i) => i !== idx);
+                          setLocalSettings(prev => ({
+                            ...prev,
+                            d10_courierPricing: { ...cfg, slabs: next }
+                          }));
+                        }}
+                        className="text-rose-600 hover:text-rose-800 text-[11px] font-bold"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
     },
     {
       id: 'c10_codRemittance',

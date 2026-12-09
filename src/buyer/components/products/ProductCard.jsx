@@ -6,6 +6,7 @@ import { useBuyer } from '../../context/BuyerContext';
 import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
 import { isWholesaleClient } from '../../../shared/utils/wholesaleEngine';
 import { NotifyMeModal } from './NotifyMeModal';
+import { GiBadge } from '../../../shared/components/GiBadge';
 
 export const ProductCard = ({ product, onQuickView }) => {
   const navigate = useNavigate();
@@ -96,12 +97,7 @@ export const ProductCard = ({ product, onQuickView }) => {
               <Heart size={14} className={isWishlisted ? 'fill-white' : ''} />
             </button>
 
-            {product.giTag && (
-              <span className="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold shadow-sm flex items-center space-x-1">
-                <Award size={11} />
-                <span>GI Certified</span>
-              </span>
-            )}
+            {product.giTag && <GiBadge size="sm" className="shadow-md" />}
           </div>
 
           {/* Quick View Button Hover Overlay */}

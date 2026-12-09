@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { GiBadge } from '../../../shared/components/GiBadge';
 import {
   ArrowLeft,
   Award,
@@ -107,12 +108,7 @@ export const ProductDetail = () => {
             </div>
 
             <div className="absolute top-4 right-4 flex flex-col items-end space-y-1.5">
-              {product.giTag && (
-                <span className="bg-amber-500 text-white text-xs px-2.5 py-1 rounded-full font-bold shadow-xs flex items-center space-x-1">
-                  <Award size={13} />
-                  <span>GI Certified</span>
-                </span>
-              )}
+              {product.giTag && <GiBadge size="lg" className="shadow-md" />}
               {product.fpoTag && (
                 <span className="bg-emerald-950/80 backdrop-blur-sm text-emerald-300 text-xs px-2.5 py-1 rounded-full font-semibold">
                   FPO Verified

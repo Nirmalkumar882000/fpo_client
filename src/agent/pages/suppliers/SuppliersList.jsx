@@ -15,6 +15,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { GiBadge } from '../../../shared/components/GiBadge';
 
 export const SuppliersList = () => {
   const { suppliers, addSupplier, updateSupplier, deleteSupplier } = useApp();
@@ -123,12 +124,7 @@ export const SuppliersList = () => {
         <div>
           <div className="flex items-center space-x-2">
             <span className="font-bold text-slate-900">{row.name}</span>
-            {row.giEligibility && (
-              <span className="bg-amber-100 text-amber-900 text-[10px] px-1.5 py-0.2 rounded font-bold flex items-center space-x-0.5">
-                <Award size={10} />
-                <span>GI Certified</span>
-              </span>
-            )}
+            {row.giEligibility && <GiBadge size="sm" />}
           </div>
           <p className="text-xs text-slate-500 mt-0.5 flex items-center space-x-1">
             <MapPin size={11} className="text-slate-400" />

@@ -13,7 +13,22 @@ const loadAndHealBuyerProducts = () => {
   if (res?.wasModified) {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, healed);
   }
-  return healed.filter(p => p.status === 'Published');
+  const suppliers = unifiedStorageService.get('vb_platform_suppliers') || [];
+  return healed
+    .filter(p => p.status === 'Published')
+    .map(p => {
+      const matchedSup = suppliers.find(
+        s =>
+          (p.supplierId && s.id === p.supplierId) ||
+          (p.sellerName && s.name === p.sellerName) ||
+          (p.supplierName && s.name === p.supplierName)
+      );
+      const isGiSupplier = Boolean(matchedSup?.giEligibility);
+      return {
+        ...p,
+        giTag: p.giTag || isGiSupplier
+      };
+    });
 };
 
 const BuyerContext = createContext(null);
@@ -598,6 +613,17 @@ export const BuyerProvider = ({ children }) => {
     return newAddr;
   };
 
+  const updateClientProfile = (updates) => {
+    const allClients = unifiedStorageService.get('vb_platform_clients') || [];
+    const targetId = activeClient?.id || activeClientId;
+    const updatedClients = allClients.map((c) =>
+      c.id === targetId ? { ...c, ...updates } : c
+    );
+    unifiedStorageService.set('vb_platform_clients', updatedClients);
+    setClients(updatedClients);
+    showToast('Profile details updated.');
+  };
+
   const markBuyerNotificationsRead = (id = null) => {
     const current = buyerStorageService.getData(BUYER_STORAGE_KEYS.NOTIFICATIONS) || [];
     const updated = current.map(n =>
@@ -647,6 +673,7 @@ export const BuyerProvider = ({ children }) => {
         submitComplaint,
         addresses,
         saveAddress,
+        updateClientProfile,
         stockRequests,
         wholesaleRfqs,
         notifications,

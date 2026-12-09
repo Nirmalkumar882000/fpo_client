@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
+import { GiBadge } from '../../../shared/components/GiBadge';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
 import { getEffectiveMrp } from '../../../shared/data/productCatalogue';
 
@@ -244,16 +245,15 @@ export const CatalogueList = () => {
       <button
         type="button"
         onClick={() => handleToggleStatus(prod)}
-        className={`p-1.5 rounded-lg border text-xs transition ${
-          prod.status === 'Published'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-            : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
-        }`}
+        className={`p-1.5 rounded-lg border text-xs transition ${prod.status === 'Published'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+          : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+          }`}
         title={prod.status === 'Published' ? 'Published (Click to set Draft)' : 'Draft (Click to Publish Live)'}
       >
         {prod.status === 'Published' ? <Eye size={14} /> : <EyeOff size={14} />}
       </button>
-  
+
       <button
         type="button"
         onClick={() => window.open(`/buyer/product/${prod.id}`, '_blank')}
@@ -262,7 +262,7 @@ export const CatalogueList = () => {
       >
         <ExternalLink size={14} />
       </button>
-  
+
       <button
         type="button"
         onClick={() => handleOpenEditModal(prod)}
@@ -271,7 +271,7 @@ export const CatalogueList = () => {
       >
         <Pencil size={14} />
       </button>
-  
+
       <button
         type="button"
         onClick={() => setDeleteTarget(prod)}
@@ -335,11 +335,10 @@ export const CatalogueList = () => {
               key={scen}
               type="button"
               onClick={() => setScenarioFilter(scen)}
-              className={`px-3 py-1.5 rounded-xl font-bold border transition ${
-                scenarioFilter === scen
-                  ? 'bg-emerald-800 text-white border-emerald-800'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-bold border transition ${scenarioFilter === scen
+                ? 'bg-emerald-800 text-white border-emerald-800'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
             >
               {scen}
             </button>
@@ -364,9 +363,8 @@ export const CatalogueList = () => {
                 type="button"
                 onClick={() => changeViewMode(id)}
                 aria-pressed={viewMode === id}
-                className={`px-3 py-1 rounded-lg font-bold flex items-center space-x-1.5 transition ${
-                  viewMode === id ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`px-3 py-1 rounded-lg font-bold flex items-center space-x-1.5 transition ${viewMode === id ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
               >
                 <Icon size={14} />
                 <span>{label}</span>
@@ -451,20 +449,14 @@ export const CatalogueList = () => {
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${
-                          prod.scenario === 'Scenario A' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${prod.scenario === 'Scenario A' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
+                          }`}>
                           {prod.scenario}
                         </span>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex flex-col items-start gap-1">
-                          {prod.giTag && (
-                            <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center space-x-1 whitespace-nowrap">
-                              <Award size={10} />
-                              <span>GI Certified</span>
-                            </span>
-                          )}
+                          {prod.giTag && <GiBadge size="sm" />}
                           {prod.fpoTag && (
                             <span className="bg-emerald-50 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-semibold whitespace-nowrap">
                               FPO Assured
@@ -490,9 +482,8 @@ export const CatalogueList = () => {
                         {Number(prod.mrp) > 0 ? <span className="line-through">₹{prod.mrp}</span> : <span className="text-slate-300">—</span>}
                       </td>
                       <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
-                          prod.status === 'Published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${prod.status === 'Published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                          }`}>
                           {prod.status === 'Published' ? 'Published' : `${prod.status} (Hidden)`}
                         </span>
                       </td>
@@ -527,11 +518,10 @@ export const CatalogueList = () => {
 
                   {/* Scenario & Draft Badge */}
                   <div className="absolute top-2.5 left-2.5 flex flex-col items-start space-y-1">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold shadow-sm ${
-                      prod.scenario === 'Scenario A'
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-sky-700 text-white'
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold shadow-sm ${prod.scenario === 'Scenario A'
+                      ? 'bg-emerald-700 text-white'
+                      : 'bg-sky-700 text-white'
+                      }`}>
                       {prod.scenario}
                     </span>
                     {prod.status !== 'Published' && (
@@ -543,12 +533,7 @@ export const CatalogueList = () => {
 
                   {/* GI and FPO Badges */}
                   <div className="absolute top-2.5 right-2.5 flex flex-col items-end space-y-1">
-                    {prod.giTag && (
-                      <span className="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold shadow-sm flex items-center space-x-1">
-                        <Award size={10} />
-                        <span>GI Certified</span>
-                      </span>
-                    )}
+                    {prod.giTag && <GiBadge size="sm" className="shadow-sm" />}
                     {prod.fpoTag && (
                       <span className="bg-emerald-900/80 backdrop-blur-sm text-emerald-200 text-[10px] px-2 py-0.5 rounded-full font-semibold">
                         FPO Assured

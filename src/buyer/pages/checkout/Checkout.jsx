@@ -13,6 +13,8 @@ import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
 import { useBuyer } from '../../context/BuyerContext';
 import { calculateOrderGstSummary } from '../../../shared/utils/gstCalculator';
+import { calculateCourierCharge } from '../../../shared/utils/courierCalculator';
+import { unifiedStorageService } from '../../../shared/services/unifiedStorageService';
 import { isWholesaleClient } from '../../../shared/utils/wholesaleEngine';
 
 // Saved addresses (Profile → Saved Warehouses & Delivery Sites) use recipient/addressLine1;
@@ -22,14 +24,15 @@ const toDeliveryForm = (addr) => ({
   phone: addr?.phone || '',
   address: addr?.addressLine1 || addr?.address || '',
   district: addr?.district || addr?.city || '',
-  pincode: addr?.pincode || ''
+  pincode: addr?.pincode || '',
+  digipin: addr?.digipin || ''
 });
 
 export const Checkout = () => {
   const navigate = useNavigate();
   const { cartItems, enrichedCartItems = [], isWholesaleAccount, wholesaleSavings = 0, subtotal, finalSubtotal, discountAmount = 0, appliedCoupon } = useCart();
   const { user } = useBuyerAuth();
-  const { addresses, saveAddress, activeClient } = useBuyer();
+  const { addresses, saveAddress, activeClient, fpo } = useBuyer();
 
   // Detect dominant scenario
   const primaryScenario = cartItems[0]?.product?.scenario || 'Scenario A';
@@ -73,8 +76,25 @@ export const Checkout = () => {
   // Delivery Option: Show ONLY Courier Delivery or Self Pickup
   const [deliveryOption, setDeliveryOption] = useState('Courier Delivery');
 
-  // Decision D10: Buyer self-pickup has ZERO delivery charges; Courier Delivery is ₹350
-  const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : 350;
+  // Decision D10: Distance & DIGIPIN-based Courier Delivery vs Self Pickup (₹0)
+  const platformSettings = unifiedStorageService.get('vb_platform_settings') || {};
+  const courierCfg = platformSettings.d10_courierPricing || {};
+  const courierCalc = calculateCourierCharge({
+    agentLocation: {
+      digipin: courierCfg.agentDigipin || '',
+      pincode: courierCfg.agentPincode || '642126',
+      district: 'Udumalpet',
+      address: fpo?.address || ''
+    },
+    buyerLocation: {
+      digipin: deliveryInfo.digipin || '',
+      pincode: deliveryInfo.pincode || '',
+      district: deliveryInfo.district || '',
+      address: deliveryInfo.address || ''
+    },
+    slabs: courierCfg.slabs
+  });
+  const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : courierCalc.charge;
   const netSubtotal = finalSubtotal !== undefined ? finalSubtotal : subtotal;
 
   // Flow F08 Step 5: Order total = items (with wholesale slab pricing if applicable) + delivery charge + GST
@@ -177,7 +197,13 @@ export const Checkout = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Deliver to a saved address</span>
-                  <Link to="/buyer/profile" className="text-[11px] font-semibold text-emerald-700 hover:underline">Manage addresses</Link>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/buyer/profile')}
+                    className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-bold transition"
+                  >
+                    + Add New Address
+                  </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {savedAddresses.map(addr => {
@@ -207,6 +233,11 @@ export const Checkout = () => {
                         </div>
                         <p className="text-slate-600 mt-1 pl-5">{f.address}{f.pincode && !f.address.includes(f.pincode) ? ` - ${f.pincode}` : ''}</p>
                         {f.phone && <p className="text-slate-500 font-mono text-[11px] pl-5">{f.phone}</p>}
+                        {f.digipin && (
+                          <span className="inline-block ml-5 mt-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded font-mono text-[10px] font-bold">
+                            DIGIPIN: {f.digipin}
+                          </span>
+                        )}
                       </label>
                     );
                   })}
@@ -216,12 +247,22 @@ export const Checkout = () => {
                 )}
               </div>
             ) : (
-              <p className="text-[11px] text-slate-500">
-                No saved address yet — enter one below, or <Link to="/buyer/profile" className="font-semibold text-emerald-700 hover:underline">add one in your profile</Link>.
-              </p>
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-3">
+                <p className="text-xs text-slate-600">
+                  No saved delivery address yet. Add an address with DIGIPIN in your profile.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/buyer/profile')}
+                  className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shrink-0 transition"
+                >
+                  + Add New Address
+                </button>
+              </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            {/* Manual address inputs hidden — managed via Saved Addresses & Profile */}
+            {/* <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Customer / Contact Name</label>
                 <input
@@ -278,6 +319,17 @@ export const Checkout = () => {
               </div>
 
               <div>
+                <label className="block font-semibold text-slate-700 mb-1">Delivery DIGIPIN (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 39J-49L-L8T4"
+                  value={deliveryInfo.digipin || ''}
+                  onChange={(e) => editDelivery({ digipin: e.target.value.toUpperCase() })}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">Order Type / Trade Channel</label>
                 <select
                   value={orderCategory}
@@ -298,7 +350,7 @@ export const Checkout = () => {
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
                 />
               </div>
-            </div>
+            </div> */}
           </div>
 
           {/* Delivery Option Selection (Flow F08 & Decision D10) */}
@@ -343,7 +395,14 @@ export const Checkout = () => {
                     )}
                   </div>
                 </div>
-                <span className="font-bold text-slate-900 text-xs shrink-0">+₹350</span>
+                <div className="text-right shrink-0">
+                  <span className="font-bold text-slate-900 text-xs block">+₹{courierCalc.charge}</span>
+                  {courierCalc.distanceKm !== null && (
+                    <span className="text-[10px] text-emerald-700 font-semibold block">
+                      ~{courierCalc.distanceKm} km ({courierCalc.source})
+                    </span>
+                  )}
+                </div>
               </label>
 
               {/* Option 2: Self Pickup (DECISION D10: ZERO CHARGES) */}

@@ -132,56 +132,7 @@ export const Header = () => {
 
         {/* Right Navigation Actions */}
         <div className="flex items-center space-x-1 sm:space-x-3 shrink-0">
-          {/* Multi-Client / Buyer Account Switcher */}
-          <div className="relative hidden md:block">
-            <button
-              onClick={() => {
-                setIsClientMenuOpen(!isClientMenuOpen);
-                setIsUserMenuOpen(false);
-                setIsNotifMenuOpen(false);
-              }}
-              className="flex items-center space-x-2 px-3 py-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl text-xs transition"
-              title="Switch B2B Wholesale / Retail Client Account"
-            >
-              <Building2 size={15} className="text-emerald-700 shrink-0" />
-              <div className="text-left leading-tight">
-                <span className="text-[9px] uppercase font-bold text-slate-400 block">Active Client</span>
-                <span className="font-bold text-slate-800 truncate max-w-[130px] block">
-                  {activeClient?.businessName || activeClient?.name || 'Aarogya Stores'}
-                </span>
-              </div>
-              <ChevronDown size={13} className="text-slate-400" />
-            </button>
-
-            {isClientMenuOpen && (
-              <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                <div className="px-3.5 py-1.5 border-b border-slate-100 flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Switch Client Account</span>
-                  <span className="text-[10px] text-emerald-700 font-semibold">{clients.length} Clients</span>
-                </div>
-                <div className="max-h-64 overflow-y-auto py-1">
-                  {clients.map(c => (
-                    <button
-                      key={c.id}
-                      onClick={() => {
-                        switchClient(c.id);
-                        setIsClientMenuOpen(false);
-                      }}
-                      className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between hover:bg-emerald-50 transition ${
-                        activeClient?.id === c.id ? 'bg-emerald-50/80 font-bold text-emerald-950 border-l-4 border-emerald-600' : 'text-slate-700'
-                      }`}
-                    >
-                      <div className="pr-2">
-                        <p className="font-bold truncate max-w-[190px]">{c.businessName || c.name}</p>
-                        <p className="text-[10px] text-slate-400">{c.category} • {c.district}</p>
-                      </div>
-                      {activeClient?.id === c.id && <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Multi-Client / Buyer Account Switcher removed for common buyer portal */}
           {/* Buyer Notifications Bell */}
           <div className="relative">
             <button
@@ -489,22 +440,7 @@ export const Header = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
           </form>
 
-          {clients.length > 0 && (
-            <div className="pt-1">
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Active Client Account</label>
-              <select
-                value={activeClient?.id || ''}
-                onChange={(e) => switchClient(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-              >
-                {clients.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.businessName || c.name} ({c.category})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          {/* Mobile Client Switcher removed for common buyer portal */}
 
           <div className="grid grid-cols-2 gap-1.5 pt-2 text-xs font-semibold text-slate-700 border-t border-slate-100">
             <Link to="/buyer/shop" onClick={() => setIsMobileMenuOpen(false)} className="px-2.5 py-2 rounded-xl hover:bg-emerald-50">
