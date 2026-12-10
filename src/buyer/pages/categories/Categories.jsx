@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useBuyer } from '../../context/BuyerContext';
 import { ProductCard } from '../../components/products/ProductCard';
+import { isBuyerListable } from '../../../shared/utils/inventoryStock';
 
 export const Categories = () => {
   const { categories, products } = useBuyer();
@@ -18,7 +19,7 @@ export const Categories = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {categories.map((cat) => {
-          const count = products.filter(p => p.category === cat.name).length;
+          const count = products.filter(p => p.category === cat.name && isBuyerListable(p)).length;
           return (
             <Link
               key={cat.id}
@@ -56,7 +57,7 @@ export const CategoryDetail = () => {
   const categoryName = decodeURIComponent(id || '');
   const categoryInfo = categories.find(c => c.name.toLowerCase() === categoryName.toLowerCase());
   const categoryProducts = products.filter(
-    p => p.category.toLowerCase() === categoryName.toLowerCase()
+    p => p.category.toLowerCase() === categoryName.toLowerCase() && isBuyerListable(p)
   );
 
   return (

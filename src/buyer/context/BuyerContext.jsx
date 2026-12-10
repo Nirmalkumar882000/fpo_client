@@ -4,6 +4,13 @@ import { initialCategories } from '../data/dummyData';
 import { unifiedStorageService } from '../../shared/services/unifiedStorageService';
 import { initialFpoProfile, initialClients } from '../../shared/data/initialData';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
+import { buildBuyerListings, catalogueIdOf, lockLotStock, deriveProductFromLots } from '../../shared/utils/inventoryStock';
+
+const INVENTORY_KEY = 'vb_platform_inventory';
+
+// Payment proof is the screenshot, the UTR, or both.
+const describePaymentProof = (proofUrl, utr) =>
+  [proofUrl && 'screenshot', utr && `UTR ${utr}`].filter(Boolean).join(' + ') || 'none';
 
 const loadAndHealBuyerProducts = () => {
   // Buyer Portal shows only products that exist in the agent's Product Catalogue.
@@ -14,7 +21,12 @@ const loadAndHealBuyerProducts = () => {
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, healed);
   }
   const suppliers = unifiedStorageService.get('vb_platform_suppliers') || [];
-  return healed
+  // One listing per scenario, built from the FPO inventory lots:
+  //   Scenario B (FPO warehouse) — always listed, Out of Stock + Notify Me at zero.
+  //   Scenario A (supplier site) — listed only while it has stock.
+  const fpoProfile = unifiedStorageService.get('vb_platform_fpo') || unifiedStorageService.get('vb_platform_profile');
+  const inventory = unifiedStorageService.get(INVENTORY_KEY) || [];
+  return buildBuyerListings(healed, inventory, fpoProfile?.shortTitle || fpoProfile?.name)
     .filter(p => p.status === 'Published')
     .map(p => {
       const matchedSup = suppliers.find(
@@ -158,7 +170,9 @@ export const BuyerProvider = ({ children }) => {
     const currentCatalog = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
 
     const formattedItems = (orderData.items || []).map(item => {
-      const prodFromCatalog = currentCatalog.find(p => p.id === (item.productId || item.id)) || {};
+      const listingId = item.productId || item.id;
+      const prodFromCatalog = products.find(p => p.id === listingId)
+        || currentCatalog.find(p => p.id === catalogueIdOf(listingId)) || {};
       const prod = item.product || prodFromCatalog;
       const unitPrice = Number(
         item.unitPrice ?? item.price ?? prod.salesPrice ?? prod.price ?? 100
@@ -174,7 +188,10 @@ export const BuyerProvider = ({ children }) => {
       const scenario = item.scenario || prod.scenario || orderData.scenario || 'Scenario A';
 
       return {
-        productId: item.productId || prod.id,
+        // Orders always reference the catalogue product; `scenario` says which lots
+        // (supplier site or FPO warehouse) the quantity comes from.
+        productId: catalogueIdOf(item.productId || prod.id),
+        listingId: item.productId || prod.id,
         productName: pName,
         name: pName,
         sellerName: sName,
@@ -264,7 +281,7 @@ export const BuyerProvider = ({ children }) => {
         ...(awaitingVerification ? [{
           status: 'Payment Submitted',
           time: new Date().toISOString(),
-          note: `Buyer paid via FPO Agent UPI QR and uploaded the payment screenshot. UTR: ${orderData.utrNumber || orderData.transactionId || 'N/A'}. Awaiting agent verification.`
+          note: `Buyer paid via FPO Agent UPI QR. Proof: ${describePaymentProof(orderData.paymentProofUrl, orderData.utrNumber || orderData.transactionId)}. Awaiting agent verification.`
         }] : [])
       ],
       date: new Date().toISOString(),
@@ -275,10 +292,21 @@ export const BuyerProvider = ({ children }) => {
     };
 
     // Deduct stock in platform view
+    // Products with inventory lots lock the lots (FPO warehouse / supplier site) and
+    // re-derive product totals; catalogue-only products keep product-level math.
     const currentProducts = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
+    let currentInventory = unifiedStorageService.get(INVENTORY_KEY) || [];
+    const lotProductIds = new Set();
     formattedItems.forEach(item => {
       const prod = currentProducts.find(p => p.id === item.productId);
-      if (prod) {
+      if (prod && currentInventory.some(l => l.productId === prod.id)) {
+        currentInventory = lockLotStock(currentInventory, prod.id, Number(item.quantity) || 1, {
+          scenario: item.scenario,
+          listingId: item.listingId,
+          catalogueSalesPrice: Number(prod.salesPrice ?? prod.price ?? 0)
+        });
+        lotProductIds.add(prod.id);
+      } else if (prod) {
         const curAvail = (prod.availableQuantity !== null && prod.availableQuantity !== undefined && !isNaN(prod.availableQuantity))
           ? Number(prod.availableQuantity)
           : Math.max(0, Number(prod.totalStock || prod.totalQuantity || 100) - Number(prod.lockedQuantity || 0));
@@ -286,6 +314,16 @@ export const BuyerProvider = ({ children }) => {
         prod.lockedQuantity = (Number(prod.lockedQuantity) || 0) + (Number(item.quantity) || 1);
       }
     });
+
+    if (lotProductIds.size > 0) {
+      const fpoName = fpo?.shortTitle || fpo?.name;
+      lotProductIds.forEach(id => {
+        const idx = currentProducts.findIndex(p => p.id === id);
+        const lots = currentInventory.filter(l => l.productId === id);
+        if (idx !== -1) currentProducts[idx] = deriveProductFromLots(currentProducts[idx], lots, fpoName);
+      });
+      unifiedStorageService.set(INVENTORY_KEY, currentInventory);
+    }
 
     buyerStorageService.setData(BUYER_STORAGE_KEYS.PRODUCTS, currentProducts);
     buyerStorageService.addRecord(BUYER_STORAGE_KEYS.ORDERS, newOrder);
@@ -300,7 +338,7 @@ export const BuyerProvider = ({ children }) => {
       recipientName: buyerName,
       recipientPhone: buyerMobile,
       message: awaitingVerification
-        ? `New Order (${orderId}) for ₹${Number(totalAmount).toLocaleString('en-IN')}: UPI payment screenshot & UTR ${newOrder.utrNumber || newOrder.paymentReference} submitted. Verify payment to generate the invoice.`
+        ? `New Order (${orderId}) for ₹${Number(totalAmount).toLocaleString('en-IN')}: UPI payment proof submitted (${describePaymentProof(newOrder.paymentProofUrl, newOrder.utrNumber || newOrder.paymentReference)}). Verify payment to generate the invoice.`
         : `New ${resolvedOrderCategory} Order (${orderId}) placed for ₹${Number(totalAmount).toLocaleString('en-IN')} (${newOrder.paymentMode}).`,
       flowTag: resolvedOrderCategory === 'Wholesale B2B' ? 'Wholesale Order Placed' : 'New Buyer Order',
       entityId: orderId,
@@ -388,7 +426,7 @@ export const BuyerProvider = ({ children }) => {
       paymentRejectionReason: '',
       timeline: [
         ...(order.timeline || []),
-        { status: 'Payment Re-submitted', time: now, note: `Buyer re-uploaded the payment screenshot. UTR: ${utrNumber}. Awaiting agent verification.` }
+        { status: 'Payment Re-submitted', time: now, note: `Buyer re-submitted payment proof: ${describePaymentProof(paymentProofUrl, utrNumber)}. Awaiting agent verification.` }
       ]
     };
     buyerStorageService.updateRecord(BUYER_STORAGE_KEYS.ORDERS, orderId, updates);
@@ -401,7 +439,7 @@ export const BuyerProvider = ({ children }) => {
       recipientRole: 'FPO Agent',
       recipientName: order.buyer?.name || order.customerName || 'Buyer',
       recipientPhone: order.buyer?.phone || order.customerMobile || '',
-      message: `Buyer re-submitted UPI payment proof for ${orderId} (UTR ${utrNumber}). Please verify.`,
+      message: `Buyer re-submitted UPI payment proof for ${orderId} (${describePaymentProof(paymentProofUrl, utrNumber)}). Please verify.`,
       flowTag: 'UPI Payment Re-submitted',
       entityId: orderId,
       route: `/agent/orders/${orderId}`,
@@ -429,7 +467,7 @@ export const BuyerProvider = ({ children }) => {
     const reqId = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
     const newReq = {
       id: reqId,
-      productId: product.id,
+      productId: catalogueIdOf(product.id),
       productName: product.name,
       productImage: product.images?.[0] || product.image || '',
       category: product.category || 'Produce',
@@ -465,7 +503,7 @@ export const BuyerProvider = ({ children }) => {
       message: `Buyer Restock Ask (${reqId}): ${newReq.buyerBusinessName || newReq.buyerName} asked "Notify Me" for ${newReq.requestedQuantity} ${newReq.unit} of "${newReq.productName}" via ${preferredChannel}.`,
       flowTag: 'C12 Buyer Notify Me',
       entityId: reqId,
-      productId: product.id,
+      productId: catalogueIdOf(product.id),
       route: '/agent/inventory?tab=requests',
       buyerRoute: `/buyer/product/${product.id}`,
       isReadByAgent: false,

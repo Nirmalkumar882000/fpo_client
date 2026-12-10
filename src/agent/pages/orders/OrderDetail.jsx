@@ -606,7 +606,7 @@ The GST Tax Invoice will be generated and shared with the buyer.`)) {
           </div>
 
           {/* Payment Evidence Card (Flow F22 / Scenario B Agent QR) */}
-          {order.paymentProofUrl && (
+          {(order.paymentProofUrl || order.utrNumber) && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center space-x-2">
@@ -621,6 +621,13 @@ The GST Tax Invoice will be generated and shared with the buyer.`)) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                {!order.paymentProofUrl ? (
+                  <div className="rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 h-40 flex flex-col items-center justify-center text-center p-4 text-xs text-slate-500">
+                    <Camera size={20} className="text-slate-300 mb-1" />
+                    <span className="font-bold text-slate-700">No screenshot uploaded</span>
+                    <span>Buyer gave UTR <strong className="font-mono text-slate-900">{order.utrNumber}</strong> — match it in the bank statement.</span>
+                  </div>
+                ) : (
                 <div className="relative group">
                   <img
                     src={order.paymentProofUrl}
@@ -638,10 +645,11 @@ The GST Tax Invoice will be generated and shared with the buyer.`)) {
                     </a>
                   </div>
                 </div>
+                )}
 
                 <div className="space-y-3 text-xs">
                   <p className="text-slate-600 leading-relaxed">
-                    Buyer submitted this screenshot after scanning the official FPO Agent UPI QR code. Accounts team verifies transaction in bank statement before authorizing delivery.
+                    Buyer submitted {order.paymentProofUrl && order.utrNumber ? 'a screenshot and UTR' : order.paymentProofUrl ? 'a screenshot (no UTR)' : 'a UTR (no screenshot)'} after scanning the official FPO Agent UPI QR code. Accounts team verifies transaction in bank statement before authorizing delivery.
                   </p>
                   <div className="p-3 bg-slate-50 rounded-xl space-y-1.5 border border-slate-100">
                     <div className="flex justify-between">

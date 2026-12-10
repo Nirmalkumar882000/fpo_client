@@ -5,6 +5,16 @@ import { findDuplicateProduct, cleanProductName } from '../../shared/data/produc
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 import { calculateOrderGstSummary } from '../../shared/utils/gstCalculator';
 import {
+  applyLotsToProducts,
+  deriveProductFromLots,
+  lockLotStock,
+  releaseLotStock,
+  consumeLotStock,
+  restockWarehouseLot,
+  lotStockStatus,
+  catalogueIdOf
+} from '../../shared/utils/inventoryStock';
+import {
   buildOfferAgreedMessage,
   buildOfferRejectedMessage,
   buildQcNotificationMessage,
@@ -20,7 +30,10 @@ const loadAndHealAgentProducts = () => {
   if (res?.wasModified) {
     storageService.setData(STORAGE_KEYS.PRODUCTS, healed);
   }
-  return healed;
+  // Stock & listing scenario always follow the inventory lots (Scenario A / B).
+  const inventory = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+  const fpo = storageService.getData(STORAGE_KEYS.FPO);
+  return applyLotsToProducts(healed, inventory, fpo?.shortTitle || fpo?.name);
 };
 
 const AppContext = createContext(null);
@@ -367,6 +380,55 @@ export const AppProvider = ({ children }) => {
     showToast('Supplier removed.');
   };
 
+  // Persist a product's stock + listing scenario derived from its inventory lots,
+  // so the Buyer Portal (Scenario B always listed, Scenario A only with stock) and
+  // the Inventory Matrix never disagree.
+  const syncProductStockFromLots = (productId) => {
+    const lots = (storageService.getData(STORAGE_KEYS.INVENTORY) || []).filter(l => l.productId === productId);
+    const prod = (storageService.getData(STORAGE_KEYS.PRODUCTS) || []).find(p => p.id === productId);
+    if (!prod || lots.length === 0) return prod || null;
+    const fpoProfile = storageService.getData(STORAGE_KEYS.FPO) || fpo;
+    const derived = deriveProductFromLots(prod, lots, fpoProfile?.shortTitle || fpoProfile?.name);
+    return storageService.updateRecord(STORAGE_KEYS.PRODUCTS, productId, derived);
+  };
+
+  // Scenario B batch selling price: stored only when it differs from the catalogue
+  // Selling Price, so batches at the catalogue price share one Buyer Portal card.
+  const batchSellingPriceOrUndefined = (batchPrice, catalogueSalesPrice) => {
+    const price = Number(batchPrice);
+    return price > 0 && price !== Number(catalogueSalesPrice) ? price : undefined;
+  };
+
+  // F19: Set the selling price of one FPO warehouse (Scenario B) batch. The Buyer
+  // Portal shows one Scenario B card per selling price.
+  const updateLotSellingPrice = (invId, price) => {
+    const lot = (storageService.getData(STORAGE_KEYS.INVENTORY) || []).find(i => i.id === invId);
+    if (!lot) return false;
+    const newPrice = Number(price);
+    if (!(newPrice > 0)) {
+      showToast('Enter a valid selling price.', 'error');
+      return false;
+    }
+    const prod = (storageService.getData(STORAGE_KEYS.PRODUCTS) || []).find(p => p.id === lot.productId);
+    const catalogueSalesPrice = Number(prod?.salesPrice ?? prod?.price ?? 0);
+    const cost = Number(lot.purchasePrice) || 0;
+    storageService.updateRecord(STORAGE_KEYS.INVENTORY, invId, {
+      salesPrice: batchSellingPriceOrUndefined(newPrice, catalogueSalesPrice),
+      priceHistory: [
+        { from: Number(lot.salesPrice) || catalogueSalesPrice, to: newPrice, time: new Date().toISOString() },
+        ...(lot.priceHistory || [])
+      ]
+    });
+    reloadAll();
+    showToast(
+      cost > 0 && newPrice <= cost
+        ? `Selling price set to ₹${newPrice}/${lot.unit} — below purchase cost ₹${cost}. Check the margin.`
+        : `${lot.productName} batch now sells at ₹${newPrice}/${lot.unit} in the Buyer Portal.`,
+      cost > 0 && newPrice <= cost ? 'warning' : 'success'
+    );
+    return true;
+  };
+
   // Resolve a product against the Product Catalogue (by id first, then by name).
   const findCatalogueProduct = (productId, productName) => {
     const list = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
@@ -485,6 +547,7 @@ export const AppProvider = ({ children }) => {
             id: `INV-FPO-${ts}`,
             fpoWarehouse: fpo?.address || 'Velaan Bay Central Hub, Udumalpet',
             purchasePrice: unitPrice,
+            salesPrice: batchSellingPriceOrUndefined(offerData.batchSalesPrice, salesPrice),
             acceptedQuantity: qty,
             rejectedQuantity: 0,
             ownership: 'FPO'
@@ -500,6 +563,7 @@ export const AppProvider = ({ children }) => {
         pickupAddress: offerData.farmLocation,
         variety: offerData.variety
       });
+      syncProductStockFromLots(catalogueProduct.id);
     }
 
     reloadAll();
@@ -783,6 +847,10 @@ export const AppProvider = ({ children }) => {
           supplierName: offer.supplierName,
           fpoWarehouse: fpo?.address || 'Velaan Bay Central Hub, Udumalpet',
           purchasePrice: offer.agreedPrice,
+          salesPrice: batchSellingPriceOrUndefined(
+            offer.batchSalesPrice,
+            Number(qcCatalogueProduct.salesPrice ?? qcCatalogueProduct.price ?? 0)
+          ),
           acceptedQuantity: Number(goodQuantity),
           rejectedQuantity: Number(rejectedQuantity),
           totalStock: Number(goodQuantity),
@@ -831,6 +899,7 @@ export const AppProvider = ({ children }) => {
         storageService.setData(STORAGE_KEYS.LEDGERS, currentLedgers);
 
       }
+      syncProductStockFromLots(qcCatalogueProduct.id);
     }
 
     reloadAll();
@@ -1063,6 +1132,7 @@ export const AppProvider = ({ children }) => {
       };
     });
     storageService.setData(STORAGE_KEYS.INVENTORY, updatedInv);
+    syncProductStockFromLots(productId);
 
     if (payload.name !== existing.name) {
       const currentOffers = storageService.getData(STORAGE_KEYS.OFFERS) || [];
@@ -1137,7 +1207,7 @@ export const AppProvider = ({ children }) => {
 
     // Lock stock immediately (D11 / D25)
     orderData.items.forEach(item => {
-      lockStockForItem(item.productId, item.quantity);
+      lockStockForItem(item.productId, item.quantity, { scenario: item.scenario, listingId: item.listingId });
     });
 
     storageService.addRecord(STORAGE_KEYS.ORDERS, newOrder);
@@ -1164,64 +1234,54 @@ export const AppProvider = ({ children }) => {
     return newOrder;
   };
 
-  const lockStockForItem = (productId, qty) => {
+  // Order stock movements run on the inventory lots; product totals are re-derived.
+  // `lotPref` ({ scenario, listingId } from the order line) points the movement at the
+  // lots of the card the buyer ordered from: one Scenario A supplier, or the B warehouse.
+  // Products without any lot (catalogue-only stock) fall back to product-level math.
+  const applyOrderStockMovement = (rawProductId, qty, lotPref, lotFn, productFn) => {
+    const productId = catalogueIdOf(rawProductId);
+    const amount = Number(qty) || 0;
+    if (amount <= 0) return;
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const hasLots = currentInv.some(i => i.productId === productId);
+    if (hasLots) {
+      const prod = (storageService.getData(STORAGE_KEYS.PRODUCTS) || []).find(p => p.id === productId);
+      const pref = { ...(lotPref || {}), catalogueSalesPrice: Number(prod?.salesPrice ?? prod?.price ?? 0) };
+      storageService.setData(STORAGE_KEYS.INVENTORY, lotFn(currentInv, productId, amount, pref));
+      syncProductStockFromLots(productId);
+      return;
+    }
     const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
     const prod = currentProducts.find(p => p.id === productId);
     if (prod) {
-      prod.lockedQuantity = (prod.lockedQuantity || 0) + Number(qty);
-      prod.availableQuantity = Math.max(0, prod.totalStock - prod.lockedQuantity - (prod.soldQuantity || 0));
+      productFn(prod, amount);
       storageService.setData(STORAGE_KEYS.PRODUCTS, currentProducts);
-    }
-
-    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
-    const inv = currentInv.find(i => i.productId === productId);
-    if (inv) {
-      inv.lockedQuantity = (inv.lockedQuantity || 0) + Number(qty);
-      inv.availableQuantity = Math.max(0, inv.totalStock - inv.lockedQuantity - (inv.soldQuantity || 0));
-      storageService.setData(STORAGE_KEYS.INVENTORY, currentInv);
     }
   };
 
-  const releaseStockForItem = (productId, qty) => {
-    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-    const prod = currentProducts.find(p => p.id === productId);
-    if (prod) {
-      prod.lockedQuantity = Math.max(0, (prod.lockedQuantity || 0) - Number(qty));
-      prod.availableQuantity = Math.max(0, prod.totalStock - prod.lockedQuantity - (prod.soldQuantity || 0));
-      storageService.setData(STORAGE_KEYS.PRODUCTS, currentProducts);
-    }
+  // totalStock = stock on hand (sold units already removed); available = total - locked.
+  const lockStockForItem = (productId, qty, lotPref) =>
+    applyOrderStockMovement(productId, qty, lotPref, lockLotStock, (prod, amount) => {
+      const take = Math.min(Number(prod.availableQuantity) || 0, amount);
+      prod.lockedQuantity = (Number(prod.lockedQuantity) || 0) + take;
+      prod.availableQuantity = Math.max(0, (Number(prod.availableQuantity) || 0) - take);
+    });
 
-    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
-    const inv = currentInv.find(i => i.productId === productId);
-    if (inv) {
-      inv.lockedQuantity = Math.max(0, (inv.lockedQuantity || 0) - Number(qty));
-      inv.availableQuantity = Math.max(0, inv.totalStock - inv.lockedQuantity - (inv.soldQuantity || 0));
-      storageService.setData(STORAGE_KEYS.INVENTORY, currentInv);
-    }
-  };
+  const releaseStockForItem = (productId, qty, lotPref) =>
+    applyOrderStockMovement(productId, qty, lotPref, releaseLotStock, (prod, amount) => {
+      const give = Math.min(Number(prod.lockedQuantity) || 0, amount);
+      prod.lockedQuantity = (Number(prod.lockedQuantity) || 0) - give;
+      prod.availableQuantity = (Number(prod.availableQuantity) || 0) + give;
+    });
 
-  const permanentlyReduceStock = (productId, qty) => {
-    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-    const prod = currentProducts.find(p => p.id === productId);
-    if (prod) {
-      prod.lockedQuantity = Math.max(0, (prod.lockedQuantity || 0) - Number(qty));
-      prod.soldQuantity = (prod.soldQuantity || 0) + Number(qty);
-      prod.totalStock = Math.max(0, (prod.totalStock || 0) - Number(qty));
-      prod.availableQuantity = Math.max(0, prod.totalStock - prod.lockedQuantity);
-      storageService.setData(STORAGE_KEYS.PRODUCTS, currentProducts);
-    }
-
-    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
-    const inv = currentInv.find(i => i.productId === productId);
-    if (inv) {
-      inv.lockedQuantity = Math.max(0, (inv.lockedQuantity || 0) - Number(qty));
-      inv.soldQuantity = (inv.soldQuantity || 0) + Number(qty);
-      inv.totalStock = Math.max(0, (inv.totalStock || 0) - Number(qty));
-      inv.availableQuantity = Math.max(0, inv.totalStock - inv.lockedQuantity);
-      inv.stockStatus = inv.totalStock === 0 ? 'Out of Stock' : 'In Stock';
-      storageService.setData(STORAGE_KEYS.INVENTORY, currentInv);
-    }
-  };
+  const permanentlyReduceStock = (productId, qty, lotPref) =>
+    applyOrderStockMovement(productId, qty, lotPref, consumeLotStock, (prod, amount) => {
+      const used = Math.min(Number(prod.lockedQuantity) || 0, amount);
+      prod.lockedQuantity = (Number(prod.lockedQuantity) || 0) - used;
+      prod.soldQuantity = (Number(prod.soldQuantity) || 0) + used;
+      prod.totalStock = Math.max(0, (Number(prod.totalStock) || 0) - used);
+      prod.totalQuantity = prod.totalStock;
+    });
 
   // F05 Decision 03 (D07 / C05): How supplier confirms to lock stock for FPO or corrects quantity
   const confirmSupplierStockLock = (invId, { isFullQuantityHeld, confirmedQuantity, confirmationChannel = 'SMS Reply Confirm', notes = '' }) => {
@@ -1266,11 +1326,10 @@ export const AppProvider = ({ children }) => {
 
     if (prod) {
       storageService.updateRecord(STORAGE_KEYS.PRODUCTS, prod.id, {
-        totalStock: newTotal,
-        availableQuantity: newAvail,
         supplierLockStatus: updatedInv.supplierLockStatus,
         lastSupplierConfirmedAt: updatedInv.lastSupplierConfirmedAt
       });
+      syncProductStockFromLots(prod.id);
     }
 
     logCommunication({
@@ -1300,18 +1359,30 @@ export const AppProvider = ({ children }) => {
     const prod = currentProducts.find(p => p.id === inv.productId);
     const currAvail = Number(inv.availableQuantity) || 0;
     const currLocked = Number(inv.lockedQuantity) || 0;
-    const isCurrentlyLocked = currLocked > 0 || inv.isLocked;
+    // Manual hold (this toggle) is tracked separately from stock locked by open orders,
+    // so unlocking never releases quantities reserved for buyers.
+    const isCurrentlyLocked = Boolean(inv.isLocked);
+    const manualHeld = isCurrentlyLocked
+      ? Math.min(currLocked, Number(inv.manualLockedQuantity ?? currLocked) || 0)
+      : 0;
+
+    if (!isCurrentlyLocked && currAvail <= 0) {
+      showToast(`No available ${inv.productName} stock to lock in this lot.`, 'warning');
+      return;
+    }
 
     let newAvail = currAvail;
     let newLocked = currLocked;
+    let newManual = 0;
     let newStatusText = '';
 
     if (isCurrentlyLocked) {
-      newAvail = currAvail + currLocked;
-      newLocked = 0;
+      newAvail = currAvail + manualHeld;
+      newLocked = currLocked - manualHeld;
       newStatusText = 'Unlocked / Available';
     } else {
-      newLocked = currAvail;
+      newManual = currAvail;
+      newLocked = currLocked + currAvail;
       newAvail = 0;
       newStatusText = inv.scenario === 'Scenario A' ? 'Confirmed & Locked' : 'Warehouse Locked';
     }
@@ -1320,27 +1391,25 @@ export const AppProvider = ({ children }) => {
       ...inv,
       availableQuantity: newAvail,
       lockedQuantity: newLocked,
+      manualLockedQuantity: newManual,
       isLocked: !isCurrentlyLocked,
       supplierLockStatus: newStatusText,
-      stockStatus: newAvail === 0 ? (newLocked > 0 ? 'Stock Locked' : 'Out of Stock') : 'In Stock',
       lastUpdated: new Date().toISOString().split('T')[0]
     };
+    updatedInv.stockStatus = lotStockStatus(updatedInv);
 
     storageService.updateRecord(STORAGE_KEYS.INVENTORY, invId, updatedInv);
 
     if (prod) {
-      storageService.updateRecord(STORAGE_KEYS.PRODUCTS, prod.id, {
-        availableQuantity: newAvail,
-        lockedQuantity: newLocked,
-        supplierLockStatus: newStatusText
-      });
+      storageService.updateRecord(STORAGE_KEYS.PRODUCTS, prod.id, { supplierLockStatus: newStatusText });
+      syncProductStockFromLots(prod.id);
     }
 
     reloadAll();
     showToast(
       isCurrentlyLocked
-        ? `Unlocked ${newAvail} ${inv.unit} of ${inv.productName} for sale.`
-        : `Locked ${newLocked} ${inv.unit} of ${inv.productName}.`
+        ? `Unlocked ${manualHeld} ${inv.unit} of ${inv.productName} for sale.`
+        : `Locked ${newManual} ${inv.unit} of ${inv.productName}. Buyer Portal shows it as Out of Stock.`
     );
   };
 
@@ -1356,9 +1425,9 @@ export const AppProvider = ({ children }) => {
     const nextLocked = !order.stockLocked;
     (order.items || []).forEach(item => {
       if (nextLocked) {
-        lockStockForItem(item.productId, item.quantity);
+        lockStockForItem(item.productId, item.quantity, { scenario: item.scenario, listingId: item.listingId });
       } else {
-        releaseStockForItem(item.productId, item.quantity);
+        releaseStockForItem(item.productId, item.quantity, { scenario: item.scenario, listingId: item.listingId });
       }
     });
 
@@ -1394,7 +1463,7 @@ export const AppProvider = ({ children }) => {
     // Ensure stock is locked upon order confirmation
     if (!order.stockLocked && !order.stockReduced) {
       (order.items || []).forEach(item => {
-        lockStockForItem(item.productId, item.quantity);
+        lockStockForItem(item.productId, item.quantity, { scenario: item.scenario, listingId: item.listingId });
       });
     }
 
@@ -1594,7 +1663,7 @@ export const AppProvider = ({ children }) => {
     // Release locked stock (D12)
     if (order.stockLocked && !order.stockReduced) {
       order.items?.forEach(item => {
-        releaseStockForItem(item.productId, item.quantity);
+        releaseStockForItem(item.productId, item.quantity, { scenario: item.scenario, listingId: item.listingId });
       });
     }
 
@@ -1659,7 +1728,7 @@ export const AppProvider = ({ children }) => {
     // Stock reduction at DC creation (Slide 20, C14 rule)
     if (!order.stockReduced) {
       order.items?.forEach(item => {
-        permanentlyReduceStock(item.productId, item.quantity);
+        permanentlyReduceStock(item.productId, item.quantity, { scenario: item.scenario, listingId: item.listingId });
       });
     }
 
@@ -2089,72 +2158,94 @@ export const AppProvider = ({ children }) => {
 
     const addQty = Math.max(1, Number(restockQuantity) || Number(targetReq.requestedQuantity) || 50);
 
-    // 1. Restock Product in Marketplace Catalogue
-    const currentProducts = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
-    let updatedProduct = null;
-    const updatedProducts = currentProducts.map(p => {
-      if (p.id !== targetReq.productId) return p;
-      const newAvail = (Number(p.availableQuantity) || 0) + addQty;
-      const newTotal = (Number(p.totalStock) || 0) + addQty;
-      updatedProduct = {
-        ...p,
-        availableQuantity: newAvail,
-        totalStock: newTotal,
-        totalQuantity: newTotal,
-        status: 'Published'
-      };
-      return updatedProduct;
-    });
-    storageService.setData(STORAGE_KEYS.PRODUCTS, updatedProducts);
+    // 1. Restock the FPO warehouse lot (Scenario B) — created if the product had none —
+    //    then re-derive the catalogue product so the Buyer Portal shows it In Stock.
+    const catalogueProduct = (storageService.getData(STORAGE_KEYS.PRODUCTS) || []).find(p => p.id === targetReq.productId);
+    if (!catalogueProduct) {
+      showToast(`"${targetReq.productName}" is no longer in the Product Catalogue.`, 'error');
+      return null;
+    }
+    const { inventory: restockedInv } = restockWarehouseLot(
+      storageService.getData(STORAGE_KEYS.INVENTORY) || [],
+      catalogueProduct,
+      addQty,
+      { fpoWarehouse: fpo?.address, notes: notes || `Restock for buyer request ${requestId}` }
+    );
+    storageService.setData(STORAGE_KEYS.INVENTORY, restockedInv);
+    storageService.updateRecord(STORAGE_KEYS.PRODUCTS, catalogueProduct.id, { status: 'Published' });
+    const updatedProduct = syncProductStockFromLots(catalogueProduct.id);
 
-    // 2. Restock matching Inventory Batch
-    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
-    const updatedInv = currentInv.map(inv => {
-      if (inv.productId !== targetReq.productId) return inv;
-      const newAvail = (Number(inv.availableQuantity) || 0) + addQty;
-      const newTotal = (Number(inv.totalStock) || 0) + addQty;
-      return {
-        ...inv,
-        availableQuantity: newAvail,
-        totalStock: newTotal,
-        stockStatus: 'In Stock',
-        supplierStockLockStatus: 'Confirmed Locked (F05)',
-        stockLockConfirmedAt: new Date().toISOString()
-      };
-    });
-    storageService.setData(STORAGE_KEYS.INVENTORY, updatedInv);
-
-    // 3. Mark Request(s) for this product as Restocked & Notified
-    const now = new Date().toISOString();
-    const updatedReqs = reqList.map(r => {
-      if (r.id === requestId) {
-        return {
-          ...r,
-          status: 'Restocked & Notified',
-          restockedQuantity: addQty,
-          fulfilledAt: now,
-          agentNotes: notes
-        };
-      }
-      return r;
-    });
-    storageService.setData(STORAGE_KEYS.STOCK_REQUESTS, updatedReqs);
-
-    logCommunication({
-      channel: targetReq.preferredChannel || 'WhatsApp Web',
-      recipientRole: 'Buyer',
-      recipientName: targetReq.buyerBusinessName || targetReq.buyerName,
-      recipientPhone: targetReq.buyerPhone,
-      message: `Back in Stock! "${targetReq.productName}" restocked with +${addQty} ${targetReq.unit}. Click to order now!`,
-      flowTag: 'C12 Restock Alert',
-      entityId: requestId,
-      route: '/agent/inventory?tab=requests',
-      buyerRoute: `/buyer/product/${targetReq.productId}`
-    });
+    // 2. Mark this request — and every other buyer waiting on the product — notified.
+    const notified = notifyWaitingBuyers(targetReq.productId, addQty, notes, requestId);
 
     reloadAll();
-    showToast(`Added +${addQty} ${targetReq.unit} to "${targetReq.productName}" & marked request notified!`);
-    return { request: updatedReqs.find(r => r.id === requestId), product: updatedProduct };
+    const others = notified.length - 1;
+    showToast(`Added +${addQty} ${targetReq.unit} to "${targetReq.productName}" & notified ${others > 0 ? `${others + 1} waiting buyers` : 'the buyer'}.`);
+    return { request: notified.find(r => r.id === requestId), product: updatedProduct };
+  };
+
+  // C12: When stock returns, every open "Notify Me" ask for the product is marked
+  // "Restocked & Notified" and the buyer gets an in-app Back-in-Stock alert.
+  // `primaryRequestId` is always included (even if it was already notified before).
+  const notifyWaitingBuyers = (productId, addQty, notes = '', primaryRequestId = null) => {
+    const reqList = storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || [];
+    const now = new Date().toISOString();
+    const notified = [];
+    const updatedReqs = reqList.map(r => {
+      const isOpen = r.status === 'Pending' || r.status === 'ETA Shared';
+      if (r.productId !== productId || (!isOpen && r.id !== primaryRequestId)) return r;
+      const next = { ...r, status: 'Restocked & Notified', restockedQuantity: addQty, fulfilledAt: now, agentNotes: notes };
+      notified.push(next);
+      return next;
+    });
+    if (notified.length === 0) return notified;
+    storageService.setData(STORAGE_KEYS.STOCK_REQUESTS, updatedReqs);
+    notified.forEach(r => {
+      logCommunication({
+        channel: r.preferredChannel || 'WhatsApp Web',
+        recipientRole: 'Buyer',
+        recipientName: r.buyerBusinessName || r.buyerName,
+        recipientPhone: r.buyerPhone,
+        message: `Back in Stock! "${r.productName}" restocked with +${addQty} ${r.unit}. Click to order now!`,
+        flowTag: 'C12 Restock Alert',
+        entityId: r.id,
+        route: '/agent/inventory?tab=requests',
+        buyerRoute: `/buyer/product/${r.productId}`
+      });
+    });
+    return notified;
+  };
+
+  // F19: Restock a specific FPO warehouse (Scenario B) lot directly from the Inventory Matrix.
+  const restockInventoryLot = (invId, { quantity, notes = '' }) => {
+    const currentInv = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const lot = currentInv.find(i => i.id === invId);
+    const addQty = Math.max(0, Number(quantity) || 0);
+    if (!lot || addQty <= 0) {
+      showToast('Enter a restock quantity greater than zero.', 'error');
+      return null;
+    }
+    const now = new Date().toISOString();
+    const updatedLot = {
+      ...lot,
+      availableQuantity: (Number(lot.availableQuantity) || 0) + addQty,
+      totalStock: (Number(lot.totalStock) || 0) + addQty,
+      acceptedQuantity: (Number(lot.acceptedQuantity) || 0) + addQty,
+      restockHistory: [{ quantity: addQty, notes, time: now }, ...(lot.restockHistory || [])],
+      lastUpdated: now.split('T')[0]
+    };
+    updatedLot.stockStatus = lotStockStatus(updatedLot);
+    storageService.updateRecord(STORAGE_KEYS.INVENTORY, invId, updatedLot);
+    const product = syncProductStockFromLots(lot.productId);
+    const notified = notifyWaitingBuyers(lot.productId, addQty, notes);
+
+    reloadAll();
+    showToast(
+      notified.length > 0
+        ? `Restocked +${addQty} ${lot.unit} of ${lot.productName}. ${notified.length} waiting buyer(s) notified.`
+        : `Restocked +${addQty} ${lot.unit} of ${lot.productName}. Live in Buyer Portal.`
+    );
+    return { lot: updatedLot, product, notified };
   };
 
   const updateStockRequestStatus = (requestId, { status, etaDate = '', notes = '' }) => {
@@ -2426,6 +2517,8 @@ export const AppProvider = ({ children }) => {
         markAgentNotificationsRead,
         stockRequests,
         fulfillStockRequestAndRestock,
+        restockInventoryLot,
+        updateLotSellingPrice,
         updateStockRequestStatus,
         wholesaleRfqs,
         approveWholesaleRfq,

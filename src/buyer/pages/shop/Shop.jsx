@@ -15,6 +15,7 @@ import { ProductCard } from '../../components/products/ProductCard';
 import { EcommerceTicker } from '../../components/common/EcommerceTicker';
 import { QuickViewModal } from '../../components/products/QuickViewModal';
 import { computeProducePricing } from '../../../shared/utils/produceImageResolver';
+import { isBuyerListable } from '../../../shared/utils/inventoryStock';
 
 export const Shop = () => {
   const [searchParams] = useSearchParams();
@@ -37,8 +38,9 @@ export const Shop = () => {
 
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
-      // Rule A-P3: Scenario A items with zero quantity MUST NOT be displayed!
-      if (p.scenario === 'Scenario A' && p.availableQuantity === 0) {
+      // Rule A-P3: Scenario A items with zero quantity are hidden.
+      // Rule B-P3: Scenario B (FPO warehouse) items always stay listed (Out of Stock + Notify Me).
+      if (!isBuyerListable(p)) {
         return false;
       }
 

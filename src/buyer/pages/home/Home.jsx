@@ -25,6 +25,7 @@ import { EcommerceHeroSlideshow } from '../../components/common/EcommerceHeroSli
 import { EcommerceTicker } from '../../components/common/EcommerceTicker';
 import { QuickViewModal } from '../../components/products/QuickViewModal';
 import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
+import { isBuyerListable } from '../../../shared/utils/inventoryStock';
 
 export const Home = () => {
   const navigate = useNavigate();
@@ -57,14 +58,17 @@ export const Home = () => {
   }, []);
 
   // Filtered product collections
-  const palmyraProducts = products.filter(
+  // Scenario A items with zero stock are hidden; Scenario B items always stay listed.
+  const listedProducts = products.filter(isBuyerListable);
+  const palmyraProducts = listedProducts.filter(
     p => p.category === 'Palmyra Products' || p.category === 'Natural Sweeteners' || p.category === 'Palm Products'
   );
 
-  const giProducts = products.filter(p => p.giTag);
+  const giProducts = listedProducts.filter(p => p.giTag);
 
-  // Spotlight Deal Item (Udangudi Karupatti or first product)
-  const flashDealItem = products.find(p => p.name?.toLowerCase().includes('karupatti') || p.name?.toLowerCase().includes('jaggery')) || products[0];
+  // Spotlight Deal Item: only an in-stock product can be claimed (karupatti / jaggery first).
+  const dealCandidates = listedProducts.filter(p => Number(p.availableQuantity) > 0);
+  const flashDealItem = dealCandidates.find(p => p.name?.toLowerCase().includes('karupatti') || p.name?.toLowerCase().includes('jaggery')) || dealCandidates[0];
   const dealPricing = flashDealItem ? computeProducePricing(flashDealItem) : null;
   const dealImage = flashDealItem ? resolveProduceImage(flashDealItem) : '';
 
@@ -145,7 +149,7 @@ export const Home = () => {
                 {/* Action Buttons */}
                 <div className="flex flex-wrap items-center gap-3 pt-3">
                   <button
-                    onClick={() => addToCart({ ...flashDealItem, availableQuantity: 100, price: dealPricing.price }, 1)}
+                    onClick={() => addToCart({ ...flashDealItem, price: dealPricing.price, salesPrice: dealPricing.price }, 1)}
                     className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm rounded-xl shadow-lg transition flex items-center space-x-2"
                   >
                     <span>Claim Deal & Add to Cart</span>

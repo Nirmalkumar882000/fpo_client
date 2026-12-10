@@ -27,7 +27,7 @@ export const ProductCard = ({ product, onQuickView }) => {
   const isWishlisted = wishlist.some(w => w.id === product.id);
   const isWholesale = isWholesaleClient(activeClient);
   const myPendingNotify = stockRequests.find(
-    r => r.productId === product.id && r.status !== 'Closed' && (r.clientId === activeClient?.id || !activeClient?.id)
+    r => r.productId === product.id && r.status !== 'Closed' && r.status !== 'Restocked & Notified' && (r.clientId === activeClient?.id || !activeClient?.id)
   );
 
   // Business Rule: Scenario A with zero stock should NOT be rendered in listings (A-P3 / Decision D09)

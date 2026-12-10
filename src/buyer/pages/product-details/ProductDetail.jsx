@@ -19,6 +19,7 @@ import { useCart } from '../../context/CartContext';
 import { resolveProduceImage, computeProducePricing } from '../../../shared/utils/produceImageResolver';
 import { getWholesaleTierPricing, isWholesaleClient, WHOLESALE_SLABS } from '../../../shared/utils/wholesaleEngine';
 import { NotifyMeModal } from '../../components/products/NotifyMeModal';
+import { isBuyerListable } from '../../../shared/utils/inventoryStock';
 import { Star, Flame, Sparkles, BellRing, Layers } from 'lucide-react';
 
 export const ProductDetail = () => {
@@ -27,7 +28,11 @@ export const ProductDetail = () => {
   const { products, wishlist, toggleWishlist, activeClient, stockRequests = [] } = useBuyer();
   const { addToCart, cartItems = [], showToast } = useCart();
 
-  const product = products.find(p => p.id === id);
+  // Exact card first; a bare catalogue id (e.g. from a Back-in-Stock alert) opens the
+  // product's live card — Scenario B warehouse batch first, then a supplier card.
+  const product = products.find(p => p.id === id)
+    || products.find(p => p.catalogueId === id && isBuyerListable(p) && p.scenario === 'Scenario B')
+    || products.find(p => p.catalogueId === id && isBuyerListable(p));
 
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -62,7 +67,7 @@ export const ProductDetail = () => {
   const isWholesale = isWholesaleClient(activeClient);
   const tierPricing = getWholesaleTierPricing(product, quantity, activeClient);
   const myPendingNotify = stockRequests.find(
-    r => r.productId === product.id && r.status !== 'Closed' && (r.clientId === activeClient?.id || !activeClient?.id)
+    r => r.productId === product.id && r.status !== 'Closed' && r.status !== 'Restocked & Notified' && (r.clientId === activeClient?.id || !activeClient?.id)
   );
 
   const handleAddToCart = () => {

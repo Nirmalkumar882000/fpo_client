@@ -22,6 +22,7 @@ export const CreateOffer = () => {
     variety: '',
     quantity: '',
     agreedPrice: '',
+    batchSalesPrice: '', // Scenario B only: selling price for this warehouse batch
     harvestDate: '',
     expectedQuality: ''
   });
@@ -55,7 +56,11 @@ export const CreateOffer = () => {
   const quantity = Number(formData.quantity) || 0;
   const agreedPrice = Number(formData.agreedPrice) || 0;
   const isScenarioA = formData.scenario === 'Scenario A';
-  const marginPerUnit = sellingPrice - agreedPrice;
+  // Scenario B (FPO-owned stock) can sell each batch at its own price; blank = catalogue price.
+  const batchSellingPrice = !isScenarioA && Number(formData.batchSalesPrice) > 0
+    ? Number(formData.batchSalesPrice)
+    : sellingPrice;
+  const marginPerUnit = (isScenarioA ? sellingPrice : batchSellingPrice) - agreedPrice;
   const priceError = selectedProduct && agreedPrice > 0 && isScenarioA && agreedPrice >= sellingPrice
     ? `For Scenario A the agreed price must be below the catalogue Selling Price (₹${sellingPrice}/${unit}).`
     : '';
@@ -103,6 +108,7 @@ export const CreateOffer = () => {
         supplierExpectedPrice: agreedPrice,
         negotiatedPrice: agreedPrice,
         agreedPrice,
+        batchSalesPrice: isScenarioA ? undefined : batchSellingPrice,
         giEligible: Boolean(selectedSupplier.giEligibility)
       });
     } catch (err) {
@@ -302,7 +308,9 @@ export const CreateOffer = () => {
                   <span className="font-mono text-slate-700">{Number(selectedProduct.availableQuantity || 0).toLocaleString('en-IN')} {unit}</span>
                 </div>
                 <p className="col-span-2 sm:col-span-4 text-[10px] text-slate-500">
-                  Prices come from the Product Catalogue and can only be changed there.
+                  {isScenarioA
+                    ? 'Prices come from the Product Catalogue and can only be changed there.'
+                    : 'Scenario B: you can set a separate selling price for this warehouse batch below.'}
                 </p>
               </div>
             )}
@@ -352,6 +360,33 @@ export const CreateOffer = () => {
                 </span>
               )}
             </div>
+
+            {!isScenarioA && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Batch Selling Price (₹ per {unit}) <span className="font-normal text-slate-400">(Scenario B)</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min={1}
+                    value={formData.batchSalesPrice}
+                    onChange={(e) => set({ batchSalesPrice: e.target.value })}
+                    className={`${inputCls} pr-16 font-mono font-semibold`}
+                    placeholder={sellingPrice ? String(sellingPrice) : '0'}
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#0f766e]">
+                    / {unit}
+                  </span>
+                </div>
+                <span className={`text-[10px] mt-1 block font-mono ${agreedPrice > 0 && batchSellingPrice <= agreedPrice ? 'text-amber-700 font-semibold' : 'text-slate-400'}`}>
+                  {formData.batchSalesPrice
+                    ? `Buyer Portal shows this batch as a separate card at ₹${batchSellingPrice}/${unit}.`
+                    : `Blank = catalogue Selling Price ₹${sellingPrice}/${unit}.`}
+                  {agreedPrice > 0 && batchSellingPrice <= agreedPrice && ' Selling price is not above the purchase price.'}
+                </span>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Harvest / Production Date <span className="font-normal text-slate-400">(Optional)</span></label>

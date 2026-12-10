@@ -105,16 +105,16 @@ export const Payment = () => {
   };
 
   // Agent UPI QR Submit (Courier Delivery / Scenario B, Flow F22 & Decision D26)
-  // Screenshot + UTR are mandatory; the agent verifies them, then the Tax Invoice is generated.
+  // Screenshot OR UTR is required (both allowed); the agent verifies, then the Tax Invoice is generated.
   const handleAgentUpiSubmit = ({ paymentProofUrl, utrNumber }) => {
     const newOrder = createOrder({
       ...draft,
       paymentMode: 'FPO Agent UPI QR',
       gatewayFee: 0,
       grandTotal: draft.grandTotal,
-      transactionId: utrNumber,
-      utrNumber,
-      paymentProofUrl,
+      transactionId: utrNumber || '',
+      utrNumber: utrNumber || '',
+      paymentProofUrl: paymentProofUrl || null,
       paymentStatus: 'Payment Submitted - To Verify' // Slide 29 / F22 Step 5
     });
 

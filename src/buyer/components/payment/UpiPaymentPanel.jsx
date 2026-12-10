@@ -55,8 +55,9 @@ const compressImage = (file, maxDim = 1200, quality = 0.75) =>
 
 /**
  * FPO Agent UPI QR payment panel.
- * Shows the agent QR + UPI ID for the exact amount, then collects the payment
- * screenshot and the 12-digit UTR number before calling onSubmit.
+ * Shows the agent QR + UPI ID for the exact amount, then collects payment proof:
+ * the success screenshot OR the 12-digit UTR number — at least one is required,
+ * both are welcome.
  */
 export const UpiPaymentPanel = ({
   fpo,
@@ -120,22 +121,26 @@ export const UpiPaymentPanel = ({
     }
   };
 
+  const cleanUtr = utr.replace(/\s/g, '');
+  const hasValidUtr = UTR_PATTERN.test(cleanUtr);
+  const hasProof = Boolean(proofUrl) || hasValidUtr;
+
   const handleSubmit = () => {
-    const cleanUtr = utr.replace(/\s/g, '');
-    if (!proofUrl) {
-      setError('Please upload the payment success screenshot.');
+    if (!proofUrl && !cleanUtr) {
+      setError('Please upload the payment screenshot or enter the 12-digit UTR — at least one is required.');
       return;
     }
-    if (!UTR_PATTERN.test(cleanUtr)) {
-      setError('Please enter the 12-digit UTR / UPI Reference number shown in your UPI app.');
+    // A partly typed UTR is a mistake even when a screenshot is attached.
+    if (cleanUtr && !hasValidUtr) {
+      setError('The UTR / UPI Reference number must be exactly 12 digits. Clear it to submit with the screenshot only.');
       return;
     }
-    if (usedUtrs.includes(cleanUtr)) {
+    if (cleanUtr && usedUtrs.includes(cleanUtr)) {
       setError('This UTR number has already been used for another order. Please check and enter the correct UTR.');
       return;
     }
     setError('');
-    onSubmit({ paymentProofUrl: proofUrl, utrNumber: cleanUtr });
+    onSubmit({ paymentProofUrl: proofUrl || '', utrNumber: cleanUtr });
   };
 
   return (
@@ -188,8 +193,19 @@ export const UpiPaymentPanel = ({
         <div>
           <h3 className="font-bold text-slate-900 text-sm">Step B: Upload Payment Proof</h3>
           <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-            The FPO agent checks your screenshot and UTR against the bank statement. Your Tax Invoice is generated as soon as the payment is verified.
+            The FPO agent checks your proof against the bank statement. Your Tax Invoice is generated as soon as the payment is verified.
           </p>
+        </div>
+
+        <div className={`p-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
+          hasProof ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900'
+        }`}>
+          {hasProof ? <Check size={14} className="shrink-0" /> : <AlertTriangle size={14} className="shrink-0" />}
+          <span>
+            {hasProof
+              ? `Proof ready: ${[proofUrl && 'Screenshot', hasValidUtr && 'UTR'].filter(Boolean).join(' + ')}. You can submit now.`
+              : 'Give at least one: upload the screenshot OR enter the 12-digit UTR. Both together speed up verification.'}
+          </span>
         </div>
 
         {error && (
@@ -219,16 +235,17 @@ export const UpiPaymentPanel = ({
           <label className="flex flex-col items-center justify-center gap-1.5 p-5 border-2 border-dashed border-slate-300 rounded-2xl cursor-pointer hover:border-emerald-500 hover:bg-emerald-50/40 transition text-xs text-slate-600">
             <Upload size={20} className="text-emerald-700" />
             <span className="font-bold text-slate-800">
-              {processing ? 'Processing screenshot…' : 'Upload Payment Screenshot *'}
+              {processing ? 'Processing screenshot…' : 'Upload Payment Screenshot'}
             </span>
-            <span className="text-[10px] text-slate-400">PNG / JPG, up to 8 MB</span>
+            <span className="text-[10px] text-slate-400">PNG / JPG, up to 8 MB • Optional if you enter the UTR</span>
             <input type="file" accept="image/*" onChange={handleFile} className="hidden" disabled={processing} />
           </label>
         )}
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            UTR / UPI Reference Number *
+            UTR / UPI Reference Number{' '}
+            <span className="font-normal text-slate-400">(Optional if screenshot uploaded)</span>
           </label>
           <input
             type="text"
@@ -257,8 +274,9 @@ export const UpiPaymentPanel = ({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={processing}
-            className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center space-x-2"
+            disabled={processing || !hasProof}
+            title={hasProof ? '' : 'Upload the screenshot or enter the 12-digit UTR first'}
+            className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center space-x-2"
           >
             <FileCheck size={16} />
             <span>{submitLabel}</span>
