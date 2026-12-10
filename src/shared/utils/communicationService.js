@@ -208,15 +208,20 @@ export const buildComplaintNoticeMessage = ({
 };
 
 // F14 / F24 Payment Advice SMS to Supplier
-export const buildPaymentAdviceMessage = ({ entry, supplier, fpoName = 'Velaan Bay FPO' }) => {
+// `payment` (optional) is a single payout; without it the advice covers what was paid so far.
+export const buildPaymentAdviceMessage = ({ entry, supplier, payment = null, fpoName = 'Velaan Bay FPO' }) => {
+  const paidNow = Number(payment?.amount ?? entry.debitAmount ?? entry.creditAmount ?? 0);
+  const balance = Number(entry.balance ?? 0);
   return [
     `[${fpoName} - SUPPLIER PAYMENT ADVICE (F14/F24)]`,
     `Dear ${entry.supplierName || supplier?.name || 'Supplier'},`,
-    `Settlement payment of Rs.${Number(entry.creditAmount || 0).toLocaleString()} has been DISBURSED.`,
-    `Ref / UTR: ${entry.paymentRef || entry.id}`,
-    `Details: ${entry.description}`,
+    `Rs.${paidNow.toLocaleString('en-IN')} has been paid to you${payment?.mode ? ` via ${payment.mode}` : ''}${payment?.paidOn ? ` on ${payment.paidOn}` : ''}.`,
+    `Ref / UTR: ${payment?.reference || entry.paymentRef || 'Cash'}`,
+    entry.orderId ? `Order: ${entry.orderId}` : null,
+    `Details: ${entry.description || entry.productName || ''}`,
+    `Total payable Rs.${Number(entry.creditAmount || 0).toLocaleString('en-IN')} • ${balance > 0 ? `Balance due Rs.${balance.toLocaleString('en-IN')}` : 'Fully settled'}.`,
     `Thank you for partnering with ${fpoName}.`
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 };
 
 // C12 Buyer Out-of-Stock Request -> Restock / ETA Notification to Buyer

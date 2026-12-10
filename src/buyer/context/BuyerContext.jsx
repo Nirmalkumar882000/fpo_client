@@ -196,6 +196,7 @@ export const BuyerProvider = ({ children }) => {
         name: pName,
         sellerName: sName,
         supplierName: sName,
+        supplierId: item.supplierId || prod.supplierId || '',
         quantity: qty,
         unit: item.unit || prod.unit || 'KG',
         unitPrice: unitPrice,

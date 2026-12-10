@@ -15,6 +15,14 @@ import {
   catalogueIdOf
 } from '../../shared/utils/inventoryStock';
 import {
+  buildScenarioAPayables,
+  withPayoutStatus,
+  canPaySupplier,
+  isBuyerPaymentComplete,
+  getSupplierDispatch,
+  SUPPLIER_DISPATCH_STEPS
+} from '../../shared/utils/supplierPayables';
+import {
   buildOfferAgreedMessage,
   buildOfferRejectedMessage,
   buildQcNotificationMessage,
@@ -880,6 +888,7 @@ export const AppProvider = ({ children }) => {
           supplierId: offer.supplierId,
           supplierName: offer.supplierName,
           scenario: 'Scenario B',
+          inventoryId: invRecord.id,
           productId: invRecord.productId,
           productName: invRecord.productName,
           quantity: Number(goodQuantity),
@@ -1753,6 +1762,7 @@ export const AppProvider = ({ children }) => {
     storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
       orderStatus: ORDER_FULFILLED_STATUS,
       status: 'Dispatched',
+      deliveryMethod: newDC.deliveryMethod,
       deliveryChallanId: dcId,
       invoiceId: invId,
       stockReduced: true,
@@ -1781,9 +1791,25 @@ export const AppProvider = ({ children }) => {
       note: 'Goods safely handed over to buyer. Proof of delivery logged.'
     });
 
+    // Every Scenario A supplier leg is complete once the order is delivered.
+    const deliveredAt = new Date().toISOString();
+    const supplierDispatch = { ...(order.supplierDispatch || {}) };
+    buildScenarioAPayables(order, suppliers).forEach(p => {
+      const leg = getSupplierDispatch(order, p.supplierKey);
+      if (leg.status !== 'Delivered to Buyer') {
+        supplierDispatch[p.supplierKey] = {
+          ...leg,
+          status: 'Delivered to Buyer',
+          updatedAt: deliveredAt,
+          history: [...(leg.history || []), { status: 'Delivered to Buyer', time: deliveredAt, note: 'Order marked delivered' }]
+        };
+      }
+    });
+
     storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
       orderStatus: 'Delivered',
-      timeline
+      timeline,
+      supplierDispatch
     });
 
     // Update DC status
@@ -1797,19 +1823,32 @@ export const AppProvider = ({ children }) => {
     const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] };
     const item = order.items[0];
     if (item) {
+      // Scenario A: one payable per supplier, upserted so an early/partial payout made
+      // before delivery is kept (never a second payable for the same order).
+      const deliveredOrder = { ...order, orderStatus: 'Delivered' };
+      const aPayables = buildScenarioAPayables(deliveredOrder, suppliers);
+      aPayables.forEach(p => {
+        const idx = currentLedgers.supplierLedger.findIndex(e => e.id === p.id);
+        const existing = idx >= 0 ? currentLedgers.supplierLedger[idx] : null;
+        const merged = withPayoutStatus({
+          ...(existing || {}),
+          ...p,
+          payments: existing?.payments || [],
+          debitAmount: existing?.debitAmount || 0,
+          deliveredAt
+        });
+        if (idx >= 0) currentLedgers.supplierLedger[idx] = merged;
+        else currentLedgers.supplierLedger.unshift(merged);
+      });
+
       const qty = Number(item.quantity) || 1;
       const sellRate = Number(item.unitPrice || item.price || 0);
       const baseCostRate = Number(item.supplierPrice || item.agreedSupplierPrice || item.purchasePrice || 0);
       const orderTotal = Number(order.grandTotal || sellRate * qty);
       const payable = baseCostRate * qty;
       const comm = Math.max(0, (sellRate - baseCostRate) * qty);
-      const buyerPaidDone =
-        order.paymentStatus === 'Paid' ||
-        order.paymentStatus === 'Verified' ||
-        order.paymentStatus === 'COD';
+      const buyerPaidDone = isBuyerPaymentComplete(deliveredOrder);
       const supObj = suppliers.find(s => s.id === item.supplierId || s.name === item.supplierName);
-      const cycleDays = Number(supObj?.paymentCycleDays ?? 7);
-      const dueDateObj = new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000);
 
       const transportCharges = Number(order.deliveryCharges ?? order.deliveryFee ?? 0);
       const gstAmount = Number(order.gstAmount ?? 0);
@@ -1817,37 +1856,7 @@ export const AppProvider = ({ children }) => {
       const gatewayFee = Number(order.gatewayFee ?? 0);
       const produceSubtotal = Number(order.itemsSubtotal ?? order.subtotal ?? (sellRate * qty));
 
-      if (order.scenario === 'Scenario A') {
-        currentLedgers.supplierLedger.unshift({
-          id: `SL-${Date.now()}`,
-          date: new Date().toISOString().split('T')[0],
-          supplierId: item.supplierId || supObj?.id,
-          supplierName: item.supplierName || supObj?.name,
-          scenario: 'Scenario A',
-          orderId: order.id,
-          productName: item.productName,
-          quantity: qty,
-          unit: item.unit,
-          baseCostPrice: baseCostRate,
-          sellingPrice: sellRate,
-          produceSubtotal,
-          transportCharges,
-          gstRate,
-          gstAmount,
-          gatewayFee,
-          buyerPaymentStatus: order.paymentStatus || 'Paid',
-          buyerPaymentCompleted: buyerPaidDone,
-          orderTotal: orderTotal,
-          commissionObtained: comm,
-          description: `Delivered ${qty} ${item.unit} ${item.productName} to ${order.buyer?.name || order.buyerName}`,
-          creditAmount: payable,
-          debitAmount: 0,
-          balance: payable,
-          agreedPaymentCycle: supObj?.agreedPaymentCycle || 'Immediate on Buyer Settlement',
-          paymentDueDate: dueDateObj.toISOString().split('T')[0],
-          status: buyerPaidDone ? 'Payable (Buyer Payment Complete)' : 'Awaiting Buyer Settlement'
-        });
-
+      if (aPayables.length > 0) {
         currentLedgers.fpoCommissionLedger.unshift({
           id: `FCL-${Date.now()}`,
           date: new Date().toISOString().split('T')[0],
@@ -1859,8 +1868,8 @@ export const AppProvider = ({ children }) => {
           gstAmount,
           gatewayFee,
           salesAmount: orderTotal,
-          supplierPayable: payable,
-          commissionEarned: comm,
+          supplierPayable: aPayables.reduce((acc, p) => acc + p.creditAmount, 0),
+          commissionEarned: aPayables.reduce((acc, p) => acc + p.commissionObtained, 0),
           buyerPaymentStatus: order.paymentStatus || 'Paid',
           status: buyerPaidDone ? 'Realized' : 'Pending Buyer Payment'
         });
@@ -2248,6 +2257,155 @@ export const AppProvider = ({ children }) => {
     return { lot: updatedLot, product, notified };
   };
 
+  // F14 / F24: Record a payout to a supplier against a payable (full or partial).
+  // `entry` is a payable row as shown on screen (it may not be saved yet — e.g. a
+  // Scenario A order that is paid but not delivered). Returns the updated entry.
+  const recordSupplierPayment = (entry, { amount, mode, reference = '', paidOn, notes = '' }) => {
+    if (!entry) return null;
+    const check = canPaySupplier(entry);
+    if (!check.ok) {
+      showToast(check.reason, 'error');
+      return null;
+    }
+    const payAmount = Math.round((Number(amount) || 0) * 100) / 100;
+    const balance = Number(entry.balance) || 0;
+    if (!(payAmount > 0)) {
+      showToast('Enter the amount paid to the supplier.', 'error');
+      return null;
+    }
+    if (payAmount > balance) {
+      showToast(`Amount ₹${payAmount} is more than the balance due ₹${balance}.`, 'error');
+      return null;
+    }
+    const ref = String(reference || '').trim();
+    if (mode !== 'Cash' && !ref) {
+      showToast(`Enter the ${mode === 'Cheque' ? 'cheque number' : 'UTR / transaction reference'} for this payment.`, 'error');
+      return null;
+    }
+
+    const now = new Date().toISOString();
+    const payment = {
+      id: `SPAY-${Date.now()}`,
+      amount: payAmount,
+      mode,
+      reference: ref,
+      paidOn: paidOn || now.split('T')[0],
+      notes: String(notes || '').trim(),
+      recordedAt: now,
+      recordedBy: storageService.getData(STORAGE_KEYS.AUTH)?.user?.name || 'FPO Admin'
+    };
+
+    // Strip view-only fields before saving a row that was computed on screen.
+    // eslint-disable-next-line no-unused-vars
+    const { dueMeta, isVirtualOrderRow, isVirtualInvRow, ...base } = entry;
+    const currentLedgers = storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] };
+    const list = currentLedgers.supplierLedger || [];
+    const idx = list.findIndex(e => e.id === entry.id);
+    const stored = idx >= 0 ? list[idx] : { ...base, payments: [], debitAmount: 0 };
+    const updated = withPayoutStatus({
+      ...stored,
+      buyerPaymentCompleted: entry.buyerPaymentCompleted ?? stored.buyerPaymentCompleted,
+      payments: [...(stored.payments || []), payment],
+      paymentRef: ref || stored.paymentRef,
+      paymentMode: mode,
+      paidAt: now
+    });
+    const nextList = idx >= 0 ? list.map((e, i) => (i === idx ? updated : e)) : [updated, ...list];
+    storageService.setData(STORAGE_KEYS.LEDGERS, { ...currentLedgers, supplierLedger: nextList });
+
+    // Scenario A: note the supplier payout on the order timeline.
+    if (entry.orderId) {
+      const order = (storageService.getData(STORAGE_KEYS.ORDERS) || []).find(o => o.id === entry.orderId);
+      if (order) {
+        storageService.updateRecord(STORAGE_KEYS.ORDERS, order.id, {
+          timeline: [
+            ...(order.timeline || []),
+            {
+              status: updated.balance > 0 ? 'Supplier Partially Paid' : 'Supplier Paid',
+              time: now,
+              note: `₹${payAmount.toLocaleString('en-IN')} paid to ${entry.supplierName} via ${mode}${ref ? ` (Ref ${ref})` : ''}. Balance ₹${updated.balance.toLocaleString('en-IN')}.`
+            }
+          ]
+        });
+      }
+    }
+
+    const sup = suppliers.find(s => s.id === entry.supplierId || s.name === entry.supplierName);
+    logCommunication({
+      channel: 'Supplier Payout',
+      recipientRole: 'Supplier',
+      recipientName: entry.supplierName,
+      recipientPhone: sup?.mobile || '',
+      message: `Paid ₹${payAmount.toLocaleString('en-IN')} to ${entry.supplierName} via ${mode}${ref ? ` (Ref ${ref})` : ''} for ${entry.orderId || entry.productName}. Balance due ₹${updated.balance.toLocaleString('en-IN')}.`,
+      flowTag: entry.scenario === 'Scenario A' ? 'F14 Supplier Settlement' : 'F24 Supplier Payment Cycle',
+      entityId: entry.id,
+      route: '/agent/accounts'
+    });
+
+    reloadAll();
+    showToast(
+      updated.balance > 0
+        ? `Paid ₹${payAmount.toLocaleString('en-IN')} to ${entry.supplierName}. Balance ₹${updated.balance.toLocaleString('en-IN')} still due.`
+        : `${entry.supplierName} fully paid (₹${Number(updated.creditAmount).toLocaleString('en-IN')}).`
+    );
+    return { ...updated, lastPayment: payment };
+  };
+
+  // Scenario A: track one supplier's leg of an order — who ships (supplier direct or
+  // FPO pickup) and how far it has got. Buyers are alerted when it is dispatched / delivered.
+  const updateSupplierDispatch = (orderId, supplierKey, { status, mode, trackingNo = '', notes = '' }) => {
+    const order = (storageService.getData(STORAGE_KEYS.ORDERS) || []).find(o => o.id === orderId);
+    if (!order) return null;
+    if (status && !SUPPLIER_DISPATCH_STEPS.includes(status)) return null;
+    const leg = getSupplierDispatch(order, supplierKey);
+    const payable = buildScenarioAPayables(order, suppliers).find(p => p.supplierKey === supplierKey);
+    const supplierName = payable?.supplierName || 'Supplier';
+    const now = new Date().toISOString();
+    const nextStatus = status || leg.status;
+    const nextLeg = {
+      ...leg,
+      status: nextStatus,
+      mode: mode || leg.mode,
+      trackingNo: trackingNo || leg.trackingNo || '',
+      updatedAt: now,
+      history: [
+        ...(leg.history || []),
+        { status: nextStatus, mode: mode || leg.mode, trackingNo, notes, time: now }
+      ]
+    };
+    storageService.updateRecord(STORAGE_KEYS.ORDERS, orderId, {
+      supplierDispatch: { ...(order.supplierDispatch || {}), [supplierKey]: nextLeg },
+      timeline: [
+        ...(order.timeline || []),
+        {
+          status: `Supplier: ${nextStatus}`,
+          time: now,
+          note: `${supplierName} (${nextLeg.mode})${nextLeg.trackingNo ? ` • Tracking ${nextLeg.trackingNo}` : ''}${notes ? ` • ${notes}` : ''}`
+        }
+      ]
+    });
+
+    if (nextStatus === 'Dispatched' || nextStatus === 'Delivered to Buyer') {
+      logCommunication({
+        channel: 'Order Update',
+        recipientRole: 'Buyer',
+        recipientName: order.buyer?.name || order.buyerName || order.customerName || 'Buyer',
+        recipientPhone: order.buyer?.phone || order.buyerPhone || '',
+        message: nextStatus === 'Dispatched'
+          ? `Your order ${orderId}: ${payable?.productName || 'items'} dispatched by ${supplierName}${nextLeg.trackingNo ? ` (Tracking ${nextLeg.trackingNo})` : ''}.`
+          : `Your order ${orderId}: ${payable?.productName || 'items'} from ${supplierName} delivered.`,
+        flowTag: 'Supplier Direct Delivery',
+        entityId: orderId,
+        route: '/agent/invoices',
+        buyerRoute: `/buyer/orders/${orderId}`
+      });
+    }
+
+    reloadAll();
+    showToast(`${supplierName}: ${nextStatus}.`);
+    return nextLeg;
+  };
+
   const updateStockRequestStatus = (requestId, { status, etaDate = '', notes = '' }) => {
     const reqList = storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || [];
     const updatedReqs = reqList.map(r => {
@@ -2519,6 +2677,8 @@ export const AppProvider = ({ children }) => {
         fulfillStockRequestAndRestock,
         restockInventoryLot,
         updateLotSellingPrice,
+        recordSupplierPayment,
+        updateSupplierDispatch,
         updateStockRequestStatus,
         wholesaleRfqs,
         approveWholesaleRfq,

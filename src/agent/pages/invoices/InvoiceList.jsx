@@ -9,16 +9,37 @@ import {
   Calendar,
   Building2,
   User,
-  Edit3
+  Edit3,
+  Truck,
+  Warehouse,
+  Wallet,
+  History
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
+import { SupplierFulfilmentModal } from '../../components/payments/SupplierFulfilmentModal';
+import { SupplierPayoutModal, SupplierPayoutHistoryModal } from '../../components/payments/SupplierPayoutModal';
+import {
+  resolveOrderPayables,
+  getSupplierDispatch,
+  dispatchBadgeClass,
+  canPaySupplier
+} from '../../../shared/utils/supplierPayables';
 
 const isProforma = (inv) => inv?.invoiceType === 'Proforma Invoice';
 
 export const InvoiceList = () => {
-  const { invoices, fpo, updateInvoice } = useApp();
+  const { invoices, fpo, updateInvoice, orders = [], ledgers, suppliers = [] } = useApp();
+  const [supplierOrderId, setSupplierOrderId] = useState(null);
+  const [payEntry, setPayEntry] = useState(null);
+  const [historyEntry, setHistoryEntry] = useState(null);
+
+  // Scenario A suppliers on the invoice's order (payable, payout and delivery leg each).
+  const payablesFor = (row) => {
+    const order = orders.find(o => o.id === row.orderId);
+    return { order, payables: order ? resolveOrderPayables(order, ledgers?.supplierLedger || [], suppliers) : [] };
+  };
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -149,6 +170,84 @@ export const InvoiceList = () => {
       )
     },
     {
+      header: 'Supplier, Delivery & Payout',
+      accessor: 'orderId',
+      render: (row) => {
+        const { order, payables } = payablesFor(row);
+        if (!order) return <span className="text-[11px] text-slate-400">Order not found</span>;
+        if (payables.length === 0) {
+          return (
+            <div className="text-xs">
+              <span className="font-semibold text-sky-900 inline-flex items-center gap-1">
+                <Warehouse size={12} /> FPO Warehouse (Scenario B)
+              </span>
+              <p className="text-[10px] text-slate-500">Order: {order.orderStatus}</p>
+            </div>
+          );
+        }
+        return (
+          <div className="space-y-1.5 max-w-[240px]">
+            {payables.map(p => {
+              const leg = getSupplierDispatch(order, p.supplierKey);
+              return (
+                <div key={p.id} className="text-xs">
+                  <p className="font-bold text-slate-900 truncate" title={p.supplierName}>{p.supplierName}</p>
+                  <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${dispatchBadgeClass(leg.status)}`}>
+                      {leg.status}
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      {leg.mode === 'Supplier Direct Delivery' ? 'Supplier direct' : 'Via FPO'}
+                    </span>
+                  </div>
+                  <p className={`text-[10px] font-semibold mt-0.5 ${p.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                    {p.balance > 0
+                      ? `₹${Number(p.balance).toLocaleString('en-IN')} due to supplier • ${p.status}`
+                      : `Supplier paid ₹${Number(p.creditAmount).toLocaleString('en-IN')} • Settled`}
+                  </p>
+                  {p.balance > 0 && Number(p.debitAmount) > 0 && (
+                    <p className="text-[10px] text-emerald-700">
+                      Paid ₹{Number(p.debitAmount).toLocaleString('en-IN')} of ₹{Number(p.creditAmount).toLocaleString('en-IN')}
+                    </p>
+                  )}
+                  {p.balance > 0 && p.buyerPaymentCompleted && p.supplierDelivered === false && (
+                    <p className="text-[10px] text-sky-800 font-semibold">Next: confirm delivery, then pay</p>
+                  )}
+                  <div className="flex items-center gap-1 mt-1">
+                    {p.balance > 0 && (() => {
+                      const check = canPaySupplier(p);
+                      return (
+                        <button
+                          type="button"
+                          disabled={!check.ok}
+                          onClick={() => setPayEntry(p)}
+                          title={check.ok ? 'Record a full or part payment to this supplier' : check.reason}
+                          className="px-2 py-0.5 rounded-md bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[10px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Wallet size={10} />
+                          {check.ok ? `Pay ₹${Number(p.balance).toLocaleString('en-IN')}` : check.label}
+                        </button>
+                      );
+                    })()}
+                    {(p.payments || []).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHistoryEntry(p)}
+                        title="Supplier payment history"
+                        className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold inline-flex items-center gap-1"
+                      >
+                        <History size={10} /> {p.payments.length}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      }
+    },
+    {
       header: 'Amount Details',
       accessor: 'grandTotal',
       render: (row) => (
@@ -176,6 +275,22 @@ export const InvoiceList = () => {
       className: 'text-right',
       render: (row) => (
         <div className="flex items-center justify-end space-x-2">
+          {(() => {
+            // Hide once every supplier on the order has delivered — any balance is
+            // paid from the Pay button in the Supplier column.
+            const { order, payables } = payablesFor(row);
+            return payables.length > 0 &&
+              !payables.every(p => getSupplierDispatch(order, p.supplierKey).status === 'Delivered to Buyer');
+          })() && (
+            <button
+              onClick={() => setSupplierOrderId(row.orderId)}
+              className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+              title="Supplier delivery status & supplier payment (Scenario A)"
+            >
+              <Truck size={13} />
+              <span>Supplier</span>
+            </button>
+          )}
           <button
             onClick={() => handleOpenEdit(row)}
             className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
@@ -205,13 +320,13 @@ export const InvoiceList = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Invoices & Billing Hub</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Invoices & Supplier Payouts</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
               Flows F13 & F23
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            One invoice per order: a Proforma Invoice is raised at checkout and converted into the GST Tax Invoice when the order is fulfilled.
+            One invoice per order (Proforma at checkout, GST Tax Invoice on fulfilment). Scenario A orders: update each supplier's delivery, then pay the supplier balance.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -243,6 +358,14 @@ export const InvoiceList = () => {
         filterKey="paymentStatus"
         filterOptions={['Paid', 'COD', 'Payment Pending']}
       />
+
+      <SupplierFulfilmentModal
+        orderId={supplierOrderId}
+        isOpen={Boolean(supplierOrderId)}
+        onClose={() => setSupplierOrderId(null)}
+      />
+      <SupplierPayoutModal entry={payEntry} isOpen={Boolean(payEntry)} onClose={() => setPayEntry(null)} />
+      <SupplierPayoutHistoryModal entry={historyEntry} isOpen={Boolean(historyEntry)} onClose={() => setHistoryEntry(null)} />
 
       {/* Printable Invoice Modal */}
       <Modal

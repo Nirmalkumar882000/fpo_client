@@ -119,7 +119,7 @@ export const STAGES = [
     nextTo: '/agent/reports',
     icon: Receipt,
     items: [
-      { to: '/agent/invoices', label: 'Tax Invoices & Billing', icon: FileText, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
+      { to: '/agent/invoices', label: 'Invoices & Payouts', icon: FileText, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
       { to: '/agent/accounts', label: 'Accounts & Ledgers', icon: CreditCard, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] }
     ]
   },
