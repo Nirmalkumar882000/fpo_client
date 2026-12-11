@@ -244,3 +244,20 @@ export const buildSupplierPaymentRegister = (entries = []) => {
   return rows.sort((a, b) =>
     String(b.recordedAt || b.paidOn || '').localeCompare(String(a.recordedAt || a.paidOn || '')));
 };
+
+// Scenario A orders (produce shipped from supplier sites) are closed per supplier on the
+// Invoices & Payouts page, so in the order screens a fulfilled Scenario A order is shown read-only as
+// "In Transit" / "Partly Delivered". Scenario B orders are marked delivered directly.
+export const getOrderDisplayStatus = (order, suppliers = []) => {
+  const payables = buildScenarioAPayables(order, suppliers);
+  const isSupplierRouted = payables.length > 0;
+  if (order.orderStatus !== 'Order Fulfilled' || !isSupplierRouted) {
+    return { label: order.orderStatus, isSupplierRouted, inTransit: false };
+  }
+  const delivered = payables.filter(p => getSupplierDispatch(order, p.supplierKey).status === 'Delivered to Buyer').length;
+  return {
+    label: delivered > 0 ? `Partly Delivered (${delivered}/${payables.length})` : 'In Transit',
+    isSupplierRouted,
+    inTransit: true
+  };
+};

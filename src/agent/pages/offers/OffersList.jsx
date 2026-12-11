@@ -193,108 +193,108 @@ export const OffersList = () => {
     setIsF16ModalOpen(false);
   };
 
+  const isScenarioAOffer = (row) => row.scenario === 'Scenario A' || row.scenario === 'A';
+  const STATUS_TONES = {
+    'Price Agreed': 'bg-blue-50 text-blue-800 border-blue-200',
+    Accepted: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    'Added to Inventory': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    'QC Failed': 'bg-rose-50 text-rose-800 border-rose-200',
+    'Closed - Not Agreed': 'bg-rose-50 text-rose-800 border-rose-200'
+  };
+
   const columns = [
     {
-      header: 'Offer ID & Date',
-      accessor: 'id',
-      render: (row) => (
-        <div className="whitespace-nowrap">
-          <span className="font-mono font-bold text-xs text-slate-900 block">{row.id}</span>
-          <p className="text-[11px] text-slate-400 mt-0.5">{formatDate(row.harvestDate)}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Supplier & Farm',
-      accessor: 'supplierName',
-      render: (row) => (
-        <div className="max-w-[145px]">
-          <span className="font-semibold text-xs text-slate-800 block truncate" title={row.supplierName}>
-            {row.supplierName}
-          </span>
-          <p className="text-[11px] text-slate-500 truncate" title={row.farmLocation}>
-            {row.farmLocation}
-          </p>
-        </div>
-      )
-    },
-    {
-      header: 'Produce & Variety',
+      header: 'Produce',
       accessor: 'productName',
-      render: (row) => (
-        <div className="max-w-[175px]">
-          <span className="font-bold text-xs text-emerald-950 block truncate" title={row.productName || row.product}>
-            {row.productName || row.product || 'Produce Item'}
-          </span>
-          <p className="text-[11px] text-slate-500 truncate" title={`${row.variety || 'Standard'} • ${row.quantity} ${row.unit}`}>
-            {row.variety || 'Standard'} • {row.quantity} {row.unit}
-          </p>
-        </div>
-      )
-    },
-    {
-      header: 'Scenario & Routing',
-      accessor: 'scenario',
       render: (row) => {
-        const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
+        const name = row.productName || row.product || 'Produce Item';
         return (
-          <div className="space-y-1 max-w-[170px]">
-            <span className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] font-bold ${
-              isScenarioA
-                ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
-                : 'bg-sky-100 text-sky-900 border border-sky-200'
-            }`}>
-              {isScenarioA ? 'Scenario A' : 'Scenario B'}
-            </span>
-            <p className="text-[10px] text-slate-500 truncate" title={isScenarioA ? row.assignedQcStaff : row.sourcingRoute}>
-              {isScenarioA
-                ? (row.assignedQcStaff ? `QC: ${row.assignedQcStaff}` : 'Commission (Supplier QC)')
-                : (row.sourcingRoute ? `F16: ${row.sourcingRoute}` : 'Awaiting F16 Route')}
-            </p>
-          </div>
-        );
-      }
-    },
-    {
-      header: 'Price Agreed',
-      accessor: 'agreedPrice',
-      render: (row) => {
-        return (
-          <div className="text-xs space-y-0.5 whitespace-nowrap">
-            <div className="flex items-center space-x-1">
-              <span className="text-emerald-700 font-bold text-[11px]">Agreed:</span>
-              <span className="font-mono font-bold text-emerald-900 text-xs">
-                {row.agreedPrice ? `₹${row.agreedPrice}/${row.unit}` : 'Pending'}
-              </span>
+          <div className="flex items-center gap-3 min-w-[220px] max-w-[280px]">
+            <img
+              src={resolveProduceImage(name)}
+              alt=""
+              className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0"
+              onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+            />
+            <div className="min-w-0">
+              <p className="font-semibold text-sm text-slate-900 truncate" title={name}>{name}</p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {row.variety || 'Standard'} · <span className="font-mono">{row.id}</span>
+              </p>
             </div>
           </div>
         );
       }
     },
     {
-      header: 'Status',
-      accessor: 'status',
+      header: 'Supplier',
+      accessor: 'supplierName',
+      render: (row) => (
+        <div className="max-w-[190px]">
+          <p className="font-semibold text-xs text-slate-800 truncate" title={row.supplierName}>{row.supplierName}</p>
+          <p className="text-[11px] text-slate-500 truncate" title={row.farmLocation}>{row.farmLocation}</p>
+        </div>
+      )
+    },
+    {
+      header: 'Quantity',
+      accessor: 'quantity',
+      render: (row) => (
+        <span className="text-sm font-semibold text-slate-900 whitespace-nowrap">
+          {row.quantity} <span className="text-xs text-slate-500">{row.unit}</span>
+        </span>
+      )
+    },
+    {
+      header: 'Price',
+      accessor: 'agreedPrice',
+      render: (row) => (
+        <div className="whitespace-nowrap">
+          {row.agreedPrice ? (
+            <p className="text-sm font-bold text-slate-900">
+              ₹{row.agreedPrice}<span className="text-xs font-medium text-slate-500">/{row.unit}</span>
+            </p>
+          ) : (
+            <p className="text-xs font-semibold text-amber-700">Not agreed yet</p>
+          )}
+          <p className="text-[11px] text-slate-400">{formatDate(row.harvestDate)}</p>
+        </div>
+      )
+    },
+    {
+      header: 'Type',
+      accessor: 'scenario',
       render: (row) => {
-        let badgeColor = 'bg-slate-100 text-slate-700';
-        if (row.status === 'Price Agreed') badgeColor = 'bg-blue-50 text-blue-800 border border-blue-200';
-        if (row.status === 'Accepted') badgeColor = 'bg-emerald-50 text-emerald-800 border border-emerald-200';
-        if (row.status === 'QC Failed' || row.status === 'Closed - Not Agreed') {
-          badgeColor = 'bg-rose-50 text-rose-800 border border-rose-200';
-        }
-
+        const a = isScenarioAOffer(row);
         return (
-          <div className="space-y-1">
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-block whitespace-nowrap ${badgeColor}`}>
-              {row.status}
-            </span>
-            {row.rejectionReason && (
-              <p className="text-[10px] text-rose-700 max-w-[130px] truncate" title={row.rejectionReason}>
-                Reason: {row.rejectionReason}
-              </p>
-            )}
-          </div>
+          <span
+            className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+              a ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-sky-50 text-sky-800 border-sky-200'
+            }`}
+            title={a
+              ? `Scenario A: stays at supplier site (commission)${row.assignedQcStaff ? ` · QC: ${row.assignedQcStaff}` : ''}`
+              : `Scenario B: FPO buys & stores in warehouse${row.sourcingRoute ? ` · Route: ${row.sourcingRoute}` : ''}`}
+          >
+            {a ? 'Supplier site' : 'FPO warehouse'}
+          </span>
         );
       }
+    },
+    {
+      header: 'Status',
+      accessor: 'status',
+      render: (row) => (
+        <div className="space-y-1">
+          <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold inline-block whitespace-nowrap ${STATUS_TONES[row.status] || 'bg-slate-50 text-slate-700 border-slate-200'}`}>
+            {row.status}
+          </span>
+          {row.rejectionReason && (
+            <p className="text-[10px] text-rose-700 max-w-[150px] truncate" title={row.rejectionReason}>
+              {row.rejectionReason}
+            </p>
+          )}
+        </div>
+      )
     },
     {
       header: 'Actions',
@@ -302,12 +302,12 @@ export const OffersList = () => {
       render: (row) => {
         const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
         return (
-          <div className="inline-grid grid-cols-2 gap-1 text-left">
+          <div className="flex items-center justify-end gap-1.5">
             <button
               type="button"
               onClick={() => setViewOffer(row)}
-              className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
-              title="View Complete Offer Details"
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs rounded-lg transition whitespace-nowrap"
+              title="View proposal details"
             >
               <Eye size={12} />
               <span>View</span>
@@ -328,11 +328,10 @@ export const OffersList = () => {
             {(row.status === 'Price Agreed' || row.status === 'Closed - Not Agreed') && (
               <button
                 onClick={() => handleOpenCommsForOffer(row)}
-                className="inline-flex items-center justify-center space-x-1 px-2 py-1 bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 font-semibold text-[11px] rounded-lg transition whitespace-nowrap"
-                title="Send SMS / WhatsApp Web to Supplier (F03 Step 5)"
+                className="p-2 bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 hover:text-teal-800 rounded-lg transition inline-flex items-center"
+                title="Message supplier (SMS / WhatsApp)"
               >
-                <MessageSquare size={12} />
-                <span>SMS / WA</span>
+                <MessageSquare size={14} />
               </button>
             )}
 
@@ -399,13 +398,10 @@ export const OffersList = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Supplier Proposal & Price</h1>
-            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-              Flows F02, F03 & F16
-            </span>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Supplier Proposals</h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            F03 Steps 1–6: Negotiate price, send supplier SMS/WhatsApp confirmation (Step 5), and route Scenario A to F04 QC (with QC Staff assignment) or Scenario B to F16 Sourcing Route (Step 4).
+            Produce offered by suppliers, the agreed price, and where it will be stocked.
           </p>
         </div>
 
@@ -414,16 +410,29 @@ export const OffersList = () => {
           className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center space-x-1.5"
         >
           <Plus size={16} />
-          <span>New Supply Proposal (F02)</span>
+          <span>New Proposal</span>
         </button>
       </div>
 
       <DataTable
         columns={columns}
         data={offers}
-        searchPlaceholder="Search offer ID, supplier, crop name..."
-        filterKey="scenario"
-        filterOptions={['Scenario A', 'Scenario B']}
+        searchPlaceholder="Search produce, supplier or ID..."
+        filterGroups={[
+          {
+            label: 'Type',
+            options: [
+              { value: 'type:a', label: 'Supplier site', match: (r) => isScenarioAOffer(r) },
+              { value: 'type:b', label: 'FPO warehouse', match: (r) => !isScenarioAOffer(r) }
+            ]
+          },
+          {
+            label: 'Status',
+            options: [...new Set(offers.map(o => o.status).filter(Boolean))].map(st => ({
+              value: `status:${st}`, label: st, match: (r) => r.status === st
+            }))
+          }
+        ]}
       />
 
       {/* Negotiation Modal (Flow F03 Steps 1-5) */}

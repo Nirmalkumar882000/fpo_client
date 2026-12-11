@@ -145,26 +145,26 @@ export const InventoryManagement = () => {
     let Icon = Eye;
     if (!prod) {
       label = 'Not in Catalogue';
-      tone = 'bg-slate-100 text-slate-500 border-slate-200';
+      tone = 'text-slate-400';
       Icon = EyeOff;
     } else if (prod.status !== 'Published') {
-      label = prod.status === 'Draft' ? 'Draft • Not listed' : 'Hidden by FPO';
-      tone = 'bg-slate-100 text-slate-500 border-slate-200';
+      label = prod.status === 'Draft' ? 'Draft · not listed' : 'Hidden by FPO';
+      tone = 'text-slate-400';
       Icon = EyeOff;
     } else if ((Number(prod.availableQuantity) || 0) > 0) {
-      label = `Live • ${prod.availableQuantity} ${prod.unit || row.unit}`;
-      tone = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      label = 'Live on portal';
+      tone = 'text-emerald-700';
     } else if (isBuyerListable(prod)) {
-      label = 'Out of Stock • Notify Me';
-      tone = 'bg-rose-50 text-rose-700 border-rose-200';
+      label = 'Out of stock · Notify Me';
+      tone = 'text-rose-600';
     } else {
-      label = isScenarioB(row.scenario) ? 'Batch sold out • Hidden' : 'Hidden (0 stock)';
-      tone = 'bg-slate-100 text-slate-500 border-slate-200';
+      label = isScenarioB(row.scenario) ? 'Sold out · hidden' : 'Hidden (0 stock)';
+      tone = 'text-slate-400';
       Icon = EyeOff;
     }
     return (
       <div className="space-y-1">
-        <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold border inline-flex items-center gap-1 whitespace-nowrap ${tone}`}>
+        <span className={`text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${tone}`} title="Buyer Portal">
           <Icon size={10} />
           <span>{label}</span>
         </span>
@@ -181,12 +181,6 @@ export const InventoryManagement = () => {
         )}
       </div>
     );
-  };
-
-  const buyerPortalColumn = {
-    header: 'Buyer Portal',
-    accessor: 'productId',
-    render: renderBuyerPortalStatus
   };
 
   const handleOpenLockConfirmModal = (inv) => {
@@ -288,128 +282,119 @@ export const InventoryManagement = () => {
     });
   };
 
+  // ---- Shared cell renderers ----
+  const stripCodes = (s = '') => String(s).replace(/\s*\((?:F|C|D)\d+[^)]*\)/g, '').trim();
+  const iconBtn = 'p-2 rounded-lg border transition inline-flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed';
+  const textBtn = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1 whitespace-nowrap';
+
+  const renderProduce = (row, sub) => (
+    <div className="max-w-[230px]">
+      <p className="font-semibold text-slate-900 text-sm truncate" title={row.productName}>{row.productName}</p>
+      <p className="text-[11px] text-slate-400 font-mono">{row.id}</p>
+      {sub}
+    </div>
+  );
+
+  const renderStock = (row) => {
+    const avail = Number(row.availableQuantity) || 0;
+    const locked = Number(row.lockedQuantity) || 0;
+    const sold = Number(row.soldQuantity) || 0;
+    return (
+      <div className="whitespace-nowrap">
+        <p className={`text-sm font-bold ${avail <= 0 ? 'text-rose-600' : avail < 50 ? 'text-amber-700' : 'text-slate-900'}`}>
+          {avail} <span className="text-xs font-semibold text-slate-500">{row.unit}</span>
+        </p>
+        <p className="text-[11px] text-slate-500">
+          {locked > 0 && <span className="text-amber-700 font-semibold">{locked} locked · </span>}
+          {sold} sold
+        </p>
+      </div>
+    );
+  };
+
+  const renderStatus = (label, tone, row) => (
+    <div className="space-y-1">
+      <span className={`px-2.5 py-0.5 rounded-full border text-xs font-bold whitespace-nowrap inline-block ${tone}`}>{label}</span>
+      {renderBuyerPortalStatus(row)}
+    </div>
+  );
+
   const columnsScenarioA = [
     {
-      header: 'Produce & Batch',
+      header: 'Produce',
       accessor: 'productName',
-      render: (row) => (
-        <div className="max-w-[180px]">
-          <span className="font-bold text-slate-900 text-xs block truncate" title={row.productName}>
-            {row.productName}
-          </span>
-          <span className="text-[10px] text-slate-400 font-mono block">{row.id}</span>
-        </div>
+      render: (row) => renderProduce(
+        row,
+        <p className="text-xs text-slate-600 mt-0.5 truncate" title={`${row.supplierName} · ${row.location || ''}`}>
+          {row.supplierName}
+          {row.location && <span className="text-slate-400"> · {row.location}</span>}
+        </p>
       )
     },
     {
-      header: 'Supplier & Farm Site',
-      accessor: 'supplierName',
-      render: (row) => (
-        <div className="max-w-[160px]">
-          <span className="font-semibold text-slate-800 text-xs block truncate" title={row.supplierName}>
-            {row.supplierName}
-          </span>
-          <p className="text-[10px] text-slate-500 flex items-center space-x-1 mt-0.5 truncate" title={row.location}>
-            <MapPin size={10} className="text-slate-400 shrink-0" />
-            <span className="truncate">{row.location}</span>
-          </p>
-        </div>
-      )
-    },
-    {
-      header: 'Agreed Price',
+      header: 'Price',
       accessor: 'agreedSupplierPrice',
       render: (row) => (
-        <span className="font-bold text-emerald-900 font-mono text-xs whitespace-nowrap">
-          ₹{row.agreedSupplierPrice}/{row.unit}
+        <span className="font-semibold text-slate-900 text-sm whitespace-nowrap">
+          ₹{row.agreedSupplierPrice}<span className="text-xs text-slate-500">/{row.unit}</span>
         </span>
       )
     },
     {
-      header: 'Stock Breakdown',
+      header: 'Stock',
       accessor: 'availableQuantity',
-      render: (row) => {
-        const locked = Number(row.lockedQuantity) || 0;
-        return (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold font-mono">
-              Avail: {row.availableQuantity} {row.unit}
-            </span>
-            <span className={`px-2 py-0.5 rounded-md font-bold font-mono inline-flex items-center space-x-1 ${
-              locked > 0
-                ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                : 'bg-slate-100 text-slate-500 border border-slate-200'
-            }`}>
-              <Lock size={10} />
-              <span>Lock: {locked}</span>
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold font-mono">
-              Sold: {row.soldQuantity || 0}
-            </span>
-          </div>
-        );
-      }
+      render: renderStock
     },
     {
-      header: 'Lock Status (F05)',
+      header: 'Status',
       accessor: 'supplierLockStatus',
       render: (row) => {
         const isLocked = Boolean(row.isLocked);
-        const status = row.supplierLockStatus || (isLocked ? 'Confirmed & Locked' : 'Available');
-        const isPending = status.toLowerCase().includes('pending');
+        const raw = stripCodes(row.supplierLockStatus || (isLocked ? 'Confirmed & Locked' : 'Available'));
+        const isPending = raw.toLowerCase().includes('pending');
+        const tone = isLocked
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : isPending
+            ? 'bg-sky-50 text-sky-800 border-sky-200'
+            : 'bg-emerald-50 text-emerald-800 border-emerald-200';
         return (
-          <div className="space-y-0.5">
-            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center whitespace-nowrap ${
-              isLocked
-                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                : isPending
-                  ? 'bg-sky-50 text-sky-800 border border-sky-200'
-                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-            }`}>
-              {status}
-            </span>
-            {row.confirmationChannel && (
-              <p className="text-[10px] text-slate-400 whitespace-nowrap">Via: {row.confirmationChannel}</p>
-            )}
+          <div title={row.confirmationChannel ? `Confirmed via ${row.confirmationChannel}` : undefined}>
+            {renderStatus(raw, tone, row)}
           </div>
         );
       }
     },
-    buyerPortalColumn,
     {
       header: 'Actions',
       className: 'text-right',
       render: (row) => {
         const isLocked = Boolean(row.isLocked);
         return (
-          <div className="flex items-center justify-end space-x-1.5">
-            <button
-              onClick={() => toggleInventoryLock(row.id)}
-              className={`px-2.5 py-1.5 font-bold text-xs rounded-xl transition inline-flex items-center space-x-1 ${
-                isLocked
-                  ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
-              }`}
-              title={isLocked ? 'Unlock Stock for Ordering' : 'Lock Available Stock (hidden from Buyer Portal until unlocked)'}
-            >
-              {isLocked ? <Unlock size={12} /> : <Lock size={12} />}
-              <span>{isLocked ? 'Unlock' : 'Lock'}</span>
-            </button>
+          <div className="flex items-center justify-end gap-1.5">
             <button
               onClick={() => handleOpenStockCheckComms(row)}
-              className="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-[#0f766e] border border-teal-200 font-semibold text-xs rounded-xl transition inline-flex items-center space-x-1"
-              title="Send Stock Lock Verification via SMS or WhatsApp Web"
+              className={`${iconBtn} bg-white border-slate-200 text-slate-600 hover:bg-teal-50 hover:text-[#0f766e]`}
+              title="Ask supplier to confirm stock (SMS / WhatsApp)"
             >
-              <MessageSquare size={12} />
-              <span>SMS</span>
+              <MessageSquare size={14} />
+            </button>
+            <button
+              onClick={() => toggleInventoryLock(row.id)}
+              className={`${iconBtn} ${
+                isLocked
+                  ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+              title={isLocked ? 'Unlock stock (show in Buyer Portal)' : 'Lock stock (hide from Buyer Portal)'}
+            >
+              {isLocked ? <Unlock size={14} /> : <Lock size={14} />}
             </button>
             <button
               onClick={() => handleOpenLockConfirmModal(row)}
-              className="px-2.5 py-1.5 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-semibold text-xs rounded-xl transition inline-flex items-center space-x-1"
-              title="Confirm Supplier Holds Full Qty or Adjust (F05 D03)"
+              className={`${textBtn} bg-[#0f766e] hover:bg-[#0d5f59] text-white`}
+              title="Confirm the quantity the supplier holds, or adjust it"
             >
-              <Sliders size={12} />
-              <span>Adjust</span>
+              <Sliders size={12} /> Adjust
             </button>
           </div>
         );
@@ -419,29 +404,17 @@ export const InventoryManagement = () => {
 
   const columnsScenarioB = [
     {
-      header: 'Produce & Batch',
+      header: 'Produce',
       accessor: 'productName',
-      render: (row) => (
-        <div className="max-w-[180px]">
-          <span className="font-bold text-slate-900 text-xs block truncate" title={row.productName}>
-            {row.productName}
-          </span>
-          <span className="text-[10px] text-slate-400 font-mono block">{row.id}</span>
-        </div>
+      render: (row) => renderProduce(
+        row,
+        <p className="text-xs text-slate-600 mt-0.5 truncate" title={row.fpoWarehouse}>
+          {row.fpoWarehouse || `${fpo?.shortTitle || fpo?.name || 'FPO'} Warehouse`}
+        </p>
       )
     },
     {
-      header: 'FPO Warehouse (F19)',
-      accessor: 'fpoWarehouse',
-      render: (row) => (
-        <div className="max-w-[170px]">
-          <span className="font-semibold text-slate-800 text-xs block truncate">{fpo?.shortTitle || fpo?.name || 'Velaan Bay'} Warehouse</span>
-          <p className="text-[10px] text-slate-500 truncate" title={row.fpoWarehouse}>{row.fpoWarehouse}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Cost / Selling',
+      header: 'Price',
       accessor: 'purchasePrice',
       render: (row) => {
         const catalogueProduct = products.find(p => p.id === row.productId);
@@ -451,43 +424,22 @@ export const InventoryManagement = () => {
         const margin = sell - cost;
         const ownPrice = Number(row.salesPrice) > 0 && Number(row.salesPrice) !== catPrice;
         return (
-          <div className="text-xs font-mono whitespace-nowrap space-y-0.5">
-            <span className="block text-slate-500">Cost ₹{cost}/{row.unit}</span>
-            <span className="block font-bold text-emerald-800">
-              Sell ₹{sell}/{row.unit}
-              {ownPrice && <span className="ml-1 text-[9px] font-sans font-bold text-sky-700 uppercase">Batch</span>}
-            </span>
-            <span className={`block text-[10px] font-semibold ${margin > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-              Margin ₹{margin}/{row.unit}
-            </span>
+          <div className="whitespace-nowrap">
+            <p className="font-semibold text-slate-900 text-sm">
+              ₹{sell}<span className="text-xs text-slate-500">/{row.unit}</span>
+              {ownPrice && <span className="ml-1.5 px-1 rounded bg-sky-50 text-[10px] font-bold text-sky-700">Batch price</span>}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Cost ₹{cost} · <span className={margin > 0 ? 'text-emerald-700' : 'text-rose-600'}>Margin ₹{margin}</span>
+            </p>
           </div>
         );
       }
     },
     {
-      header: 'Stock Breakdown',
+      header: 'Stock',
       accessor: 'availableQuantity',
-      render: (row) => {
-        const locked = Number(row.lockedQuantity) || 0;
-        return (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold font-mono">
-              Avail: {row.availableQuantity} {row.unit}
-            </span>
-            <span className={`px-2 py-0.5 rounded-md font-bold font-mono inline-flex items-center space-x-1 ${
-              locked > 0
-                ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                : 'bg-slate-100 text-slate-500 border border-slate-200'
-            }`}>
-              <Lock size={10} />
-              <span>Lock: {locked}</span>
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold font-mono">
-              Sold: {row.soldQuantity || 0}
-            </span>
-          </div>
-        );
-      }
+      render: renderStock
     },
     {
       header: 'Status',
@@ -496,28 +448,22 @@ export const InventoryManagement = () => {
         const avail = Number(row.availableQuantity) || 0;
         const isLocked = Boolean(row.isLocked);
         const label = isLocked
-          ? 'Warehouse Locked'
+          ? 'Locked'
           : avail <= 0
-            ? (Number(row.lockedQuantity) > 0 ? 'Reserved for Orders' : 'Out of Stock')
+            ? (Number(row.lockedQuantity) > 0 ? 'Reserved for orders' : 'Out of stock')
             : avail < 50
-              ? 'Low Stock'
-              : 'In Stock';
-        return (
-          <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center whitespace-nowrap ${
-            isLocked
-              ? 'bg-amber-100 text-amber-900 border border-amber-300'
-              : avail <= 0
-                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                : avail < 50
-                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-          }`}>
-            {label}
-          </span>
-        );
+              ? 'Low stock'
+              : 'In stock';
+        const tone = isLocked
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : avail <= 0
+            ? 'bg-rose-50 text-rose-700 border-rose-200'
+            : avail < 50
+              ? 'bg-amber-50 text-amber-700 border-amber-200'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return renderStatus(label, tone, row);
       }
     },
-    buyerPortalColumn,
     {
       header: 'Actions',
       className: 'text-right',
@@ -525,43 +471,40 @@ export const InventoryManagement = () => {
         const isLocked = Boolean(row.isLocked);
         const avail = Number(row.availableQuantity) || 0;
         return (
-          <div className="flex items-center justify-end space-x-1.5">
+          <div className="flex items-center justify-end gap-1.5">
             <button
               onClick={() => {
                 const catalogueProduct = products.find(p => p.id === row.productId);
                 setPriceLot(row);
                 setLotPriceInput(String(lotSellingPrice(row, catalogueProduct?.salesPrice ?? catalogueProduct?.price)));
               }}
-              className="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-semibold text-xs rounded-xl transition inline-flex items-center space-x-1"
-              title="Set the Buyer Portal selling price for this warehouse batch"
+              className={`${iconBtn} bg-white border-slate-200 text-slate-600 hover:bg-sky-50 hover:text-sky-800`}
+              title="Set selling price for this batch"
             >
-              <Tag size={12} />
-              <span>Price</span>
-            </button>
-            <button
-              onClick={() => handleOpenLotRestock(row)}
-              className={`px-2.5 py-1.5 font-semibold text-xs rounded-xl transition inline-flex items-center space-x-1 ${
-                avail <= 0
-                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
-                  : 'bg-teal-50 hover:bg-teal-100 text-[#0f766e] border border-teal-200'
-              }`}
-              title="Add received stock to this FPO warehouse lot & notify waiting buyers"
-            >
-              <PackagePlus size={12} />
-              <span>Restock</span>
+              <Tag size={14} />
             </button>
             <button
               onClick={() => toggleInventoryLock(row.id)}
               disabled={!isLocked && avail <= 0}
-              className={`px-2.5 py-1.5 font-bold text-xs rounded-xl transition inline-flex items-center space-x-1 disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`${iconBtn} ${
                 isLocked
-                  ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+                  ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
-              title={isLocked ? 'Unlock Warehouse Stock (back on sale in Buyer Portal)' : 'Lock Warehouse Stock (Buyer Portal shows Out of Stock)'}
+              title={isLocked ? 'Unlock stock (back on sale)' : 'Lock stock (Buyer Portal shows Out of Stock)'}
             >
-              {isLocked ? <Unlock size={12} /> : <Lock size={12} />}
-              <span>{isLocked ? 'Unlock' : 'Lock'}</span>
+              {isLocked ? <Unlock size={14} /> : <Lock size={14} />}
+            </button>
+            <button
+              onClick={() => handleOpenLotRestock(row)}
+              className={`${textBtn} ${
+                avail <= 0
+                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                  : 'bg-white border border-teal-200 text-[#0f766e] hover:bg-teal-50'
+              }`}
+              title="Add received stock & notify waiting buyers"
+            >
+              <PackagePlus size={12} /> Restock
             </button>
           </div>
         );
@@ -588,13 +531,10 @@ export const InventoryManagement = () => {
           )}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Segregated Inventory Management</h1>
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                Flows F05 & F19
-              </span>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Inventory</h1>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Scenario A supplier-site stock lock confirmation (F05 Decision 03 / C05) vs Scenario B FPO Central Warehouse stock (F19).
+              Stock held at supplier sites and in the FPO warehouse.
             </p>
           </div>
         </div>
@@ -612,7 +552,7 @@ export const InventoryManagement = () => {
           title="View Buyer Out-of-Stock Notify Me Restock Requests"
         >
           {showNotifyPanel ? <ArrowLeft size={14} /> : <BellRing size={14} />}
-          <span>{showNotifyPanel ? 'Back to Inventory Matrix' : `Buyer Restock Asks (${stockRequests.length})`}</span>
+          <span>{showNotifyPanel ? 'Back to Inventory' : `Restock Requests (${stockRequests.length})`}</span>
           {pendingRequestsCount > 0 && !showNotifyPanel && (
             <span className="px-1.5 py-0.2 bg-[#f59e0b] text-slate-950 rounded-full text-[10px] font-extrabold">
               {pendingRequestsCount}
@@ -633,7 +573,7 @@ export const InventoryManagement = () => {
             }`}
           >
             <MapPin size={14} />
-            <span>Scenario A: Supplier Site ({supplierStock.length})</span>
+            <span>Supplier Site ({supplierStock.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('Scenario B')}
@@ -644,7 +584,7 @@ export const InventoryManagement = () => {
             }`}
           >
             <Warehouse size={14} />
-            <span>Scenario B: FPO Warehouse ({fpoWarehouseStock.length})</span>
+            <span>FPO Warehouse ({fpoWarehouseStock.length})</span>
           </button>
         </div>
       )}
@@ -737,61 +677,48 @@ export const InventoryManagement = () => {
         </div>
       ) : (
         <>
-          {/* Summary Banner */}
-          <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
-            activeTab === 'Scenario A'
-              ? 'bg-emerald-50/70 border-emerald-200'
-              : 'bg-sky-50/70 border-sky-200'
-          }`}>
-            <div className="space-y-0.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                {activeTab === 'Scenario A' ? 'F05 Decision 03 & C05: Supplier Stock Lock Protocol' : 'Direct Procurement Storage Rules'}
-              </span>
-              <p className="text-xs font-semibold text-slate-800">
-                {activeTab === 'Scenario A'
-                  ? 'Goods remain at supplier site. Suppliers confirm stock lock via SMS/WhatsApp/Portal before listing; any local on-farm variance adjusts Buyer Portal availability. Items with zero stock are hidden from the Buyer Portal.'
-                  : 'Ownership belongs to FPO. Produce was inspected upon mobile pickup/receiving. Warehouse items are always listed in the Buyer Portal — at zero stock they show Out of Stock with ordering blocked and a Notify Me button.'}
-              </p>
+          {/* Summary: one-line rule + stat tiles */}
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">
+              {activeTab === 'Scenario A'
+                ? 'Goods stay at the supplier\'s farm. Ask the supplier to confirm stock before it goes live; items with 0 stock are hidden from buyers.'
+                : 'Goods are owned and stored by the FPO. Items stay listed for buyers; at 0 stock they show Out of Stock with a Notify Me button.'}
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: 'Available', value: totalAvailable, tone: 'text-slate-900' },
+                { label: 'Locked', value: totalLocked, tone: 'text-amber-700' },
+                { label: 'Sold', value: totalSold, tone: 'text-emerald-700' },
+                {
+                  label: activeTab === 'Scenario A' ? 'Hidden (0 stock)' : 'Out of stock',
+                  value: `${outOfStockLots} ${outOfStockLots === 1 ? 'batch' : 'batches'}`,
+                  tone: outOfStockLots > 0 ? 'text-rose-600' : 'text-slate-900'
+                }
+              ].map(s => (
+                <div key={s.label} className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+                  <p className="text-[11px] text-slate-500">{s.label}</p>
+                  <p className={`text-lg font-bold ${s.tone}`}>{s.value}</p>
+                </div>
+              ))}
             </div>
-
-            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold shrink-0">
-              <div className="text-left sm:text-right">
-                <span className="text-slate-400 block text-[10px]">Total Available</span>
-                <span className="font-bold text-slate-900 text-sm">{totalAvailable} Units</span>
-              </div>
-              <div className="text-left sm:text-right">
-                <span className="text-slate-400 block text-[10px]">Currently Locked</span>
-                <span className="font-bold text-amber-700 text-sm">{totalLocked} Units</span>
-              </div>
-              <div className="text-left sm:text-right">
-                <span className="text-slate-400 block text-[10px]">Total Sold</span>
-                <span className="font-bold text-emerald-800 text-sm">{totalSold} Units</span>
-              </div>
-              <div className="text-left sm:text-right">
-                <span className="text-slate-400 block text-[10px]">
-                  {activeTab === 'Scenario A' ? 'Hidden (0 Stock)' : 'Out of Stock'}
+            {waitingBuyersInTab > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowNotifyPanel(true)}
+                className="w-full p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-900 flex items-center justify-between hover:bg-amber-100 transition"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <BellRing size={14} /> {waitingBuyersInTab} buyer{waitingBuyersInTab > 1 ? 's are' : ' is'} waiting for restock
                 </span>
-                <span className="font-bold text-rose-700 text-sm">{outOfStockLots} Lots</span>
-              </div>
-              {waitingBuyersInTab > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowNotifyPanel(true)}
-                  className="text-left sm:text-right hover:opacity-80"
-                >
-                  <span className="text-slate-400 block text-[10px]">Buyers Waiting</span>
-                  <span className="font-bold text-amber-700 text-sm inline-flex items-center gap-1">
-                    <BellRing size={12} /> {waitingBuyersInTab}
-                  </span>
-                </button>
-              )}
-            </div>
+                <span>View requests →</span>
+              </button>
+            )}
           </div>
 
           <DataTable
             columns={activeTab === 'Scenario A' ? columnsScenarioA : columnsScenarioB}
             data={currentTabItems}
-            searchPlaceholder={`Search ${activeTab} inventory...`}
+            searchPlaceholder="Search produce, batch or supplier..."
             filterKey="stockStatus"
             filterOptions={['In Stock', 'Stock Locked', 'Out of Stock']}
           />

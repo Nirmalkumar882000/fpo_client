@@ -1,9 +1,25 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShoppingCart, UserPlus, Save, Building2, ShieldCheck, Layers } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, UserPlus, Save, Building2, Truck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { calculateOrderGstSummary, getItemGstRate } from '../../../shared/utils/gstCalculator';
 import { getWholesaleTierPricing, isWholesaleClient, computeClientCreditSummary } from '../../../shared/utils/wholesaleEngine';
+
+// Numbered section heading used by each form step.
+const StepTitle = ({ n, icon: Icon, title, hint, right }) => (
+  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div className="flex items-center gap-2.5">
+      <span className="w-6 h-6 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shrink-0">{n}</span>
+      <div>
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+          <Icon size={16} className="text-emerald-700" /> {title}
+        </h2>
+        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      </div>
+    </div>
+    {right}
+  </div>
+);
 
 export const ManualOrderEntry = () => {
   const navigate = useNavigate();
@@ -37,6 +53,7 @@ export const ManualOrderEntry = () => {
       setBuyerGstNumber('');
       setOrderCategory('Retail / Direct');
       setPoNumber('');
+      setPaymentMode('Cash on Delivery');
       return;
     }
     const client = clients.find(c => c.id === clientId);
@@ -51,6 +68,7 @@ export const ManualOrderEntry = () => {
       const ws = isWholesaleClient(client);
       setOrderCategory(ws ? 'Wholesale B2B' : 'Retail / Direct');
       setPoNumber(ws ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : '');
+      setPaymentMode(ws ? 'Wholesale Credit (Net 30)' : 'Cash on Delivery');
     }
   };
 
@@ -96,7 +114,7 @@ export const ManualOrderEntry = () => {
 
     // Decision D11: Validate stock
     if (selectedProduct.availableQuantity < Number(quantity)) {
-      showToast(`Decision D11: Quantity exceeds available stock (${selectedProduct.availableQuantity} ${selectedProduct.unit}). Reduce quantity.`, 'error');
+      showToast(`Only ${selectedProduct.availableQuantity} ${selectedProduct.unit} available. Please reduce the quantity.`, 'error');
       return;
     }
 
@@ -162,326 +180,336 @@ export const ManualOrderEntry = () => {
     }
   };
 
+  const unit = selectedProduct?.unit || 'KG';
+  const qtyNum = Number(quantity) || 0;
+  const available = Number(selectedProduct?.availableQuantity || 0);
+  const overStock = qtyNum > available;
+  const isWholesale = orderCategory === 'Wholesale B2B';
+  const slabActive = isWholesale && applyWholesaleSlab && tierPricing.isWholesaleApplied;
+  const overCredit = paymentMode === 'Wholesale Credit (Net 30)' && selectedClient && grandTotal > clientCredit.availableCredit;
+  const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
+
+  const inputCls = 'w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition';
+  const labelCls = 'block text-xs font-semibold text-slate-600 mb-1';
+  const cardCls = 'bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3';
+
+  const DELIVERY_OPTIONS = [
+    { value: 'Courier Delivery', label: 'Courier', sub: '+₹350' },
+    { value: 'FPO Vehicle Dispatch (DC + Gatepass)', label: 'FPO Vehicle', sub: '+₹350' },
+    { value: 'Buyer Pickup from Supplier Site', label: 'Self Pickup', sub: 'Free' }
+  ];
+
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-4 max-w-6xl mx-auto">
       {/* Header */}
       <div>
         <button
           onClick={() => navigate('/agent/orders')}
-          className="text-xs font-semibold text-slate-500 hover:text-emerald-700 flex items-center space-x-1.5 mb-2 transition"
+          className="text-xs font-semibold text-slate-500 hover:text-emerald-700 flex items-center gap-1.5 mb-1 transition"
         >
           <ArrowLeft size={14} />
-          <span>Back to Orders Queue</span>
+          <span>Back to Orders</span>
         </button>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Manual Order Booking (Flow F09)</h1>
-          <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-            Flow F09
-          </span>
-        </div>
-        <p className="text-xs text-slate-500 mt-1">
-          Record customer orders received over phone or in person. Validates available stock and immediately locks inventory.
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">New Manual Order</h1>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Book an order received by phone or in person. Stock is checked and reserved when you create it.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Buyer Registration */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
-              <UserPlus size={16} className="text-emerald-700" />
-              <span>Step 1: Buyer / Client Information</span>
-            </h2>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-              <span className="text-xs text-slate-500 font-semibold shrink-0">Registered Client:</span>
-              <select
-                value={selectedClientId}
-                onChange={(e) => handleClientSelect(e.target.value)}
-                className="w-full sm:w-auto text-xs font-bold bg-emerald-50 text-emerald-950 border border-emerald-300 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-              >
-                {clients.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.businessName || c.name} ({c.district})
-                  </option>
-                ))}
-                <option value="custom">+ Unregistered Custom Buyer</option>
-              </select>
-            </div>
-          </div>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        {/* ---------- Form ---------- */}
+        <div className="lg:col-span-2 space-y-4">
+          {/* Step 1: Buyer */}
+          <section className={cardCls}>
+            <StepTitle
+              n={1}
+              icon={UserPlus}
+              title="Buyer"
+              right={
+                <select
+                  value={selectedClientId}
+                  onChange={(e) => handleClientSelect(e.target.value)}
+                  className="w-full sm:w-72 text-sm font-semibold bg-emerald-50 text-emerald-950 border border-emerald-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                >
+                  {clients.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.businessName || c.name} ({c.district})
+                    </option>
+                  ))}
+                  <option value="custom">+ New buyer (not registered)</option>
+                </select>
+              }
+            />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Customer / Enterprise Name</label>
-              <input
-                type="text"
-                required
-                value={buyerName}
-                onChange={(e) => setBuyerName(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Contact Phone</label>
-              <input
-                type="text"
-                required
-                value={buyerPhone}
-                onChange={(e) => setBuyerPhone(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
-              <input
-                type="email"
-                value={buyerEmail}
-                onChange={(e) => setBuyerEmail(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">District</label>
-              <input
-                type="text"
-                required
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Complete Delivery Address</label>
-              <input
-                type="text"
-                required
-                value={buyerAddress}
-                onChange={(e) => setBuyerAddress(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Order Trade Channel</label>
-              <select
-                value={orderCategory}
-                onChange={(e) => setOrderCategory(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                <option value="Retail / Direct">Retail / Direct Customer</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer GSTIN</label>
-                <input
-                  type="text"
-                  placeholder="33AAB..."
-                  value={buyerGstNumber}
-                  onChange={(e) => setBuyerGstNumber(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Client PO Reference</label>
-                <input
-                  type="text"
-                  placeholder="PO-2026-001"
-                  value={poNumber}
-                  onChange={(e) => setPoNumber(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
-                />
-              </div>
-            </div>
-          </div>
-
-          {selectedClient && (
-            <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center space-x-2">
-                <Building2 size={15} className="text-indigo-700" />
-                <span className="font-bold text-indigo-950">{selectedClient.businessName}</span>
-                <span className="text-indigo-700">({selectedClient.type})</span>
-              </div>
-              <div className="flex items-center space-x-3 font-mono">
-                <span>
-                  Credit Limit: <strong>₹{clientCredit.creditLimit.toLocaleString('en-IN')}</strong>
+            {selectedClient && (
+              <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="flex items-center gap-2">
+                  <Building2 size={15} className="text-indigo-700" />
+                  <span className="font-bold text-indigo-950">{selectedClient.businessName || selectedClient.name}</span>
+                  {selectedClient.type && <span className="text-indigo-700">· {selectedClient.type}</span>}
                 </span>
-                <span className="text-emerald-800">
-                  Available Credit: <strong>₹{clientCredit.availableCredit.toLocaleString('en-IN')}</strong>
+                <span className="flex items-center gap-3">
+                  <span className="text-slate-600">Credit limit <strong className="text-slate-900">{money(clientCredit.creditLimit)}</strong></span>
+                  <span className="text-emerald-800">Available <strong>{money(clientCredit.availableCredit)}</strong></span>
                 </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Product Selection & Stock Validation (Decision D11) */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
-            <ShoppingCart size={16} className="text-emerald-700" />
-            <span>Step 2: Produce & Quantity (Decision D11 Stock Check)</span>
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Select Catalogue Produce</label>
-              <select
-                value={selectedProductId}
-                onChange={(e) => setSelectedProductId(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-              >
-                {products.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} - ₹{p.salesPrice}/{p.unit} [{p.scenario}] (Available: {p.availableQuantity} {p.unit})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Order Quantity ({selectedProduct?.unit})
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                max={selectedProduct?.availableQuantity || 99999}
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              <span className="text-[11px] text-emerald-700 font-semibold block mt-1">
-                Available to lock: {selectedProduct?.availableQuantity} {selectedProduct?.unit}
-              </span>
-            </div>
-          </div>
-
-          {orderCategory === 'Wholesale B2B' && (
-            <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
-              <label className="flex items-center space-x-2 cursor-pointer font-semibold text-indigo-950">
-                <input
-                  type="checkbox"
-                  checked={applyWholesaleSlab}
-                  onChange={(e) => setApplyWholesaleSlab(e.target.checked)}
-                  className="text-indigo-600 rounded"
-                />
-                <span>Apply Wholesale Volume Slab Discount (25+ = 5% off, 50+ = 8% off, 100+ = 12% off)</span>
-              </label>
-              {applyWholesaleSlab && tierPricing.isWholesaleApplied && (
-                <span className="px-2.5 py-0.5 bg-indigo-700 text-white rounded-full font-bold text-[11px]">
-                  {tierPricing.slabBadge} • Rate ₹{effectiveUnitRate}/{selectedProduct?.unit} (Save ₹{tierPricing.wholesaleSavings.toLocaleString('en-IN')})
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Delivery, GST & Payment Options */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-            Step 3: Delivery Mode, Applicable GST (F08-5 / F09) & Payment Method
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Delivery Option</label>
-              <select
-                value={deliveryMode}
-                onChange={(e) => {
-                  setDeliveryMode(e.target.value);
-                  if (e.target.value === 'Buyer Pickup from Supplier Site') {
-                    setDeliveryCharges(0);
-                  } else {
-                    setDeliveryCharges(350);
-                  }
-                }}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                <option value="Courier Delivery">Courier Delivery (+₹350)</option>
-                <option value="FPO Vehicle Dispatch (DC + Gatepass)">FPO Vehicle Dispatch (+₹350 DC)</option>
-                <option value="Buyer Pickup from Supplier Site">Self Pickup (₹0 Free D10)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">GST Tax Slab (F09)</label>
-              <select
-                value={gstOption}
-                onChange={(e) => setGstOption(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-              >
-                <option value="auto">Auto by Produce ({detectedRate}% GST)</option>
-                <option value="0">0% GST (Raw Agri Exempt)</option>
-                <option value="5">5% GST (2.5% CGST + 2.5% SGST)</option>
-                <option value="12">12% GST (6% CGST + 6% SGST)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
-              <select
-                value={paymentMode}
-                onChange={(e) => setPaymentMode(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-              >
-                <option value="NEFT / RTGS Bulk Transfer">NEFT / RTGS Bank Transfer (Paid)</option>
-                <option value="Cash on Delivery">Cash on Delivery (COD)</option>
-                <option value="Online Payment Link">Online Payment (Razorpay Link)</option>
-                <option value="Agent UPI QR">Agent UPI QR</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Cost Summary Box */}
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">
-                Produce Subtotal ({quantity} {selectedProduct?.unit} × ₹{effectiveUnitRate}
-                {tierPricing.isWholesaleApplied && applyWholesaleSlab && orderCategory === 'Wholesale B2B' ? ` • ${tierPricing.slabBadge}` : ''}):
-              </span>
-              <span className="font-semibold text-slate-800">₹{subtotal.toLocaleString()}</span>
-            </div>
-            {orderCategory === 'Wholesale B2B' && applyWholesaleSlab && tierPricing.wholesaleSavings > 0 && (
-              <div className="flex justify-between text-indigo-800 font-semibold">
-                <span>Wholesale Trade Discount Applied:</span>
-                <span>-₹{tierPricing.wholesaleSavings.toLocaleString()} vs standard price</span>
               </div>
             )}
-            <div className="flex justify-between">
-              <span className="text-slate-500">Delivery Fee ({deliveryMode}):</span>
-              <span className="font-semibold text-slate-800">₹{effectiveDelivery.toLocaleString()}</span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Name *</label>
+                <input type="text" required value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className={inputCls} placeholder="Customer or business name" />
+              </div>
+              <div>
+                <label className={labelCls}>Phone *</label>
+                <input type="tel" required value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} className={`${inputCls} font-mono`} placeholder="+91 ..." />
+              </div>
+              <div>
+                <label className={labelCls}>Email</label>
+                <input type="email" value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} className={inputCls} placeholder="name@example.com" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>District *</label>
+                  <input type="text" required value={district} onChange={(e) => setDistrict(e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls}>Pincode</label>
+                  <input type="text" inputMode="numeric" value={pincode} onChange={(e) => setPincode(e.target.value)} className={`${inputCls} font-mono`} />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Delivery address *</label>
+                <textarea
+                  required
+                  rows={1}
+                  value={buyerAddress}
+                  onChange={(e) => setBuyerAddress(e.target.value)}
+                  className={`${inputCls} resize-none`}
+                  placeholder="Door no, street, area, city"
+                />
+              </div>
             </div>
-            <div className="flex justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
-              <span className="text-slate-600 font-medium">
-                Applicable GST ({gstSummary.gstRate}% {gstSummary.gstRate > 0 ? `• CGST ₹${gstSummary.cgst} + SGST ₹${gstSummary.sgst}` : 'Agri Produce Exempt'}):
-              </span>
-              <span className="font-bold text-slate-900 font-mono">₹{gstSummary.gstAmount.toLocaleString()}</span>
+
+            {/* Business details */}
+            <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Order type</label>
+                <select value={orderCategory} onChange={(e) => setOrderCategory(e.target.value)} className={inputCls}>
+                  <option value="Retail / Direct">Retail</option>
+                  <option value="Wholesale B2B">Wholesale (B2B)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Buyer GSTIN</label>
+                <input
+                  type="text"
+                  placeholder="Optional"
+                  value={buyerGstNumber}
+                  onChange={(e) => setBuyerGstNumber(e.target.value.toUpperCase())}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+              {isWholesale && (
+                <div>
+                  <label className={labelCls}>Client PO number</label>
+                  <input
+                    type="text"
+                    placeholder="PO-2026-001"
+                    value={poNumber}
+                    onChange={(e) => setPoNumber(e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              )}
             </div>
-            <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
-              <span>Grand Total (Items + Delivery + GST):</span>
-              <span className="text-emerald-900 font-mono">₹{grandTotal.toLocaleString()}</span>
+          </section>
+
+          {/* Step 2: Produce */}
+          <section className={cardCls}>
+            <StepTitle n={2} icon={ShoppingCart} title="Produce & quantity" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Produce</label>
+                <select value={selectedProductId} onChange={(e) => setSelectedProductId(e.target.value)} className={`${inputCls} font-semibold`}>
+                  {products.map(p => (
+                    <option key={p.id} value={p.id} disabled={Number(p.availableQuantity) <= 0}>
+                      {p.name} — ₹{p.salesPrice}/{p.unit} · {p.availableQuantity} {p.unit} left
+                    </option>
+                  ))}
+                </select>
+                {selectedProduct && (
+                  <p className="text-xs text-slate-500 mt-1.5">
+                    {String(selectedProduct.scenario || '').toUpperCase().endsWith('A') ? 'Ships from supplier site' : 'From FPO warehouse'}
+                    {selectedProduct.sellerName ? ` · ${selectedProduct.sellerName}` : ''}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className={labelCls}>Quantity ({unit})</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={available || 99999}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className={`${inputCls} font-bold ${overStock ? 'border-rose-400 focus:ring-rose-400' : ''}`}
+                />
+                <p className={`text-xs font-semibold mt-1.5 ${overStock ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  {overStock ? `Only ${available} ${unit} available` : `${available} ${unit} available`}
+                </p>
+              </div>
             </div>
-          </div>
+
+            {isWholesale && (
+              <label className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer">
+                <span className="flex items-center gap-2 font-semibold text-indigo-950">
+                  <input
+                    type="checkbox"
+                    checked={applyWholesaleSlab}
+                    onChange={(e) => setApplyWholesaleSlab(e.target.checked)}
+                    className="rounded text-indigo-600"
+                  />
+                  <span>
+                    Wholesale volume discount
+                    <span className="block font-normal text-indigo-700">25+ = 5% · 50+ = 8% · 100+ = 12% off</span>
+                  </span>
+                </span>
+                {slabActive && (
+                  <span className="px-2.5 py-1 bg-indigo-700 text-white rounded-full font-bold text-[11px]">
+                    {tierPricing.slabBadge} · ₹{effectiveUnitRate}/{unit} · Save {money(tierPricing.wholesaleSavings)}
+                  </span>
+                )}
+              </label>
+            )}
+          </section>
+
+          {/* Step 3: Delivery & payment */}
+          <section className={cardCls}>
+            <StepTitle n={3} icon={Truck} title="Delivery & payment" />
+
+            <div>
+              <label className={labelCls}>Delivery</label>
+              <div className="grid grid-cols-3 gap-2">
+                {DELIVERY_OPTIONS.map(opt => {
+                  const active = deliveryMode === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setDeliveryMode(opt.value);
+                        setDeliveryCharges(opt.value === 'Buyer Pickup from Supplier Site' ? 0 : 350);
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-left transition ${
+                        active ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600' : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className={`block text-sm font-bold ${active ? 'text-emerald-900' : 'text-slate-800'}`}>{opt.label}</span>
+                      <span className="block text-xs text-slate-500">{opt.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Payment</label>
+                <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} className={inputCls}>
+                  <option value="Cash on Delivery">Cash on Delivery</option>
+                  <option value="Agent UPI QR">Agent UPI QR</option>
+                  <option value="Online Payment Link">Online payment link (paid)</option>
+                  <option value="NEFT / RTGS Bulk Transfer">Bank transfer – NEFT / RTGS (paid)</option>
+                  {selectedClient && <option value="Wholesale Credit (Net 30)">Credit – pay in 30 days</option>}
+                </select>
+                {overCredit && (
+                  <p className="text-xs text-rose-600 font-semibold mt-1.5">
+                    Order total is more than the available credit ({money(clientCredit.availableCredit)}).
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className={labelCls}>GST</label>
+                <select value={gstOption} onChange={(e) => setGstOption(e.target.value)} className={inputCls}>
+                  <option value="auto">Auto by produce ({detectedRate}%)</option>
+                  <option value="0">0% (exempt)</option>
+                  <option value="5">5%</option>
+                  <option value="12">12%</option>
+                </select>
+              </div>
+            </div>
+          </section>
         </div>
 
-        {/* Submit */}
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/agent/orders')}
-            className="px-5 py-2.5 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50 text-center"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2"
-          >
-            <Save size={16} />
-            <span>Create Order & Lock Stock (F09/F11)</span>
-          </button>
-        </div>
+        {/* ---------- Summary (sticky) ---------- */}
+        <aside className="lg:sticky lg:top-20">
+          <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <h2 className="text-base font-bold text-slate-900">Order summary</h2>
+
+            <div className="text-xs space-y-1">
+              <p className="font-semibold text-slate-900 text-sm truncate" title={buyerName}>{buyerName || 'No buyer yet'}</p>
+              {buyerPhone && <p className="text-slate-500 font-mono">{buyerPhone}</p>}
+              <p className="text-slate-500">{isWholesale ? 'Wholesale' : 'Retail'}{district ? ` · ${district}` : ''}</p>
+            </div>
+
+            <div className="p-3 bg-slate-50 rounded-xl text-xs">
+              <p className="font-semibold text-slate-900">{selectedProduct?.name || 'No produce selected'}</p>
+              <p className="text-slate-500 mt-0.5">{qtyNum} {unit} × ₹{effectiveUnitRate}</p>
+            </div>
+
+            <dl className="text-sm space-y-2">
+              <div className="flex justify-between text-slate-600">
+                <dt>Subtotal</dt>
+                <dd className="font-semibold text-slate-800">{money(subtotal)}</dd>
+              </div>
+              {slabActive && tierPricing.wholesaleSavings > 0 && (
+                <div className="flex justify-between text-indigo-700">
+                  <dt>Wholesale discount</dt>
+                  <dd className="font-semibold">−{money(tierPricing.wholesaleSavings)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between text-slate-600">
+                <dt>Delivery</dt>
+                <dd className="font-semibold text-slate-800">{effectiveDelivery === 0 ? 'Free' : money(effectiveDelivery)}</dd>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <dt>GST ({gstSummary.gstRate}%)</dt>
+                <dd className="font-semibold text-slate-800">{money(gstSummary.gstAmount)}</dd>
+              </div>
+              <div className="flex justify-between items-center pt-3 border-t border-slate-200">
+                <dt className="font-bold text-slate-900">Total</dt>
+                <dd className="text-xl font-extrabold text-emerald-900">{money(grandTotal)}</dd>
+              </div>
+            </dl>
+
+            <p className="text-xs text-slate-500">Payment: <span className="font-semibold text-slate-700">{paymentMode}</span></p>
+
+            <button
+              type="submit"
+              disabled={overStock || overCredit || !selectedProduct}
+              className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2"
+            >
+              <Save size={16} />
+              Create Order
+            </button>
+            {(overStock || overCredit) && (
+              <p className="text-xs text-rose-600 font-semibold text-center">
+                {overStock ? 'Reduce the quantity to available stock.' : 'Order is above the available credit.'}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('/agent/orders')}
+              className="w-full py-2 text-slate-600 text-xs font-semibold rounded-xl hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+          </section>
+        </aside>
       </form>
     </div>
   );

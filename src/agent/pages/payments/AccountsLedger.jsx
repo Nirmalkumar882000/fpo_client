@@ -35,7 +35,7 @@ const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = 
     return {
       dueDate: addDaysToIso(receivedDate, cycleDays),
       isDue: false,
-      label: 'Paid & Settled ✓',
+      label: 'Paid',
       badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200'
     };
   }
@@ -48,7 +48,7 @@ const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = 
     return {
       dueDate,
       isDue: true,
-      label: cycleDays === 0 ? 'Payment Cycle Due (Immediate)' : `Payment Cycle Due (Since ${formatDate(dueDate)})`,
+      label: cycleDays === 0 ? 'Due now' : `Overdue since ${formatDate(dueDate)}`,
       badgeClass: 'bg-rose-50 text-rose-800 border border-rose-300'
     };
   }
@@ -57,7 +57,7 @@ const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = 
   return {
     dueDate,
     isDue: false,
-    label: `Not Due Yet (${diffDays}d left • ${formatDate(dueDate)})`,
+    label: `Due in ${diffDays} day${diffDays === 1 ? '' : 's'} · ${formatDate(dueDate)}`,
     badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200'
   };
 };
@@ -201,7 +201,7 @@ export const AccountsLedger = () => {
     const sup = suppliers.find(s => s.id === entry.supplierId || s.name === entry.supplierName);
     setCommsConfig({
       isOpen: true,
-      title: 'F14 / F24: Send Supplier Payment Advice (SMS / WhatsApp Web)',
+      title: 'Send Payment Advice to Supplier',
       subtitle: `${entry.supplierName} • Ref: ${entry.paymentRef || entry.id}`,
       recipientName: entry.supplierName,
       recipientPhone: sup?.mobile || '+91 94431 82740',
@@ -215,249 +215,202 @@ export const AccountsLedger = () => {
     });
   };
 
-  // Pay / history / advice buttons shared by Scenario A & B rows.
+  const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
+  const iconBtn = 'p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition inline-flex items-center gap-1 text-xs font-semibold';
+
+  // Pay / history / advice buttons shared by supplier-site & warehouse rows.
   const renderPayoutActions = (row, payLabel, payClass) => {
     const check = canPaySupplier(row);
     const hasPayments = (row.payments || []).length > 0 || Number(row.debitAmount) > 0;
     return (
-      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+      <div className="flex items-center justify-end gap-1.5">
         {Number(row.balance) > 0 && (
           <button
             onClick={() => check.ok && setPayEntry(row)}
             disabled={!check.ok}
             title={check.ok ? 'Record a full or part payment to this supplier' : check.reason}
-            className={`px-2.5 py-1 text-white font-semibold text-xs rounded-lg transition disabled:bg-slate-300 disabled:cursor-not-allowed ${payClass}`}
+            className={`px-3 py-1.5 text-white font-semibold text-xs rounded-lg transition whitespace-nowrap disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${payClass}`}
           >
             {check.ok ? payLabel : check.label}
           </button>
         )}
+        {Number(row.balance) <= 0 && (
+          <span className="px-2.5 py-1 text-xs font-semibold text-emerald-700 inline-flex items-center gap-1 whitespace-nowrap">
+            <CheckCircle2 size={13} /> Settled
+          </span>
+        )}
         {hasPayments && (
-          <button
-            onClick={() => setHistoryEntry(row)}
-            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition flex items-center gap-1"
-            title="Payout history"
-          >
-            <History size={12} />
-            <span>{(row.payments || []).length || 1}</span>
+          <button onClick={() => setHistoryEntry(row)} className={`${iconBtn} hover:bg-slate-50`} title="Payment history">
+            <History size={13} /> {(row.payments || []).length || 1}
           </button>
         )}
         {hasPayments && (
           <button
             onClick={() => openPaymentAdviceComms(row)}
-            className="px-2.5 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            className={`${iconBtn} hover:bg-emerald-50 hover:text-[#075E54]`}
+            title="Send payment advice to supplier (SMS / WhatsApp)"
           >
-            <MessageSquare size={12} />
-            <span>Advice</span>
+            <MessageSquare size={13} />
           </button>
         )}
       </div>
     );
   };
 
-  // SCENARIO A COLUMNS: Buyer Payment Complete, Order Total, Commission Obtained, Supplier Payable
+  // ---------- Supplier-site orders (Scenario A) ----------
   const scenarioAColumns = [
     {
-      header: 'Ledger / Order Ref',
+      header: 'Order',
       accessor: 'id',
       render: (row) => (
-        <div>
-          <span className="font-mono font-bold text-slate-900">{row.orderId || row.id}</span>
-          <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Supplier & Produce (Scenario A)',
-      accessor: 'supplierName',
-      render: (row) => (
-        <div>
-          <span className="font-bold text-slate-900 block">{row.supplierName}</span>
-          <span className="text-[11px] text-slate-500">{row.description}</span>
-        </div>
-      )
-    },
-    {
-      header: 'Payment Completed by Buyer',
-      accessor: 'buyerPaymentStatus',
-      render: (row) => (
-        <div>
-          <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${row.buyerPaymentCompleted
-            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-            : 'bg-amber-50 text-amber-800 border border-amber-200'
-            }`}>
+        <div className="whitespace-nowrap space-y-1">
+          <p className="font-mono font-bold text-sm text-slate-900">{row.orderId || row.id}</p>
+          <p className="text-[11px] text-slate-400">{formatDate(row.date)}</p>
+          <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${row.buyerPaymentCompleted ? 'text-emerald-700' : 'text-amber-700'}`}>
             {row.buyerPaymentCompleted ? <CheckCircle2 size={11} /> : <Clock size={11} />}
-            <span>{row.buyerPaymentCompleted ? `Completed (${row.buyerPaymentStatus})` : `Pending (${row.buyerPaymentStatus})`}</span>
+            {row.buyerPaymentCompleted ? 'Buyer paid' : 'Buyer payment pending'}
           </span>
         </div>
       )
     },
     {
-      header: 'Order Total & Charges (Transport/GST)',
+      header: 'Supplier & Items',
+      accessor: 'supplierName',
+      render: (row) => (
+        <div className="max-w-[260px]">
+          <p className="font-semibold text-sm text-slate-900">{row.supplierName}</p>
+          <p className="text-[11px] text-slate-500 line-clamp-2" title={row.description}>{row.description}</p>
+        </div>
+      )
+    },
+    {
+      header: 'Order Total',
       accessor: 'orderTotal',
       render: (row) => (
-        <div className="text-xs space-y-0.5">
-          <span className="font-mono font-bold text-slate-900 block">
-            ₹{Number(row.orderTotal || 0).toLocaleString('en-IN')}
-          </span>
-          <span className="text-[10px] text-slate-500 block">
-            Produce ₹{Number(row.produceSubtotal || row.orderTotal || 0).toLocaleString('en-IN')}
-          </span>
-          <span className="text-[10px] text-sky-800 font-semibold block">
-            Transport: ₹{Number(row.transportCharges || 0).toLocaleString('en-IN')} • GST: ₹{Number(row.gstAmount || 0).toLocaleString('en-IN')}
-          </span>
-          {Number(row.gatewayFee) > 0 && (
-            <span className="text-[10px] text-slate-500 block">Gateway: ₹{Number(row.gatewayFee).toLocaleString('en-IN')}</span>
-          )}
+        <div className="whitespace-nowrap">
+          <p className="font-bold text-sm text-slate-900">{money(row.orderTotal)}</p>
+          <p className="text-[11px] text-slate-500">
+            Delivery {money(row.transportCharges)} · GST {money(row.gstAmount)}
+          </p>
         </div>
       )
     },
     {
-      header: 'FPO Commission Obtained',
+      header: 'FPO Earns',
       accessor: 'commissionObtained',
       render: (row) => {
-        const commPct = row.orderTotal > 0 ? Math.round((row.commissionObtained / row.orderTotal) * 100) : 0;
+        const pct = row.orderTotal > 0 ? Math.round((row.commissionObtained / row.orderTotal) * 100) : 0;
         return (
-          <div>
-            <span className="font-mono font-extrabold text-emerald-800 text-xs block">
-              +₹{Number(row.commissionObtained || 0).toLocaleString('en-IN')}
-            </span>
-            <span className="text-[10px] text-slate-500">{commPct}% FPO Share</span>
+          <div className="whitespace-nowrap">
+            <p className="font-bold text-sm text-emerald-700">+{money(row.commissionObtained)}</p>
+            <p className="text-[11px] text-slate-500">{pct}% commission</p>
           </div>
         );
       }
     },
     {
-      header: 'Supplier Payable & Status',
+      header: 'Supplier Gets',
       accessor: 'balance',
-      render: (row) => (
-        <div className="text-xs space-y-0.5">
-          <span className="font-mono font-bold text-slate-900 block">
-            ₹{Number(row.creditAmount || 0).toLocaleString('en-IN')}
-          </span>
-          {Number(row.debitAmount) > 0 && (
-            <span className="text-[10px] text-emerald-700 font-semibold block">
-              Paid ₹{Number(row.debitAmount).toLocaleString('en-IN')} • Bal ₹{Number(row.balance || 0).toLocaleString('en-IN')}
-            </span>
-          )}
-          <span className={`text-[10px] font-bold block ${row.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-            {row.status}
-          </span>
-          {row.dispatchStatus && (
-            <span className={`text-[10px] font-semibold block ${row.supplierDelivered ? 'text-emerald-700' : 'text-sky-800'}`}>
-              Delivery: {row.dispatchStatus}
-            </span>
-          )}
-          {row.orderStatus && row.orderStatus !== 'Delivered' && Number(row.balance) > 0 && (
-            <span className="text-[10px] text-slate-400 block">Order: {row.orderStatus}</span>
-          )}
-        </div>
-      )
-    },
-    {
-      header: 'Actions',
-      className: 'text-right',
-      render: (row) => renderPayoutActions(row, 'Pay Supplier (F14)', 'bg-emerald-700 hover:bg-emerald-800')
-    }
-  ];
-
-  // SCENARIO B COLUMNS: Base Cost Price vs Selling Price + Agreed Payment Cycle Due Check
-  const scenarioBColumns = [
-    {
-      header: 'Batch / Entry & Date',
-      accessor: 'id',
-      render: (row) => (
-        <div>
-          <span className="font-mono font-bold text-slate-900">{row.id}</span>
-          <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Supplier & Produce (Scenario B)',
-      accessor: 'supplierName',
-      render: (row) => (
-        <div>
-          <span className="font-bold text-slate-900 block">{row.supplierName}</span>
-          <span className="text-[11px] text-slate-500">{row.productName}</span>
-        </div>
-      )
-    },
-    {
-      header: 'Base Cost vs Selling Price',
-      accessor: 'baseCostPrice',
       render: (row) => {
-        const marginUnit = Math.max(0, Number(row.sellingPrice || 0) - Number(row.baseCostPrice || 0));
+        const paid = Number(row.debitAmount) || 0;
+        const bal = Number(row.balance) || 0;
         return (
-          <div className="text-xs space-y-0.5">
-            <div className="flex items-center space-x-2">
-              <span className="text-slate-500">Base Cost:</span>
-              <strong className="font-mono text-slate-900">₹{row.baseCostPrice}/{row.unit}</strong>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="text-slate-500">Selling Price:</span>
-              <strong className="font-mono text-emerald-800">₹{row.sellingPrice}/{row.unit}</strong>
-            </div>
-            <span className="text-[10px] font-bold text-sky-800 bg-sky-50 px-1.5 py-0.2 rounded inline-block">
-              FPO Margin: +₹{marginUnit}/{row.unit}
-            </span>
-          </div>
-        );
-      }
-    },
-    {
-      header: 'Profit / Loss',
-      accessor: 'sellingPrice',
-      render: (row) => {
-        const profitUnit = Number(row.sellingPrice || 0) - Number(row.baseCostPrice || 0);
-        const qty = Number(row.quantity) || 1;
-        const totalProfit = profitUnit * qty;
-        const isProfit = profitUnit >= 0;
-        return (
-          <div className="text-xs space-y-0.5">
-            <span className={`font-mono font-bold block ${isProfit ? 'text-emerald-700' : 'text-rose-600'}`}>
-              {isProfit ? '+' : '-'}₹{Math.abs(profitUnit).toLocaleString('en-IN')}/{row.unit || 'Unit'}
-            </span>
-            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded inline-block ${isProfit ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-              {isProfit ? 'Profit' : 'Loss'} ({isProfit ? '+' : '-'}₹{Math.abs(totalProfit).toLocaleString('en-IN')})
-            </span>
-            {Number(row.transportCharges || 0) > 0 && (
-              <span className="text-[10px] text-slate-500 block">
-                Transport: ₹{Number(row.transportCharges).toLocaleString('en-IN')}
-              </span>
+          <div className="whitespace-nowrap">
+            <p className="font-bold text-sm text-slate-900">{money(row.creditAmount)}</p>
+            <p className={`text-[11px] font-semibold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+              {bal <= 0 ? 'Fully paid' : paid > 0 ? `Paid ${money(paid)} · ${money(bal)} due` : `${money(bal)} due`}
+            </p>
+            {row.dispatchStatus && (
+              <p className={`text-[11px] ${row.supplierDelivered ? 'text-emerald-700' : 'text-sky-700'}`}>{row.dispatchStatus}</p>
             )}
           </div>
         );
       }
     },
     {
-      header: 'Total Payable & Balance',
-      accessor: 'creditAmount',
+      header: 'Actions',
+      className: 'text-right',
+      render: (row) => renderPayoutActions(row, `Pay ${money(row.balance)}`, 'bg-emerald-700 hover:bg-emerald-800')
+    }
+  ];
+
+  // ---------- Warehouse purchases (Scenario B) ----------
+  const scenarioBColumns = [
+    {
+      header: 'Produce & Supplier',
+      accessor: 'supplierName',
       render: (row) => (
-        <div className="text-xs">
-          <span className="font-mono font-bold text-slate-900 block">
-            ₹{Number(row.creditAmount || 0).toLocaleString('en-IN')}
-          </span>
-          <span className={`text-[11px] font-bold ${row.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-            Due Bal: ₹{Number(row.balance || 0).toLocaleString('en-IN')}
-          </span>
-          {Number(row.debitAmount) > 0 && (
-            <span className="text-[10px] text-emerald-700 font-semibold block">
-              Paid ₹{Number(row.debitAmount).toLocaleString('en-IN')} • {row.status}
-            </span>
-          )}
+        <div className="max-w-[240px]">
+          <p className="font-semibold text-sm text-slate-900 truncate" title={row.productName}>{row.productName}</p>
+          <p className="text-xs text-slate-600 truncate">{row.supplierName}</p>
+          <p className="text-[11px] text-slate-400">
+            <span className="font-mono">{row.id}</span> · {formatDate(row.date)}
+          </p>
         </div>
       )
     },
     {
-      header: 'Agreed Payment Cycle & Due Status',
+      header: 'Cost → Selling',
+      accessor: 'baseCostPrice',
+      render: (row) => {
+        const m = Number(row.sellingPrice || 0) - Number(row.baseCostPrice || 0);
+        return (
+          <div className="whitespace-nowrap">
+            <p className="text-sm text-slate-900">
+              <span className="text-slate-500">₹{row.baseCostPrice}</span>
+              <span className="mx-1 text-slate-400">→</span>
+              <span className="font-bold">₹{row.sellingPrice}</span>
+              <span className="text-xs text-slate-500">/{row.unit}</span>
+            </p>
+            <p className={`text-[11px] font-semibold ${m >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              {m >= 0 ? '+' : '−'}₹{Math.abs(m)}/{row.unit} margin
+            </p>
+          </div>
+        );
+      }
+    },
+    {
+      header: 'Profit',
+      accessor: 'sellingPrice',
+      render: (row) => {
+        const unitP = Number(row.sellingPrice || 0) - Number(row.baseCostPrice || 0);
+        const qty = Number(row.quantity) || 1;
+        const total = unitP * qty;
+        return (
+          <div className="whitespace-nowrap">
+            <p className={`font-bold text-sm ${total >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              {total >= 0 ? '+' : '−'}{money(Math.abs(total))}
+            </p>
+            <p className="text-[11px] text-slate-500">on {qty} {row.unit}</p>
+          </div>
+        );
+      }
+    },
+    {
+      header: 'Payable',
+      accessor: 'creditAmount',
+      render: (row) => {
+        const paid = Number(row.debitAmount) || 0;
+        const bal = Number(row.balance) || 0;
+        return (
+          <div className="whitespace-nowrap">
+            <p className="font-bold text-sm text-slate-900">{money(row.creditAmount)}</p>
+            <p className={`text-[11px] font-semibold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+              {bal <= 0 ? 'Fully paid' : paid > 0 ? `Paid ${money(paid)} · ${money(bal)} due` : `${money(bal)} due`}
+            </p>
+          </div>
+        );
+      }
+    },
+    {
+      header: 'Payment Due',
       accessor: 'agreedPaymentCycle',
       render: (row) => (
-        <div className="text-xs space-y-1">
-          <span className="font-bold text-slate-800 flex items-center space-x-1">
-            <CalendarClock size={12} className="text-sky-700" />
-            <span>{row.agreedPaymentCycle}</span>
-          </span>
-          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold ${row.dueMeta?.badgeClass}`}>
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap">
+            <CalendarClock size={12} className="text-slate-400" /> {row.agreedPaymentCycle}
+          </p>
+          <span className={`block w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${row.dueMeta?.badgeClass}`}>
             {row.dueMeta?.label}
           </span>
         </div>
@@ -468,21 +421,21 @@ export const AccountsLedger = () => {
       className: 'text-right',
       render: (row) => renderPayoutActions(
         row,
-        row.dueMeta?.isDue ? 'Pay Due Now (F24)' : 'Pay Early (F24)',
+        row.dueMeta?.isDue ? 'Pay Now' : 'Pay Early',
         row.dueMeta?.isDue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'
       )
     }
   ];
 
-  // Supplier payments register (cash-out side of the supplier ledger).
+  // ---------- Payments made to suppliers ----------
   const paymentColumns = [
     {
-      header: 'Paid On & Payment ID',
+      header: 'Date',
       accessor: 'paidOn',
       render: (row) => (
-        <div>
-          <span className="font-bold text-slate-900 text-xs">{row.paidOn ? formatDate(row.paidOn) : '—'}</span>
-          <p className="text-[10px] text-slate-400 font-mono">{row.id}</p>
+        <div className="whitespace-nowrap">
+          <p className="font-semibold text-sm text-slate-900">{row.paidOn ? formatDate(row.paidOn) : '—'}</p>
+          <p className="text-[11px] text-slate-400 font-mono">{row.id}</p>
         </div>
       )
     },
@@ -491,31 +444,18 @@ export const AccountsLedger = () => {
       accessor: 'supplierName',
       render: (row) => (
         <div>
-          <span className="font-bold text-slate-900 block text-xs">{row.supplierName}</span>
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${row.scenario === 'Scenario A' ? 'bg-amber-50 text-amber-800' : 'bg-sky-50 text-sky-800'}`}>
-            {row.scenario === 'Scenario A' ? 'Scenario A • Supplier site' : 'Scenario B • Warehouse'}
-          </span>
+          <p className="font-semibold text-sm text-slate-900">{row.supplierName}</p>
+          <p className="text-[11px] text-slate-500">{row.scenario === 'Scenario A' ? 'Supplier site' : 'FPO warehouse'}</p>
         </div>
       )
     },
     {
-      header: 'Against (Order / Batch)',
+      header: 'For',
       accessor: 'against',
       render: (row) => (
-        <div className="text-xs max-w-[220px]">
-          <span className="font-mono font-semibold text-emerald-800">{row.against}</span>
-          <p className="text-[10px] text-slate-500 truncate" title={row.description}>{row.description}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Mode & Reference',
-      accessor: 'mode',
-      render: (row) => (
-        <div className="text-xs">
-          <span className="font-semibold text-slate-800">{row.mode}</span>
-          <p className="text-[10px] text-slate-500 font-mono">{row.reference || (row.mode === 'Cash' ? 'Cash' : '—')}</p>
-          {row.recordedBy && <p className="text-[10px] text-slate-400">By {row.recordedBy}</p>}
+        <div className="max-w-[220px]">
+          <p className="font-mono text-xs font-semibold text-emerald-800">{row.against}</p>
+          <p className="text-[11px] text-slate-500 truncate" title={row.description}>{row.description}</p>
         </div>
       )
     },
@@ -523,20 +463,23 @@ export const AccountsLedger = () => {
       header: 'Amount Paid',
       accessor: 'amount',
       render: (row) => (
-        <span className="font-mono font-extrabold text-rose-700 text-sm">
-          -₹{Number(row.amount || 0).toLocaleString('en-IN')}
-        </span>
+        <div className="whitespace-nowrap">
+          <p className="font-bold text-sm text-slate-900">{money(row.amount)}</p>
+          <p className="text-[11px] text-slate-500">
+            {row.mode}{row.reference ? <> · <span className="font-mono">{row.reference}</span></> : ''}
+          </p>
+        </div>
       )
     },
     {
-      header: 'Payable & Balance After',
+      header: 'Balance After',
       accessor: 'balanceAfter',
       render: (row) => (
-        <div className="text-xs">
-          <span className="text-slate-500">Total ₹{Number(row.payableTotal).toLocaleString('en-IN')}</span>
-          <p className={`font-bold ${row.balanceAfter > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-            {row.balanceAfter > 0 ? `Bal ₹${Number(row.balanceAfter).toLocaleString('en-IN')}` : 'Settled'}
+        <div className="whitespace-nowrap">
+          <p className={`text-sm font-semibold ${row.balanceAfter > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+            {row.balanceAfter > 0 ? `${money(row.balanceAfter)} due` : 'Settled'}
           </p>
+          <p className="text-[11px] text-slate-500">of {money(row.payableTotal)}</p>
         </div>
       )
     },
@@ -548,201 +491,162 @@ export const AccountsLedger = () => {
         return entry ? (
           <button
             onClick={() => openPaymentAdviceComms(entry, row)}
-            className="px-2.5 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition inline-flex items-center space-x-1"
+            className={`${iconBtn} px-2.5 hover:bg-emerald-50 hover:text-[#075E54]`}
+            title="Send payment advice to supplier (SMS / WhatsApp)"
           >
-            <MessageSquare size={12} />
-            <span>Advice</span>
+            <MessageSquare size={13} /> Advice
           </button>
         ) : null;
       }
     }
   ];
 
+  // ---------- FPO commission income ----------
   const commissionColumns = [
     {
-      header: 'Commission ID & Date',
-      accessor: 'id',
+      header: 'Order',
+      accessor: 'orderId',
       render: (row) => (
-        <div>
-          <span className="font-mono font-bold text-slate-800">{row.id}</span>
-          <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
+        <div className="whitespace-nowrap">
+          <p className="font-mono font-bold text-sm text-slate-900">{row.orderId}</p>
+          <p className="text-[11px] text-slate-400">{formatDate(row.date)} · <span className="font-mono">{row.id}</span></p>
         </div>
       )
     },
     {
-      header: 'Order Reference',
-      accessor: 'orderId',
-      render: (row) => (
-        <span className="font-mono text-xs font-semibold text-slate-800">{row.orderId}</span>
-      )
-    },
-    {
-      header: 'Gross Sales & Charges',
+      header: 'Sale Amount',
       accessor: 'salesAmount',
       render: (row) => {
         const linkedOrd = orders.find(o => o.id === row.orderId);
         const transport = Number(row.transportCharges ?? linkedOrd?.deliveryCharges ?? linkedOrd?.deliveryFee ?? 0);
         const gst = Number(row.gstAmount ?? linkedOrd?.gstAmount ?? 0);
         return (
-          <div className="text-xs space-y-0.5">
-            <span className="font-bold text-slate-900 font-mono block">
-              ₹{Number(row.salesAmount || 0).toLocaleString('en-IN')}
-            </span>
-            <span className="text-[10px] text-sky-800 font-semibold block">
-              Transport: ₹{transport.toLocaleString('en-IN')} • GST: ₹{gst.toLocaleString('en-IN')}
-            </span>
+          <div className="whitespace-nowrap">
+            <p className="font-bold text-sm text-slate-900">{money(row.salesAmount)}</p>
+            <p className="text-[11px] text-slate-500">Delivery {money(transport)} · GST {money(gst)}</p>
           </div>
         );
       }
     },
     {
-      header: 'Supplier Base Share',
+      header: 'Supplier Share',
       accessor: 'supplierPayable',
-      render: (row) => (
-        <span className="text-slate-500 text-xs">
-          ₹{Number(row.supplierPayable || 0).toLocaleString()}
-        </span>
-      )
+      render: (row) => <span className="text-sm text-slate-700 whitespace-nowrap">{money(row.supplierPayable)}</span>
     },
     {
-      header: 'FPO Commission Earned',
+      header: 'FPO Commission',
       accessor: 'commissionEarned',
-      render: (row) => (
-        <span className="text-sm font-bold text-emerald-900">
-          ₹{Number(row.commissionEarned || 0).toLocaleString()}
-        </span>
-      )
+      render: (row) => <span className="text-sm font-bold text-emerald-700 whitespace-nowrap">+{money(row.commissionEarned)}</span>
     },
     {
       header: 'Status',
       accessor: 'status',
       render: (row) => (
-        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
           {row.status}
         </span>
       )
     }
   ];
 
+  const TABS = [
+    { key: 'scenarioA', label: 'Supplier-site Orders', count: scenarioAEntries.length, hint: 'Scenario A' },
+    { key: 'scenarioB', label: 'Warehouse Purchases', count: scenarioBEntries.length, hint: 'Scenario B' },
+    { key: 'payments', label: 'Payments Made', count: paymentRegister.length },
+    { key: 'commission', label: 'FPO Commission', count: rawCommissionEntries.length }
+  ];
+
   const tableConfig =
     activeLedgerTab === 'scenarioA'
-      ? { columns: scenarioAColumns, data: scenarioAEntries, placeholder: 'Search Scenario A order, buyer, supplier...' }
+      ? { columns: scenarioAColumns, data: scenarioAEntries, placeholder: 'Search order, buyer or supplier...' }
       : activeLedgerTab === 'scenarioB'
-        ? { columns: scenarioBColumns, data: scenarioBEntries, placeholder: 'Search Scenario B batch, supplier, cycle...' }
+        ? { columns: scenarioBColumns, data: scenarioBEntries, placeholder: 'Search produce, supplier or batch...' }
         : activeLedgerTab === 'payments'
-          ? { columns: paymentColumns, data: paymentRegister, placeholder: 'Search supplier, order, UTR / reference...' }
-          : { columns: commissionColumns, data: rawCommissionEntries, placeholder: 'Search FPO commission income records...' };
+          ? { columns: paymentColumns, data: paymentRegister, placeholder: 'Search supplier, order or reference...' }
+          : { columns: commissionColumns, data: rawCommissionEntries, placeholder: 'Search order...' };
+
+  const dueNowCount = scenarioBEntries.filter(r => r.dueMeta?.isDue).length;
+  const KPIS = [
+    {
+      label: 'Owed to suppliers',
+      value: money(totalSupplierPayables),
+      sub: `Paid so far ${money(totalPaidToSuppliers)}`,
+      tone: 'text-slate-900',
+      icon: <Wallet size={18} />, iconTone: 'bg-amber-50 text-amber-700'
+    },
+    {
+      label: 'FPO commission earned',
+      value: money(totalCommissionRealized),
+      sub: 'From completed sales',
+      tone: 'text-emerald-800',
+      icon: <TrendingUp size={18} />, iconTone: 'bg-emerald-50 text-emerald-700'
+    },
+    {
+      label: 'Delivery & GST collected',
+      value: money(totalTransportAll + totalGstAll),
+      sub: `Delivery ${money(totalTransportAll)} · GST ${money(totalGstAll)}`,
+      tone: 'text-slate-900',
+      icon: <span className="text-[11px] font-bold">GST</span>, iconTone: 'bg-sky-50 text-sky-700'
+    },
+    {
+      label: 'Warehouse payments due',
+      value: `${dueNowCount} due now`,
+      sub: 'Suppliers past their payment date',
+      tone: dueNowCount > 0 ? 'text-rose-700' : 'text-slate-900',
+      icon: <AlertCircle size={18} />, iconTone: dueNowCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-500',
+      onClick: () => setActiveLedgerTab('scenarioB')
+    }
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Accounts & Supplier Ledgers</h1>
-            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-              Flows F14 & F24
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Scenario A buyer payment & commission audit vs Scenario B cost-to-selling comparison and seller agreed payment cycle tracking.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Accounts & Ledgers</h1>
+        <p className="text-xs text-slate-500 mt-1">
+          What the FPO owes suppliers, what it has paid, and the commission it has earned.
+        </p>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-bold uppercase text-slate-400">Outstanding Supplier Payables</span>
-            <p className="text-2xl font-bold text-slate-900 mt-1">₹{totalSupplierPayables.toLocaleString()}</p>
-            <p className="text-[11px] text-amber-700 mt-0.5">Across Scenario A & B settlements</p>
-            <p className="text-[11px] text-emerald-700 font-semibold">Paid so far: ₹{totalPaidToSuppliers.toLocaleString('en-IN')}</p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-lg">
-            ₹
-          </div>
-        </div>
-
-        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-bold uppercase text-slate-400">FPO Commission Earned</span>
-            <p className="text-2xl font-bold text-emerald-950 mt-1">₹{totalCommissionRealized.toLocaleString()}</p>
-            <p className="text-[11px] text-emerald-700 mt-0.5">Realized commission income on sales</p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-lg">
-            %
-          </div>
-        </div>
-
-        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-bold uppercase text-slate-400">Delivery & GST Collected</span>
-            <p className="text-2xl font-bold text-sky-900 mt-1">
-              ₹{(totalTransportAll + totalGstAll).toLocaleString()}
-            </p>
-            <p className="text-[11px] text-sky-700 mt-0.5">
-              Transport: ₹{totalTransportAll.toLocaleString()} • GST: ₹{totalGstAll.toLocaleString()}
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold text-xs">
-            GST
-          </div>
-        </div>
-
-        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-xs font-bold uppercase text-slate-400">Scenario B Cycle Dues Alert</span>
-            <p className="text-2xl font-bold text-rose-700 mt-1">
-              {scenarioBEntries.filter(r => r.dueMeta?.isDue).length} Due Now
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">Suppliers reaching agreed payment cycle date</p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-            <AlertCircle size={20} />
-          </div>
-        </div>
+        {KPIS.map(k => {
+          const Tag = k.onClick ? 'button' : 'div';
+          return (
+            <Tag
+              key={k.label}
+              type={k.onClick ? 'button' : undefined}
+              onClick={k.onClick}
+              className={`p-4 bg-white rounded-2xl border border-slate-200 shadow-xs flex items-start justify-between gap-3 text-left ${k.onClick ? 'hover:border-rose-200 transition' : ''}`}
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-500">{k.label}</p>
+                <p className={`text-xl font-bold mt-1 ${k.tone}`}>{k.value}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5 truncate">{k.sub}</p>
+              </div>
+              <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${k.iconTone}`}>{k.icon}</span>
+            </Tag>
+          );
+        })}
       </div>
 
-      {/* Tab switch directly above Ledger List View */}
-      <div className="flex flex-wrap items-center p-1.5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs gap-1.5 w-fit">
-        <button
-          onClick={() => setActiveLedgerTab('scenarioA')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${activeLedgerTab === 'scenarioA'
-            ? 'bg-[#0f766e] text-white shadow-xs'
-            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center p-1.5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs gap-1 w-fit">
+        {TABS.map(t => (
+          <button
+            key={t.key}
+            onClick={() => setActiveLedgerTab(t.key)}
+            title={t.hint}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${
+              activeLedgerTab === t.key ? 'bg-[#0f766e] text-white shadow-xs' : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
             }`}
-        >
-          Scenario A Ledger ({scenarioAEntries.length})
-        </button>
-        <button
-          onClick={() => setActiveLedgerTab('scenarioB')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${activeLedgerTab === 'scenarioB'
-            ? 'bg-[#0f766e] text-white shadow-xs'
-            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
-            }`}
-        >
-          Scenario B Cost & Cycle ({scenarioBEntries.length})
-        </button>
-        <button
-          onClick={() => setActiveLedgerTab('payments')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-1 ${activeLedgerTab === 'payments'
-            ? 'bg-[#0f766e] text-white shadow-xs'
-            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
-            }`}
-        >
-          <Wallet size={12} />
-          Supplier Payments ({paymentRegister.length})
-        </button>
-        <button
-          onClick={() => setActiveLedgerTab('commission')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${activeLedgerTab === 'commission'
-            ? 'bg-[#0f766e] text-white shadow-xs'
-            : 'text-slate-600 hover:bg-[#f4f8f7] hover:text-slate-900'
-            }`}
-        >
-          FPO Commission Ledger ({rawCommissionEntries.length})
-        </button>
+          >
+            {t.label}
+            <span className={`px-1.5 rounded-full text-[10px] ${activeLedgerTab === t.key ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>
+              {t.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Ledger Table */}
