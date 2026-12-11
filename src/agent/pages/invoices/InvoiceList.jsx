@@ -94,7 +94,7 @@ const deliveryBadgeClass = (status) => {
 };
 
 export const InvoiceList = () => {
-  const { invoices, fpo, updateInvoice, orders = [], ledgers, suppliers = [] } = useApp();
+  const { invoices, fpo, updateInvoice, orders = [], ledgers, suppliers = [], updateSupplierDispatch, showToast } = useApp();
   // ?order=<id> (from Orders → Mark Delivered) opens the supplier popup directly.
   const [searchParams, setSearchParams] = useSearchParams();
   const [supplierOrderId, setSupplierOrderId] = useState(() => searchParams.get('order'));
@@ -209,127 +209,142 @@ export const InvoiceList = () => {
     window.print();
   };
 
+  // One-click delivery confirmation — no popup, status changes straight away.
+  const confirmSupplierDelivery = (order, p) => {
+    const leg = getSupplierDispatch(order, p.supplierKey);
+    updateSupplierDispatch(order.id, p.supplierKey, { status: 'Delivered to Buyer', mode: leg.mode });
+    showToast?.(`${p.supplierName}: marked Delivered to Buyer. Supplier payment is now unlocked.`);
+  };
+
+  const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
+
+  const iconBtn = 'p-2 rounded-lg border transition inline-flex items-center justify-center';
+
   const columns = [
     {
-      header: 'Invoice # & Date',
+      header: 'Invoice',
       accessor: 'invoiceNumber',
       render: (row) => (
-        <div>
-          <span className="font-mono font-bold text-slate-900">{row.invoiceNumber}</span>
-          <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${
-            isProforma(row)
-              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-          }`}>
-            {isProforma(row) ? 'Proforma' : 'Tax Invoice'}
-          </span>
-          <p className="text-[11px] text-slate-400 mt-0.5">{row.date}</p>
-          {!isProforma(row) && row.proformaNumber && (
-            <p className="text-[10px] text-slate-400 font-mono">Proforma Ref: {row.proformaNumber}</p>
+        <div className="min-w-[150px] space-y-1">
+          <p className="font-mono text-sm font-bold text-slate-900 whitespace-nowrap">
+            {row.invoiceNumber || <span className="text-slate-400 font-sans font-normal text-xs">No number</span>}
+          </p>
+          <div className="flex items-center gap-1.5">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${
+              isProforma(row)
+                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            }`}>
+              {isProforma(row) ? 'Proforma' : 'Tax Invoice'}
+            </span>
+            <span className="text-[11px] text-slate-400 whitespace-nowrap">{row.date}</span>
+          </div>
+          <p className="text-[11px] text-slate-500 whitespace-nowrap">
+            Order: <span className="font-mono font-semibold text-emerald-800">{row.orderId}</span>
+          </p>
+        </div>
+      )
+    },
+    {
+      header: 'Buyer',
+      accessor: 'buyerDetails',
+      render: (row) => (
+        <div className="text-xs max-w-[200px]">
+          <p className="font-semibold text-slate-800 truncate" title={row.buyerDetails?.name}>
+            {row.buyerDetails?.name || '—'}
+          </p>
+          {row.buyerDetails?.address && (
+            <p className="text-slate-500 truncate" title={row.buyerDetails.address}>{row.buyerDetails.address}</p>
           )}
         </div>
       )
     },
     {
-      header: 'Order Reference',
-      accessor: 'orderId',
+      header: 'Amount',
+      accessor: 'grandTotal',
       render: (row) => (
-        <span className="font-mono text-xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">
-          {row.orderId}
-        </span>
-      )
-    },
-    {
-      header: 'Buyer Details',
-      accessor: 'buyerDetails',
-      render: (row) => (
-        <div className="text-xs">
-          <p className="font-bold text-slate-800">{row.buyerDetails?.name}</p>
-          <p className="text-slate-500 max-w-xs truncate">{row.buyerDetails?.address}</p>
+        <div className="whitespace-nowrap">
+          <p className="font-bold text-slate-900 text-sm">{money(row.grandTotal)}</p>
+          {Number(row.deliveryCharge) > 0 && (
+            <p className="text-[11px] text-slate-400">incl. delivery {money(row.deliveryCharge)}</p>
+          )}
         </div>
       )
     },
     {
-      header: 'Supplier, Delivery & Payout',
-      accessor: 'orderId',
+      header: 'Delivery',
+      accessor: 'deliveryStatus',
+      render: (row) => (
+        <span className={`px-2.5 py-1 rounded-full border text-xs font-bold whitespace-nowrap ${deliveryBadgeClass(row.deliveryStatus)}`}>
+          {row.deliveryStatus}
+        </span>
+      )
+    },
+    {
+      header: 'Supplier Payout',
+      accessor: 'supplierNames',
       render: (row) => {
         const { order, payables } = payablesFor(row);
-        if (!order) return <span className="text-[11px] text-slate-400">Order not found</span>;
+        if (!order) return <span className="text-xs text-slate-400">Order not found</span>;
         if (payables.length === 0) {
           return (
-            <div className="text-xs">
-              <span className="font-semibold text-sky-900 inline-flex items-center gap-1">
-                <Warehouse size={12} /> FPO Warehouse (Scenario B)
-              </span>
-              <p className="text-[10px] text-slate-500">Order: {order.orderStatus}</p>
-            </div>
+            <span className="inline-flex items-center gap-1 text-xs text-slate-500 whitespace-nowrap">
+              <Warehouse size={13} /> FPO Warehouse
+            </span>
           );
         }
         return (
-          <div className="space-y-1.5 max-w-[240px]">
+          <div className="space-y-2 min-w-[210px]">
             {payables.map(p => {
               const leg = getSupplierDispatch(order, p.supplierKey);
+              const settled = Number(p.balance) <= 0;
+              const check = canPaySupplier(p);
+              const needsDelivery = !settled && !check.ok && p.buyerPaymentCompleted && p.supplierDelivered === false;
               return (
                 <div key={p.id} className="text-xs">
-                  <p className="font-bold text-slate-900 truncate" title={p.supplierName}>{p.supplierName}</p>
-                  <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${dispatchBadgeClass(leg.status)}`}>
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-semibold text-slate-800 truncate max-w-[140px]" title={p.supplierName}>{p.supplierName}</p>
+                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap ${dispatchBadgeClass(leg.status)}`}>
                       {leg.status}
                     </span>
-                    <span className="text-[10px] text-slate-500">
-                      {leg.mode === 'Supplier Direct Delivery' ? 'Supplier direct' : 'Via FPO'}
-                    </span>
                   </div>
-                  <p className={`text-[10px] font-semibold mt-0.5 ${p.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-                    {p.balance > 0
-                      ? `₹${Number(p.balance).toLocaleString('en-IN')} due to supplier • ${p.status}`
-                      : `Supplier paid ₹${Number(p.creditAmount).toLocaleString('en-IN')} • Settled`}
-                  </p>
-                  {p.balance > 0 && Number(p.debitAmount) > 0 && (
-                    <p className="text-[10px] text-emerald-700">
-                      Paid ₹{Number(p.debitAmount).toLocaleString('en-IN')} of ₹{Number(p.creditAmount).toLocaleString('en-IN')}
-                    </p>
-                  )}
-                  {p.balance > 0 && p.buyerPaymentCompleted && p.supplierDelivered === false && (
-                    <p className="text-[10px] text-sky-800 font-semibold">Next: confirm delivery, then pay</p>
-                  )}
-                  <div className="flex items-center gap-1 mt-1">
-                    {p.balance > 0 && (() => {
-                      const check = canPaySupplier(p);
-                      // Delivery is confirmed on the supplier page — send the agent there.
-                      if (!check.ok && p.buyerPaymentCompleted && p.supplierDelivered === false) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => openSupplierPage(row.orderId)}
-                            title="Open the supplier page to mark this delivery as Delivered to Buyer"
-                            className="px-2 py-0.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold inline-flex items-center gap-1"
-                          >
-                            <Truck size={10} /> Confirm Delivery
-                          </button>
-                        );
-                      }
-                      return (
-                        <button
-                          type="button"
-                          disabled={!check.ok}
-                          onClick={() => setPayEntry(p)}
-                          title={check.ok ? 'Record a full or part payment to this supplier' : check.reason}
-                          className="px-2 py-0.5 rounded-md bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[10px] font-bold inline-flex items-center gap-1"
-                        >
-                          <Wallet size={10} />
-                          {check.ok ? `Pay ₹${Number(p.balance).toLocaleString('en-IN')}` : check.label}
-                        </button>
-                      );
-                    })()}
+                  <div className="flex items-center gap-2 mt-1">
+                    {settled ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                        <CheckCircle2 size={12} /> Paid {money(p.creditAmount)}
+                      </span>
+                    ) : (
+                      <span className="text-amber-700 font-semibold whitespace-nowrap">{money(p.balance)} due</span>
+                    )}
+                    {needsDelivery && (
+                      <button
+                        type="button"
+                        onClick={() => confirmSupplierDelivery(order, p)}
+                        title="Mark this supplier's delivery as Delivered to Buyer"
+                        className="px-2 py-1 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <Truck size={11} /> Confirm Delivery
+                      </button>
+                    )}
+                    {!settled && !needsDelivery && (
+                      <button
+                        type="button"
+                        disabled={!check.ok}
+                        onClick={() => setPayEntry(p)}
+                        title={check.ok ? 'Record a full or part payment to this supplier' : check.reason}
+                        className="px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <Wallet size={11} /> {check.ok ? 'Pay' : check.label}
+                      </button>
+                    )}
                     {(p.payments || []).length > 0 && (
                       <button
                         type="button"
                         onClick={() => setHistoryEntry(p)}
                         title="Supplier payment history"
-                        className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold inline-flex items-center gap-1"
+                        className="p-1 rounded-md text-slate-500 hover:bg-slate-100 inline-flex items-center gap-0.5 text-[10px]"
                       >
-                        <History size={10} /> {p.payments.length}
+                        <History size={12} /> {p.payments.length}
                       </button>
                     )}
                   </div>
@@ -341,56 +356,35 @@ export const InvoiceList = () => {
       }
     },
     {
-      header: 'Amount Details',
-      accessor: 'grandTotal',
-      render: (row) => (
-        <div className="text-xs">
-          <span className="font-bold text-slate-900 text-sm">₹{row.grandTotal?.toLocaleString()}</span>
-          <p className="text-[10px] text-slate-400">Delivery: ₹{row.deliveryCharge || 0}</p>
-        </div>
-      )
-    },
-    {
-      header: 'Delivery Status',
-      accessor: 'deliveryStatus',
-      render: (row) => (
-        <span className={`px-2.5 py-0.5 rounded-full border text-xs font-bold whitespace-nowrap ${deliveryBadgeClass(row.deliveryStatus)}`}>
-          {row.deliveryStatus}
-        </span>
-      )
-    },
-    {
       header: 'Actions',
       className: 'text-right',
       render: (row) => (
-        <div className="flex items-center justify-end space-x-2">
+        <div className="flex items-center justify-end gap-1.5">
           {payablesFor(row).payables.length > 0 && (
             <button
               onClick={() => openSupplierPage(row.orderId)}
-              className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-              title="View supplier delivery & payout (Scenario A)"
+              className={`${iconBtn} bg-white hover:bg-amber-50 text-amber-800 border-amber-200`}
+              title="View supplier delivery & payout"
             >
-              <Eye size={13} />
-              <span>View</span>
+              <Eye size={15} />
             </button>
           )}
           <button
             onClick={() => handleOpenEdit(row)}
-            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-            title="Edit Invoice Amount, GST & Details"
+            className={`${iconBtn} bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-200`}
+            title="Edit invoice"
           >
-            <Edit3 size={13} />
-            <span>Edit</span>
+            <Edit3 size={15} />
           </button>
           <button
             onClick={() => {
               setSelectedInvoice(row);
               setIsPrintModalOpen(true);
             }}
-            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+            className={`${iconBtn} bg-white hover:bg-slate-100 text-slate-700 border-slate-200`}
+            title={isProforma(row) ? 'Print Proforma Invoice' : 'Print Tax Invoice (F13)'}
           >
-            <Printer size={13} />
-            <span>{isProforma(row) ? 'Print Proforma Invoice' : 'Print Tax Invoice (F13)'}</span>
+            <Printer size={15} />
           </button>
         </div>
       )
