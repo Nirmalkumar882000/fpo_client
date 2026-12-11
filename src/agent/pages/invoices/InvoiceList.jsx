@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   FileText,
   Printer,
@@ -18,8 +19,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
-import { SupplierFulfilmentModal } from '../../components/payments/SupplierFulfilmentModal';
 import { SupplierPayoutModal, SupplierPayoutHistoryModal } from '../../components/payments/SupplierPayoutModal';
+import { SupplierDeliveryModal } from '../../components/payments/SupplierDeliveryModal';
 import {
   resolveOrderPayables,
   getSupplierDispatch,
@@ -29,9 +30,79 @@ import {
 
 const isProforma = (inv) => inv?.invoiceType === 'Proforma Invoice';
 
+const DELIVERY_STATUSES = ['Pending Dispatch', 'Dispatched', 'Partly Delivered', 'Delivered', 'Cancelled'];
+
+// Filter dropdown: delivery status, supplier payout, and invoice type.
+const INVOICE_FILTER_GROUPS = [
+  {
+    label: 'Delivery Status',
+    options: DELIVERY_STATUSES.map(st => ({ value: `delivery:${st}`, label: st, match: (r) => r.deliveryStatus === st }))
+  },
+  {
+    label: 'Supplier Payout (Scenario A)',
+    options: [
+      { value: 'payout:due', label: 'Supplier Payment Due', match: (r) => r.supplierPayout === 'Due' },
+      { value: 'payout:awaiting', label: 'Awaiting Delivery', match: (r) => r.supplierPayout === 'Awaiting Delivery' },
+      { value: 'payout:settled', label: 'Supplier Settled', match: (r) => r.supplierPayout === 'Settled' },
+      { value: 'payout:warehouse', label: 'FPO Warehouse (Scenario B)', match: (r) => r.supplierPayout === 'Warehouse' }
+    ]
+  },
+  {
+    label: 'Invoice Type',
+    options: [
+      { value: 'type:tax', label: 'Tax Invoice', match: (r) => r.invoiceType !== 'Proforma Invoice' },
+      { value: 'type:proforma', label: 'Proforma Invoice', match: (r) => r.invoiceType === 'Proforma Invoice' }
+    ]
+  }
+];
+
+// Scenario A payout state of an order: Due (delivered, balance open), Awaiting
+// Delivery (balance open, not delivered), Settled, or Warehouse (Scenario B).
+const supplierPayoutOf = (order, payables) => {
+  if (payables.length === 0) return 'Warehouse';
+  const open = payables.filter(p => Number(p.balance) > 0);
+  if (open.length === 0) return 'Settled';
+  return open.some(p => getSupplierDispatch(order, p.supplierKey).status === 'Delivered to Buyer')
+    ? 'Due'
+    : 'Awaiting Delivery';
+};
+
+// Delivery progress of the invoice's order. Scenario A follows each supplier's leg;
+// FPO warehouse (Scenario B) orders follow the order status.
+const deliveryStatusOf = (order, payables) => {
+  if (!order) return 'Order Not Found';
+  if (order.orderStatus === 'Cancelled') return 'Cancelled';
+  if (order.orderStatus === 'Delivered') return 'Delivered';
+  if (payables.length > 0) {
+    const legs = payables.map(p => getSupplierDispatch(order, p.supplierKey).status);
+    const delivered = legs.filter(st => st === 'Delivered to Buyer').length;
+    if (delivered === legs.length) return 'Delivered';
+    if (delivered > 0) return 'Partly Delivered';
+    if (legs.includes('Dispatched')) return 'Dispatched';
+    return 'Pending Dispatch';
+  }
+  if (order.deliveryChallanId || ['Order Fulfilled', 'Dispatched'].includes(order.orderStatus)) return 'Dispatched';
+  return 'Pending Dispatch';
+};
+
+const deliveryBadgeClass = (status) => {
+  if (status === 'Delivered') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  if (status === 'Partly Delivered') return 'bg-teal-50 text-teal-800 border-teal-200';
+  if (status === 'Dispatched') return 'bg-sky-50 text-sky-800 border-sky-200';
+  if (status === 'Cancelled') return 'bg-rose-50 text-rose-800 border-rose-200';
+  return 'bg-amber-50 text-amber-800 border-amber-200';
+};
+
 export const InvoiceList = () => {
   const { invoices, fpo, updateInvoice, orders = [], ledgers, suppliers = [] } = useApp();
-  const [supplierOrderId, setSupplierOrderId] = useState(null);
+  // ?order=<id> (from Orders → Mark Delivered) opens the supplier popup directly.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [supplierOrderId, setSupplierOrderId] = useState(() => searchParams.get('order'));
+  const openSupplierPage = (orderId) => setSupplierOrderId(orderId);
+  const closeSupplierPopup = () => {
+    setSupplierOrderId(null);
+    if (searchParams.get('order')) setSearchParams({}, { replace: true });
+  };
   const [payEntry, setPayEntry] = useState(null);
   const [historyEntry, setHistoryEntry] = useState(null);
 
@@ -40,6 +111,15 @@ export const InvoiceList = () => {
     const order = orders.find(o => o.id === row.orderId);
     return { order, payables: order ? resolveOrderPayables(order, ledgers?.supplierLedger || [], suppliers) : [] };
   };
+  const invoiceRows = invoices.map(inv => {
+    const { order, payables } = payablesFor(inv);
+    return {
+      ...inv,
+      deliveryStatus: deliveryStatusOf(order, payables),
+      supplierPayout: supplierPayoutOf(order, payables),
+      supplierNames: payables.map(p => p.supplierName).join(', ')
+    };
+  });
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -216,6 +296,19 @@ export const InvoiceList = () => {
                   <div className="flex items-center gap-1 mt-1">
                     {p.balance > 0 && (() => {
                       const check = canPaySupplier(p);
+                      // Delivery is confirmed on the supplier page — send the agent there.
+                      if (!check.ok && p.buyerPaymentCompleted && p.supplierDelivered === false) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => openSupplierPage(row.orderId)}
+                            title="Open the supplier page to mark this delivery as Delivered to Buyer"
+                            className="px-2 py-0.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold inline-flex items-center gap-1"
+                          >
+                            <Truck size={10} /> Confirm Delivery
+                          </button>
+                        );
+                      }
                       return (
                         <button
                           type="button"
@@ -258,15 +351,11 @@ export const InvoiceList = () => {
       )
     },
     {
-      header: 'Payment Status',
-      accessor: 'paymentStatus',
+      header: 'Delivery Status',
+      accessor: 'deliveryStatus',
       render: (row) => (
-        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-          row.paymentStatus === 'Paid'
-            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-            : 'bg-amber-50 text-amber-800 border border-amber-200'
-        }`}>
-          {row.paymentStatus}
+        <span className={`px-2.5 py-0.5 rounded-full border text-xs font-bold whitespace-nowrap ${deliveryBadgeClass(row.deliveryStatus)}`}>
+          {row.deliveryStatus}
         </span>
       )
     },
@@ -275,20 +364,14 @@ export const InvoiceList = () => {
       className: 'text-right',
       render: (row) => (
         <div className="flex items-center justify-end space-x-2">
-          {(() => {
-            // Hide once every supplier on the order has delivered — any balance is
-            // paid from the Pay button in the Supplier column.
-            const { order, payables } = payablesFor(row);
-            return payables.length > 0 &&
-              !payables.every(p => getSupplierDispatch(order, p.supplierKey).status === 'Delivered to Buyer');
-          })() && (
+          {payablesFor(row).payables.length > 0 && (
             <button
-              onClick={() => setSupplierOrderId(row.orderId)}
+              onClick={() => openSupplierPage(row.orderId)}
               className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-              title="Supplier delivery status & supplier payment (Scenario A)"
+              title="View supplier delivery & payout (Scenario A)"
             >
-              <Truck size={13} />
-              <span>Supplier</span>
+              <Eye size={13} />
+              <span>View</span>
             </button>
           )}
           <button
@@ -353,17 +436,12 @@ export const InvoiceList = () => {
       {/* Invoices Table */}
       <DataTable
         columns={columns}
-        data={invoices}
-        searchPlaceholder="Search invoice #, order ID, buyer..."
-        filterKey="paymentStatus"
-        filterOptions={['Paid', 'COD', 'Payment Pending']}
+        data={invoiceRows}
+        searchPlaceholder="Search invoice #, order ID, buyer, supplier..."
+        filterGroups={INVOICE_FILTER_GROUPS}
       />
 
-      <SupplierFulfilmentModal
-        orderId={supplierOrderId}
-        isOpen={Boolean(supplierOrderId)}
-        onClose={() => setSupplierOrderId(null)}
-      />
+      <SupplierDeliveryModal orderId={supplierOrderId} isOpen={Boolean(supplierOrderId)} onClose={closeSupplierPopup} />
       <SupplierPayoutModal entry={payEntry} isOpen={Boolean(payEntry)} onClose={() => setPayEntry(null)} />
       <SupplierPayoutHistoryModal entry={historyEntry} isOpen={Boolean(historyEntry)} onClose={() => setHistoryEntry(null)} />
 

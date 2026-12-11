@@ -7,25 +7,40 @@ export const DataTable = ({
   searchPlaceholder = 'Search records...',
   filterKey,
   filterOptions = [],
+  // Optional grouped filters: [{ label, options: [{ value, label, match: (row) => bool }] }].
+  // When given, it replaces filterKey / filterOptions and shows a count per option.
+  filterGroups,
   itemsPerPage = 10
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterValue, setFilterValue] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
 
+  const groupedOptions = useMemo(
+    () => (filterGroups || []).flatMap(g => g.options),
+    [filterGroups]
+  );
+
   const filteredData = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const activeOption = groupedOptions.find(o => o.value === filterValue);
     return data.filter(item => {
-      // Search filter
-      const matchesSearch = searchTerm === '' || Object.values(item).some(val =>
-        String(val).toLowerCase().includes(searchTerm.toLowerCase())
+      // Search filter — nested fields (e.g. buyerDetails.name) are searched too.
+      const matchesSearch = term === '' || Object.values(item).some(val =>
+        (val !== null && typeof val === 'object' ? JSON.stringify(val) : String(val ?? ''))
+          .toLowerCase()
+          .includes(term)
       );
 
       // Category / Status filter
-      const matchesFilter = filterValue === 'ALL' || !filterKey || item[filterKey] === filterValue;
+      const matchesFilter = filterValue === 'ALL' ||
+        (filterGroups
+          ? !activeOption || activeOption.match(item)
+          : !filterKey || item[filterKey] === filterValue);
 
       return matchesSearch && matchesFilter;
     });
-  }, [data, searchTerm, filterKey, filterValue]);
+  }, [data, searchTerm, filterKey, filterValue, filterGroups, groupedOptions]);
 
   const totalPages = Math.ceil(filteredData.length / itemsPerPage) || 1;
   const paginatedData = useMemo(() => {
@@ -51,7 +66,44 @@ export const DataTable = ({
           />
         </div>
 
-        {filterOptions.length > 0 && (
+        {filterGroups && (
+          <div className="flex items-center space-x-2 w-full sm:w-auto">
+            <span className="text-xs font-semibold text-[#00353E] whitespace-nowrap">Filter:</span>
+            <select
+              value={filterValue}
+              onChange={(e) => {
+                setFilterValue(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="flex-1 sm:flex-none px-3 py-2 bg-white border border-[#C8E4D6] rounded-xl text-xs font-semibold text-[#081E24] focus:outline-none focus:ring-2 focus:ring-[#007D6B]"
+            >
+              <option value="ALL">All ({data.length})</option>
+              {filterGroups.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.options.map(opt => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label} ({data.filter(opt.match).length})
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {filterValue !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterValue('ALL');
+                  setCurrentPage(1);
+                }}
+                className="text-[11px] font-semibold text-[#007D6B] hover:underline whitespace-nowrap"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+
+        {!filterGroups && filterOptions.length > 0 && (
           <div className="flex items-center space-x-2 w-full sm:w-auto">
             <span className="text-xs font-semibold text-[#00353E] whitespace-nowrap">Filter:</span>
             <select

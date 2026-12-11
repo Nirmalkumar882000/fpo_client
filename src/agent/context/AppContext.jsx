@@ -12,7 +12,8 @@ import {
   consumeLotStock,
   restockWarehouseLot,
   lotStockStatus,
-  catalogueIdOf
+  catalogueIdOf,
+  isScenarioB
 } from '../../shared/utils/inventoryStock';
 import {
   buildScenarioAPayables,
@@ -1788,7 +1789,10 @@ export const AppProvider = ({ children }) => {
   };
 
   const markOrderDelivered = (orderId) => {
-    const order = orders.find(o => o.id === orderId);
+    // Read the saved order — it may have just been updated (e.g. the last supplier
+    // leg confirmed) before React state caught up.
+    const order = (storageService.getData(STORAGE_KEYS.ORDERS) || []).find(o => o.id === orderId) ||
+      orders.find(o => o.id === orderId);
     if (!order) return;
 
     const timeline = order.timeline || [];
@@ -2408,8 +2412,28 @@ export const AppProvider = ({ children }) => {
       });
     }
 
+    // Scenario A: once every supplier has delivered, close the order — provided the
+    // Delivery Challan / Tax Invoice exists and every item is supplier-site stock.
+    const savedOrder = (storageService.getData(STORAGE_KEYS.ORDERS) || []).find(o => o.id === orderId);
+    const allPayables = buildScenarioAPayables(savedOrder, suppliers);
+    const allItemsScenarioA = allPayables.length > 0 &&
+      (savedOrder?.items || []).every(i => !isScenarioB(i.scenario || savedOrder.scenario));
+    const allDelivered = allPayables.length > 0 &&
+      allPayables.every(p => getSupplierDispatch(savedOrder, p.supplierKey).status === 'Delivered to Buyer');
+    if (
+      allDelivered && allItemsScenarioA && savedOrder.deliveryChallanId &&
+      !['Delivered', 'Cancelled'].includes(savedOrder.orderStatus)
+    ) {
+      markOrderDelivered(orderId); // reloads state and announces the delivered order
+      return nextLeg;
+    }
+
     reloadAll();
-    showToast(`${supplierName}: ${nextStatus}.`);
+    showToast(
+      nextStatus === 'Delivered to Buyer'
+        ? `${supplierName}: Delivered to Buyer. Supplier balance is now payable.`
+        : `${supplierName}: ${nextStatus}.`
+    );
     return nextLeg;
   };
 

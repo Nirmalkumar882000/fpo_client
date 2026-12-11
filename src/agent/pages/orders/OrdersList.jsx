@@ -29,6 +29,7 @@ import {
   buildWholesaleCreditSettlementMessage,
   buildSellerCourierDispatchMessage
 } from '../../../shared/utils/communicationService';
+import { buildScenarioAPayables } from '../../../shared/utils/supplierPayables';
 
 export const OrdersList = () => {
   const {
@@ -448,13 +449,25 @@ export const OrdersList = () => {
           )}
 
           {/* Mark Delivered (F13/F14) */}
+          {/* Scenario A: each supplier's delivery is confirmed (then paid) on the
+              Invoices & Payouts supplier page — the order closes when all are delivered. */}
           {row.orderStatus === 'Order Fulfilled' && (
-            <button
-              onClick={() => markOrderDelivered(row.id)}
-              className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition"
-            >
-              Mark Delivered
-            </button>
+            buildScenarioAPayables(row, suppliers).length > 0 ? (
+              <button
+                onClick={() => navigate(`/agent/invoices?order=${row.id}`)}
+                className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition"
+                title="Scenario A: confirm each supplier's delivery, then pay the supplier"
+              >
+                Mark Delivered
+              </button>
+            ) : (
+              <button
+                onClick={() => markOrderDelivered(row.id)}
+                className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition"
+              >
+                Mark Delivered
+              </button>
+            )
           )}
 
           {/* Settle Net-30 Wholesale Credit Due */}

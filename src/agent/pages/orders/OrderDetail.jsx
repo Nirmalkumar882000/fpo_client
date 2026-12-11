@@ -31,6 +31,7 @@ import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
+import { buildScenarioAPayables } from '../../../shared/utils/supplierPayables';
 import { buildDeliveryChallanMessage, buildSellerCourierDispatchMessage } from '../../../shared/utils/communicationService';
 
 export const OrderDetail = () => {
@@ -331,7 +332,11 @@ The GST Tax Invoice will be generated and shared with the buyer.`)) {
             {/* Mark Delivered & Trigger Settlement (Flow F12 Step 6 / F13 / F14) */}
             {order.orderStatus === 'Order Fulfilled' && (
               <button
-                onClick={() => markOrderDelivered(order.id)}
+                onClick={() => (
+                  buildScenarioAPayables(order, suppliers).length > 0
+                    ? navigate(`/agent/invoices?order=${order.id}`)
+                    : markOrderDelivered(order.id)
+                )}
                 className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center space-x-1.5"
                 title="Confirm Delivery Handover and Trigger Supplier Settlement Ledger (Flow F13/F14)"
               >
