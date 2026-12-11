@@ -928,8 +928,8 @@ export const AppProvider = ({ children }) => {
         : (product.purchasePrice ?? product.agreedSupplierPrice ?? 0)
     );
 
-    // D08 validation for Scenario A
-    if (isScenarioA && Number(salesPrice) <= basePrice) {
+    // D08 validation for Scenario A — only blocks going live; hiding is always allowed.
+    if (isScenarioA && status === 'Published' && Number(salesPrice) <= basePrice) {
       showToast(`Error: Scenario A sales price (₹${salesPrice}) must be greater than agreed supplier price (₹${basePrice})!`, 'error');
       return false;
     }
@@ -945,7 +945,14 @@ export const AppProvider = ({ children }) => {
     });
 
     reloadAll();
-    showToast(`Catalogue updated for ${product.name}.`);
+    const finalStatus = status || product.status;
+    showToast(
+      finalStatus === 'Published'
+        ? `${product.name} is live on the Buyer Portal.`
+        : finalStatus === 'Draft'
+          ? `${product.name} saved as Draft — not shown to buyers.`
+          : `${product.name} is hidden from the Buyer Portal.`
+    );
     return true;
   };
 

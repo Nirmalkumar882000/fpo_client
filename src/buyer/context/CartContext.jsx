@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { buyerStorageService, BUYER_STORAGE_KEYS } from '../services/storageService';
 import { getWholesaleTierPricing, isWholesaleClient } from '../../shared/utils/wholesaleEngine';
 import { unifiedStorageService } from '../../shared/services/unifiedStorageService';
-import { buildBuyerListings } from '../../shared/utils/inventoryStock';
+import { buildBuyerListings, isPublished } from '../../shared/utils/inventoryStock';
 import { initialClients } from '../../shared/data/initialData';
 
 export const AVAILABLE_COUPONS = [
@@ -75,6 +75,7 @@ export const CartProvider = ({ children }) => {
     // Each listing (Scenario A supplier site / Scenario B FPO warehouse) has its own stock.
     const listings = buildBuyerListings(liveCatalog, unifiedStorageService.get('vb_platform_inventory') || []);
     const liveProd = listings.find(p => p.id === product?.id) || product || {};
+    if (liveProd.status && !isPublished(liveProd)) return 0;
     const rawQty = liveProd.availableQuantity;
     if (rawQty !== null && rawQty !== undefined && !isNaN(rawQty)) {
       return Math.max(0, Number(rawQty));
@@ -88,6 +89,13 @@ export const CartProvider = ({ children }) => {
 
     // Validate available quantity (F07 / F21 / Decisions D09 & D25)
     if (available <= 0) {
+      const liveCatalog = buyerStorageService.getData(BUYER_STORAGE_KEYS.PRODUCTS) || [];
+      const listing = buildBuyerListings(liveCatalog, unifiedStorageService.get('vb_platform_inventory') || [])
+        .find(p => p.id === product?.id);
+      if (listing?.status && !isPublished(listing)) {
+        showToast(`${product.name || 'This item'} is not available on the Buyer Portal right now.`, 'error');
+        return false;
+      }
       showToast(`${product.name || 'This item'} is currently out of stock!`, 'error');
       return false;
     }

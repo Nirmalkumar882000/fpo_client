@@ -380,9 +380,25 @@ export const applyLotsToProducts = (products, inventory, fpoName) => {
   return products.map(p => (byProduct.has(p.id) ? deriveProductFromLots(p, byProduct.get(p.id), fpoName) : p));
 };
 
+// Catalogue listing status (set in Pricing & Margins / Product Catalogue).
+//   Published — live on the Buyer Portal (stock rules below still apply).
+//   Hidden    — paused: was or can be live, temporarily off the Buyer Portal.
+//   Draft     — not ready yet: never shown to buyers.
+export const LISTING_STATUSES = ['Published', 'Hidden', 'Draft'];
+export const LISTING_STATUS_INFO = {
+  Published: { label: 'Published', hint: 'Live on the Buyer Portal', badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200' },
+  Hidden: { label: 'Hidden', hint: 'Paused — not shown to buyers', badge: 'bg-amber-50 text-amber-800 border border-amber-200' },
+  Draft: { label: 'Draft', hint: 'Not ready — not shown to buyers', badge: 'bg-slate-100 text-slate-600 border border-slate-200' }
+};
+// Older records used "Archived"; it behaves as Hidden.
+export const normalizeListingStatus = (status) =>
+  status === 'Archived' ? 'Hidden' : (LISTING_STATUSES.includes(status) ? status : 'Draft');
+export const isPublished = (product) => normalizeListingStatus(product?.status) === 'Published';
+
 // Buyer Portal visibility rule (shared by Shop, Home, cards, search).
 export const isBuyerListable = (product) => {
   if (!product || product.hiddenFromListing) return false;
+  if (product.status && !isPublished(product)) return false;
   if (isScenarioB(product.scenario)) return true;
   return num(product.availableQuantity) > 0;
 };

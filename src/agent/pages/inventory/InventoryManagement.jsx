@@ -148,7 +148,7 @@ export const InventoryManagement = () => {
       tone = 'bg-slate-100 text-slate-500 border-slate-200';
       Icon = EyeOff;
     } else if (prod.status !== 'Published') {
-      label = 'Draft (Hidden)';
+      label = prod.status === 'Draft' ? 'Draft • Not listed' : 'Hidden by FPO';
       tone = 'bg-slate-100 text-slate-500 border-slate-200';
       Icon = EyeOff;
     } else if ((Number(prod.availableQuantity) || 0) > 0) {

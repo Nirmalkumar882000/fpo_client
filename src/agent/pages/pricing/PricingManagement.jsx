@@ -9,12 +9,23 @@ import {
   Save,
   Eye,
   ArrowRight,
-  IndianRupee
+  IndianRupee,
+  EyeOff,
+  FilePen,
+  SlidersHorizontal
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
+import { LISTING_STATUSES, LISTING_STATUS_INFO, normalizeListingStatus } from '../../../shared/utils/inventoryStock';
+
+const STATUS_ICONS = { Published: Eye, Hidden: EyeOff, Draft: FilePen };
+const SAVE_LABELS = {
+  Published: 'Save & Publish Live',
+  Hidden: 'Save & Hide from Buyers',
+  Draft: 'Save as Draft'
+};
 
 const getProduceThumbnail = (name = '', cat = '', existingImg = '') => {
   return resolveProduceImage({ name, category: cat, images: existingImg ? [existingImg] : [] }, cat);
@@ -34,7 +45,7 @@ export const PricingManagement = () => {
     setSelectedProduct(prod);
     setSalesPrice(prod.salesPrice);
     setDescription(prod.description);
-    setStatus(prod.status);
+    setStatus(normalizeListingStatus(prod.status));
     setErrorMessage('');
     setIsModalOpen(true);
   };
@@ -51,7 +62,7 @@ export const PricingManagement = () => {
     );
 
     // Hard Decision Check D08: Scenario A sales price must be strictly above agreed supplier price
-    if (isScenarioA && Number(salesPrice) <= basePrice) {
+    if (isScenarioA && status === 'Published' && Number(salesPrice) <= basePrice) {
       setErrorMessage(`Decision D08 Rule: In Scenario A, sales price (₹${salesPrice}) must be greater than agreed supplier price (₹${basePrice}). Publishing is blocked.`);
       return;
     }
@@ -157,15 +168,19 @@ export const PricingManagement = () => {
     {
       header: 'Status',
       accessor: 'status',
-      render: (row) => (
-        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-          row.status === 'Published'
-            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-            : 'bg-slate-100 text-slate-600'
-        }`}>
-          {row.status}
-        </span>
-      )
+      render: (row) => {
+        const st = normalizeListingStatus(row.status);
+        const info = LISTING_STATUS_INFO[st];
+        const Icon = STATUS_ICONS[st];
+        return (
+          <div>
+            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${info.badge}`}>
+              <Icon size={11} /> {info.label}
+            </span>
+            <p className="text-[10px] text-slate-400 mt-0.5">{info.hint}</p>
+          </div>
+        );
+      }
     },
     {
       header: 'Actions',
@@ -175,8 +190,8 @@ export const PricingManagement = () => {
           onClick={() => handleOpenPricingModal(row)}
           className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-[#0f766e] hover:bg-[#0d5f59] text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
         >
-          <IndianRupee size={13} />
-          <span>Update Price</span>
+          <SlidersHorizontal size={13} />
+          <span>Manage Listing</span>
         </button>
       )
     }
@@ -204,8 +219,8 @@ export const PricingManagement = () => {
         columns={columns}
         data={products}
         searchPlaceholder="Search product by name, category, or seller..."
-        filterKey="scenario"
-        filterOptions={['Scenario A', 'Scenario B']}
+        filterKey="status"
+        filterOptions={LISTING_STATUSES}
       />
 
       {/* Pricing Edit Modal */}
@@ -262,16 +277,41 @@ export const PricingManagement = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Publication Status</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="Published">Published (Live in Buyer Portal)</option>
-              <option value="Draft">Draft (Hidden)</option>
-              <option value="Archived">Archived</option>
-            </select>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer Portal Visibility</label>
+            <div className="grid grid-cols-3 gap-2">
+              {LISTING_STATUSES.map(st => {
+                const Icon = STATUS_ICONS[st];
+                const active = status === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatus(st)}
+                    className={`p-2.5 rounded-xl border text-left transition ${
+                      active
+                        ? st === 'Published'
+                          ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/30'
+                          : st === 'Hidden'
+                            ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400/30'
+                            : 'border-slate-500 bg-slate-100 ring-2 ring-slate-400/30'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <Icon size={13} /> {LISTING_STATUS_INFO[st].label}
+                    </span>
+                    <span className="block text-[10px] text-slate-500 mt-0.5 leading-tight">{LISTING_STATUS_INFO[st].hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[10.5px] text-slate-500">
+              {status === 'Published'
+                ? (selectedProduct?.scenario === 'Scenario B'
+                    ? 'Scenario B (FPO warehouse) shows on the Buyer Portal even at zero stock: Out of Stock + Notify Me.'
+                    : 'Scenario A (supplier site) shows on the Buyer Portal only while a supplier has stock.')
+                : 'Not shown in the Buyer Portal shop, search or categories, and cannot be added to cart. Orders already placed are not affected.'}
+            </p>
           </div>
 
           <div>
@@ -294,10 +334,12 @@ export const PricingManagement = () => {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5"
+              className={`px-5 py-2 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5 ${
+                status === 'Published' ? 'bg-emerald-700 hover:bg-emerald-800' : status === 'Hidden' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-600 hover:bg-slate-700'
+              }`}
             >
               <Save size={15} />
-              <span>Save & Publish (F06 / F20)</span>
+              <span>{SAVE_LABELS[status] || 'Save'}</span>
             </button>
           </div>
         </form>

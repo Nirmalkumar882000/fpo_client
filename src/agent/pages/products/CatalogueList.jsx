@@ -227,7 +227,7 @@ export const CatalogueList = () => {
   };
 
   const handleToggleStatus = (prod) => {
-    const nextStatus = prod.status === 'Published' ? 'Draft' : 'Published';
+    const nextStatus = prod.status === 'Published' ? 'Hidden' : 'Published';
     updateProduct(prod.id, { status: nextStatus });
   };
 
@@ -249,7 +249,7 @@ export const CatalogueList = () => {
           ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
           : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
           }`}
-        title={prod.status === 'Published' ? 'Published (Click to set Draft)' : 'Draft (Click to Publish Live)'}
+        title={prod.status === 'Published' ? 'Published (click to hide from Buyer Portal)' : `${prod.status} (click to publish live)`}
       >
         {prod.status === 'Published' ? <Eye size={14} /> : <EyeOff size={14} />}
       </button>
@@ -350,7 +350,8 @@ export const CatalogueList = () => {
           >
             <option value="All">All Statuses</option>
             <option value="Published">Published Live</option>
-            <option value="Draft">Draft / Hidden</option>
+            <option value="Hidden">Hidden</option>
+            <option value="Draft">Draft</option>
           </select>
 
           <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl">
@@ -484,7 +485,7 @@ export const CatalogueList = () => {
                       <td className="py-3 px-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${prod.status === 'Published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                           }`}>
-                          {prod.status === 'Published' ? 'Published' : `${prod.status} (Hidden)`}
+                          {prod.status === 'Published' ? 'Published' : prod.status === 'Draft' ? 'Draft (not listed)' : 'Hidden from buyers'}
                         </span>
                       </td>
                       <td className="py-3 px-4">
@@ -526,7 +527,7 @@ export const CatalogueList = () => {
                     </span>
                     {prod.status !== 'Published' && (
                       <span className="px-2 py-0.5 rounded bg-slate-900/85 text-amber-300 text-[10px] font-bold">
-                        {prod.status} (Hidden)
+                        {prod.status === 'Draft' ? 'Draft (not listed)' : 'Hidden from buyers'}
                       </span>
                     )}
                   </div>
@@ -830,7 +831,8 @@ export const CatalogueList = () => {
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
               >
                 <option value="Published">Published (Visible on Buyer Portal)</option>
-                <option value="Draft">Draft (Hidden from Buyer Portal)</option>
+                <option value="Hidden">Hidden (paused — not shown to buyers)</option>
+                <option value="Draft">Draft (not ready — not shown to buyers)</option>
               </select>
             </div>
           </div>
