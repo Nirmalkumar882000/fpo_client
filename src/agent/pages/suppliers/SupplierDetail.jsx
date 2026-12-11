@@ -188,6 +188,7 @@ export const SupplierDetail = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100 uppercase">
                 <tr>
+                  <th className="p-3 text-center w-12">S.No</th>
                   <th className="p-3">Offer ID</th>
                   <th className="p-3">Crop / Variety</th>
                   <th className="p-3">Scenario</th>
@@ -197,8 +198,9 @@ export const SupplierDetail = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {supplierOffers.map((off) => (
+                {supplierOffers.map((off, sNo) => (
                   <tr key={off.id} className="hover:bg-slate-50 transition">
+                    <td className="p-3 text-center w-12 text-slate-400 font-semibold">{sNo + 1}</td>
                     <td className="p-3 font-mono font-bold text-slate-800">{off.id}</td>
                     <td className="p-3 font-semibold text-slate-900">{off.productName} ({off.variety})</td>
                     <td className="p-3">
@@ -261,6 +263,7 @@ export const SupplierDetail = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100 uppercase">
                 <tr>
+                  <th className="p-3 text-center w-12">S.No</th>
                   <th className="p-3">Complaint ID</th>
                   <th className="p-3">Order Ref</th>
                   <th className="p-3">Produce</th>
@@ -272,6 +275,7 @@ export const SupplierDetail = () => {
               <tbody className="divide-y divide-slate-100">
                 {supplierComplaints.map((ch, idx) => (
                   <tr key={idx} className="hover:bg-slate-50">
+                    <td className="p-3 text-center w-12 text-slate-400 font-semibold">{idx + 1}</td>
                     <td className="p-3 font-mono font-bold text-slate-900">{ch.complaintId}</td>
                     <td className="p-3 font-mono text-emerald-800 font-semibold">{ch.orderId}</td>
                     <td className="p-3 font-semibold">{ch.productName}</td>

@@ -207,6 +207,7 @@ export const Invoices = () => {
                 <table className="w-full text-left text-xs border border-slate-200 min-w-[440px]">
                   <thead className="bg-slate-50 font-bold border-b">
                     <tr>
+                      <th className="p-2.5 text-center w-12">S.No</th>
                       <th className="p-2.5">Produce Item</th>
                       <th className="p-2.5">Quantity</th>
                       <th className="p-2.5">Price</th>
@@ -220,6 +221,7 @@ export const Invoices = () => {
                       const subtotal = Number(item.subtotal ?? item.total ?? (price * qty));
                       return (
                         <tr key={idx}>
+                          <td className="p-2.5 text-center w-12 text-slate-400 font-semibold">{idx + 1}</td>
                           <td className="p-2.5 font-bold">{item.productName || item.name || 'Pure Agricultural Produce'}</td>
                           <td className="p-2.5">{qty} {item.unit || 'KG'}</td>
                           <td className="p-2.5">{money(price)}</td>

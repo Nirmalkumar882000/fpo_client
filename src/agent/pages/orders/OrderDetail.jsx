@@ -1109,7 +1109,7 @@ export const OrderDetail = () => {
             <table className="w-full text-left min-w-[440px]">
               <thead className="bg-slate-100 text-slate-700 text-[11px]">
                 <tr>
-                  <th className="p-3">#</th>
+                  <th className="p-3">S.No</th>
                   <th className="p-3">Produce Item</th>
                   <th className="p-3">Quantity</th>
                   <th className="p-3">Seller / Supplier</th>
@@ -1223,7 +1223,7 @@ export const OrderDetail = () => {
             <table className="w-full text-left min-w-[460px]">
               <thead className="bg-slate-100 text-slate-700 text-[11px]">
                 <tr>
-                  <th className="p-3">#</th>
+                  <th className="p-3">S.No</th>
                   <th className="p-3">Description</th>
                   <th className="p-3">Qty</th>
                   <th className="p-3">Rate</th>

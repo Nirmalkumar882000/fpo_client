@@ -395,6 +395,7 @@ export const CatalogueList = () => {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4 text-center w-12">S.No</th>
                   <th className="py-3 px-4">Product</th>
                   <th className="py-3 px-4">Supplier</th>
                   <th className="py-3 px-4">Scenario</th>
@@ -407,11 +408,12 @@ export const CatalogueList = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredProducts.map((prod) => {
+                {filteredProducts.map((prod, sNo) => {
                   const outOfStock = Number(prod.availableQuantity) === 0;
                   const supplier = getSupplierInfo(prod);
                   return (
                     <tr key={prod.id} className="hover:bg-slate-50/70 transition">
+                      <td className="py-3 px-4 text-center w-12 text-slate-400 font-semibold">{sNo + 1}</td>
                       <td className="py-3 px-4">
                         <div className="flex items-center space-x-3 min-w-[240px]">
                           <img

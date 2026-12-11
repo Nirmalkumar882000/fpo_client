@@ -264,6 +264,7 @@ export const ProductDetailsList = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4 text-center w-12">S.No</th>
                   <th className="py-3 px-4">Category</th>
                   <th className="py-3 px-4">Product Name</th>
                   <th className="py-3 px-4">Selling Price</th>
@@ -273,8 +274,9 @@ export const ProductDetailsList = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredProducts.map((prod) => (
+                {filteredProducts.map((prod, sNo) => (
                   <tr key={prod.id} className="hover:bg-slate-50/70 transition">
+                    <td className="py-3 px-4 text-center w-12 text-xs text-slate-400 font-semibold">{sNo + 1}</td>
                     <td className="py-3 px-4">
                       <CategoryChip category={prod.category} />
                     </td>

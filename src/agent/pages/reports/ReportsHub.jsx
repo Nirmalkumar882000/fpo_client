@@ -120,6 +120,7 @@ export const ReportsHub = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-bold border-b">
                   <tr>
+                    <th className="p-3 text-center w-12">S.No</th>
                     <th className="p-3">Supplier Name</th>
                     <th className="p-3">Village / District</th>
                     <th className="p-3">Type</th>
@@ -129,8 +130,9 @@ export const ReportsHub = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {suppliers.map(s => (
+                  {suppliers.map((s, sNo) => (
                     <tr key={s.id}>
+                      <td className="p-3 text-center w-12 text-slate-400 font-semibold">{sNo + 1}</td>
                       <td className="p-3 font-bold text-slate-900">{s.name}</td>
                       <td className="p-3 text-slate-600">{s.village}, {s.district}</td>
                       <td className="p-3">{s.supplierType}</td>
@@ -166,6 +168,7 @@ export const ReportsHub = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-bold border-b">
                   <tr>
+                    <th className="p-3 text-center w-12">S.No</th>
                     <th className="p-3">Produce</th>
                     <th className="p-3">Scenario</th>
                     <th className="p-3">Cost Price</th>
@@ -176,8 +179,9 @@ export const ReportsHub = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {products.map(p => (
+                  {products.map((p, sNo) => (
                     <tr key={p.id}>
+                      <td className="p-3 text-center w-12 text-slate-400 font-semibold">{sNo + 1}</td>
                       <td className="p-3 font-bold text-slate-900">{p.name}</td>
                       <td className="p-3 font-semibold">{p.scenario}</td>
                       <td className="p-3 font-mono">₹{p.supplierPrice || p.purchasePrice}</td>
@@ -241,6 +245,7 @@ export const ReportsHub = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-bold border-b">
                   <tr>
+                    <th className="p-3 text-center w-12">S.No</th>
                     <th className="p-3">Commission ID</th>
                     <th className="p-3">Date</th>
                     <th className="p-3">Order Ref</th>
@@ -251,8 +256,9 @@ export const ReportsHub = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {ledgers?.fpoCommissionLedger?.map(c => (
+                  {ledgers?.fpoCommissionLedger?.map((c, sNo) => (
                     <tr key={c.id}>
+                      <td className="p-3 text-center w-12 text-slate-400 font-semibold">{sNo + 1}</td>
                       <td className="p-3 font-mono font-bold">{c.id}</td>
                       <td className="p-3">{c.date}</td>
                       <td className="p-3 font-mono">{c.orderId}</td>
@@ -282,6 +288,7 @@ export const ReportsHub = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-bold border-b">
                   <tr>
+                    <th className="p-3 text-center w-12">S.No</th>
                     <th className="p-3">Complaint ID</th>
                     <th className="p-3">Produce</th>
                     <th className="p-3">Buyer</th>
@@ -292,8 +299,9 @@ export const ReportsHub = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {complaints.map(cp => (
+                  {complaints.map((cp, sNo) => (
                     <tr key={cp.id}>
+                      <td className="p-3 text-center w-12 text-slate-400 font-semibold">{sNo + 1}</td>
                       <td className="p-3 font-mono font-bold">{cp.id}</td>
                       <td className="p-3 font-semibold">{cp.productName}</td>
                       <td className="p-3">{cp.buyerName}</td>

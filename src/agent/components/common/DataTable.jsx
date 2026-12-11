@@ -10,7 +10,9 @@ export const DataTable = ({
   // Optional grouped filters: [{ label, options: [{ value, label, match: (row) => bool }] }].
   // When given, it replaces filterKey / filterOptions and shows a count per option.
   filterGroups,
-  itemsPerPage = 10
+  itemsPerPage = 10,
+  // Serial number column (S.No) on the left; continues across pages.
+  showSerial = true
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterValue, setFilterValue] = useState('ALL');
@@ -128,6 +130,9 @@ export const DataTable = ({
         <table className="w-full text-left text-xs text-[#081E24]">
           <thead className="bg-[#EAF6F0] border-b border-[#C8E4D6] text-[10.5px] font-bold text-[#00353E] uppercase tracking-wider">
             <tr>
+              {showSerial && (
+                <th className="pl-4 pr-2 py-2.5 w-12 whitespace-nowrap text-center">S.No</th>
+              )}
               {columns.map((col, idx) => (
                 <th key={idx} className={`px-3 py-2.5 whitespace-nowrap ${col.className || ''}`}>
                   {col.header}
@@ -138,7 +143,7 @@ export const DataTable = ({
           <tbody className="divide-y divide-slate-100">
             {paginatedData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-12 text-center text-slate-400">
+                <td colSpan={columns.length + (showSerial ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">
                   <p className="text-base font-semibold text-slate-600">No records found</p>
                   <p className="text-xs mt-1">Try adjusting your search or filter criteria.</p>
                 </td>
@@ -146,6 +151,11 @@ export const DataTable = ({
             ) : (
               paginatedData.map((row, rowIdx) => (
                 <tr key={row.id || rowIdx} className="hover:bg-[#f4f8f7] transition">
+                  {showSerial && (
+                    <td className="pl-4 pr-2 py-2.5 align-middle text-center text-xs font-semibold text-slate-400 tabular-nums">
+                      {(currentPage - 1) * itemsPerPage + rowIdx + 1}
+                    </td>
+                  )}
                   {columns.map((col, colIdx) => (
                     <td key={colIdx} className={`px-3 py-2.5 align-middle break-words ${col.className?.includes('text-right') ? 'whitespace-nowrap' : 'max-w-[220px]'} ${col.className || ''}`}>
                       {col.render ? col.render(row) : row[col.accessor]}
