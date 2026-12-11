@@ -83,8 +83,8 @@ export const ProductCard = ({ product, onQuickView }) => {
             </span>
           </div>
 
-          {/* Top Right Badges: Wishlist & GI Cert */}
-          <div className="absolute top-2.5 right-2.5 flex flex-col items-end space-y-1 z-10">
+          {/* Top Right Badges: Wishlist & GI Cert — kept above the Out of Stock overlay */}
+          <div className="absolute top-2.5 right-2.5 flex flex-col items-end space-y-1 z-30">
             <button
               onClick={() => toggleWishlist(product)}
               className={`p-1.5 rounded-full backdrop-blur-md transition ${

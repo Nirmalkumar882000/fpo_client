@@ -304,7 +304,16 @@ const listingFromLots = (product, lots, scenario, id, fpoName) => {
   };
 };
 
-export const buildBuyerListings = (products, inventory, fpoName) => {
+// GI on the Buyer Portal: FPO warehouse (Scenario B) produce is GI Certified by
+// default — in stock or out of stock. A tag suspended after a valid complaint
+// (F15 / C11, `tagRemovedReason`) is respected until the tags are restored.
+export const isGiCertifiedListing = (product) =>
+  Boolean(product?.giTag) || (!product?.tagRemovedReason && isScenarioB(product?.scenario));
+
+export const buildBuyerListings = (products, inventory, fpoName) =>
+  buildRawBuyerListings(products, inventory, fpoName).map(l => ({ ...l, giTag: isGiCertifiedListing(l) }));
+
+const buildRawBuyerListings = (products, inventory, fpoName) => {
   if (!Array.isArray(products)) return [];
   const byProduct = new Map();
   (Array.isArray(inventory) ? inventory : []).forEach(l => {

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
 import { buildScenarioAPayables } from '../../../shared/utils/supplierPayables';
@@ -64,6 +65,8 @@ export const OrderDetail = () => {
   const [isDcModalOpen, setIsDcModalOpen] = useState(false);
   const [isDcPrintModalOpen, setIsDcPrintModalOpen] = useState(false);
   const [isInvoicePrintModalOpen, setIsInvoicePrintModalOpen] = useState(false);
+  // In-app confirmations: 'verify' | 'reject' | 'cancel' | null
+  const [confirmAction, setConfirmAction] = useState(null);
 
   // Comms modal for SMS / WhatsApp DC Sharing
   const [commsConfig, setCommsConfig] = useState({
@@ -172,25 +175,76 @@ export const OrderDetail = () => {
     window.print();
   };
 
-  const handleRejectPayment = () => {
-    const reason = window.prompt(
-      `Reject UPI payment for ${order.id}?
-Enter the reason (shown to the buyer, who can re-upload proof):`,
-      'UTR not found in bank statement / amount mismatch.'
-    );
-    if (reason === null) return;
-    verifyPayment(order.id, false, reason);
-  };
+  const handleRejectPayment = () => setConfirmAction('reject');
+  const handleVerifyPayment = () => setConfirmAction('verify');
 
-  const handleVerifyPayment = () => {
-    if (window.confirm(`Confirm ₹${Number(order.grandTotal || order.total || 0).toLocaleString('en-IN')} received for ${order.id} (UTR ${order.utrNumber || order.transactionId || 'N/A'})?
-The GST Tax Invoice will be generated and shared with the buyer.`)) {
-      verifyPayment(order.id, true);
-    }
-  };
+  const orderAmount = `₹${Number(order.grandTotal || order.total || 0).toLocaleString('en-IN')}`;
+  const orderUtr = order.utrNumber || order.transactionId || 'Not provided';
+  const orderBuyer = order.buyer?.name || order.buyerName || order.customerName || 'Buyer';
+  const paymentDetails = [
+    { label: 'Buyer', value: orderBuyer },
+    { label: 'Amount', value: orderAmount },
+    { label: 'UTR / Transaction ID', value: orderUtr },
+    { label: 'Payment Mode', value: order.paymentMode || order.paymentMethod || 'UPI' }
+  ];
 
   return (
     <div className="space-y-6">
+      <ConfirmModal
+        isOpen={confirmAction === 'verify'}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          verifyPayment(order.id, true);
+          setConfirmAction(null);
+        }}
+        tone="success"
+        title="Verify Payment (D27)"
+        subtitle={order.id}
+        message={<>Confirm <strong className="text-slate-900">{orderAmount}</strong> has been received in the FPO account?</>}
+        details={paymentDetails}
+        note="Check the UTR against the bank statement. On confirm, the GST Tax Invoice is generated and shared with the buyer."
+        confirmLabel="Yes, Payment Received"
+      />
+      <ConfirmModal
+        isOpen={confirmAction === 'reject'}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={(reason) => {
+          verifyPayment(order.id, false, reason);
+          setConfirmAction(null);
+        }}
+        tone="danger"
+        title="Reject Payment"
+        subtitle={order.id}
+        message={<>Reject the UPI payment of <strong className="text-slate-900">{orderAmount}</strong>?</>}
+        details={paymentDetails}
+        input={{
+          label: 'Reason (shown to the buyer, who can re-upload proof)',
+          placeholder: 'e.g. UTR not found in bank statement / amount mismatch',
+          defaultValue: 'UTR not found in bank statement / amount mismatch.',
+          required: true
+        }}
+        confirmLabel="Reject Payment"
+      />
+      <ConfirmModal
+        isOpen={confirmAction === 'cancel'}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          cancelOrder(order.id);
+          setConfirmAction(null);
+        }}
+        tone="danger"
+        title="Cancel Order (D12)"
+        subtitle={order.id}
+        message={<>Cancel order <strong className="text-slate-900">{order.id}</strong>?</>}
+        details={[
+          { label: 'Buyer', value: orderBuyer },
+          { label: 'Order Value', value: orderAmount },
+          { label: 'Status', value: order.orderStatus }
+        ]}
+        note="Locked stock is released back to the available pool. This cannot be undone."
+        confirmLabel="Yes, Cancel Order"
+        cancelLabel="Keep Order"
+      />
       {/* Top Header & Breadcrumb */}
       <div>
         <button
@@ -372,11 +426,7 @@ The GST Tax Invoice will be generated and shared with the buyer.`)) {
             {/* Cancel Order (Flow F10 / Decision D12) */}
             {order.orderStatus !== 'Delivered' && order.orderStatus !== 'Cancelled' && (
               <button
-                onClick={() => {
-                  if (window.confirm(`Cancel order ${order.id} and release locked stock back to available pool (Decision D12)?`)) {
-                    cancelOrder(order.id);
-                  }
-                }}
+                onClick={() => setConfirmAction('cancel')}
                 className="px-3 py-2 border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold rounded-xl transition flex items-center space-x-1"
                 title="Cancel Order and Release Reserved Inventory"
               >

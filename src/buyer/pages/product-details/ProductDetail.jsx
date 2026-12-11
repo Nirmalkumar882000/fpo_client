@@ -112,7 +112,7 @@ export const ProductDetail = () => {
               </span>
             </div>
 
-            <div className="absolute top-4 right-4 flex flex-col items-end space-y-1.5">
+            <div className="absolute top-4 right-4 flex flex-col items-end space-y-1.5 z-20">
               {product.giTag && <GiBadge size="lg" className="shadow-md" />}
               {product.fpoTag && (
                 <span className="bg-emerald-950/80 backdrop-blur-sm text-emerald-300 text-xs px-2.5 py-1 rounded-full font-semibold">
@@ -122,7 +122,7 @@ export const ProductDetail = () => {
             </div>
 
             {isOutOfStock && product.scenario === 'Scenario B' && (
-              <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 text-center">
+              <div className="absolute inset-0 z-10 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 text-center">
                 <span className="bg-rose-600 text-white text-sm font-bold px-4 py-1.5 rounded-full uppercase tracking-wider">
                   Out of Stock
                 </span>

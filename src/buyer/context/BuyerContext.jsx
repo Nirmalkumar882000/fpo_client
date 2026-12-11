@@ -36,9 +36,11 @@ const loadAndHealBuyerProducts = () => {
           (p.supplierName && s.name === p.supplierName)
       );
       const isGiSupplier = Boolean(matchedSup?.giEligibility);
+      // Scenario B is already GI by default (buildBuyerListings); GI-eligible
+      // suppliers add it too unless a complaint suspended the tag.
       return {
         ...p,
-        giTag: p.giTag || isGiSupplier
+        giTag: p.giTag || (isGiSupplier && !p.tagRemovedReason)
       };
     });
 };
