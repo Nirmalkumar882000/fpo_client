@@ -194,6 +194,7 @@ class BuyerStorageService {
         itemsSubtotal: o.itemsSubtotal,
         deliveryMode: o.deliveryMode,
         deliveryCharges: o.deliveryCharges,
+        courierDetails: o.courierDetails || null,
         grandTotal: o.grandTotal,
         paymentMode: o.paymentMode,
         paymentStatus: o.paymentStatus,

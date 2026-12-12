@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
+import { getUnitWeightKg } from '../../../shared/utils/indiaPostTariff';
 import {
   PRODUCT_CATEGORIES,
   PRODUCT_UNITS,
@@ -24,6 +25,7 @@ const EMPTY_FORM = {
   category: '',
   name: '',
   unit: 'KG',
+  shippingWeightKg: '',
   salesPrice: '',
   mrp: '',
   imageUrl: ''
@@ -125,6 +127,7 @@ export const ProductDetailsList = () => {
       category: prod.category || PRODUCT_CATEGORIES[0],
       name: prod.name || '',
       unit: prod.unit || 'KG',
+      shippingWeightKg: prod.shippingWeightKg ?? '',
       salesPrice: prod.salesPrice ?? prod.price ?? '',
       mrp: getMrp(prod) || '',
       imageUrl: prod.image || prod.images?.[0] || ''
@@ -164,6 +167,7 @@ export const ProductDetailsList = () => {
       category: formData.category,
       name: trimmedName,
       unit: formData.unit,
+      shippingWeightKg: Number(formData.shippingWeightKg) > 0 ? Number(formData.shippingWeightKg) : null,
       salesPrice,
       price: salesPrice,
       mrp,
@@ -478,6 +482,24 @@ export const ProductDetailsList = () => {
               <span>{mrpError}</span>
             </p>
           )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Courier Shipping Weight (kg per {formData.unit || 'unit'}){' '}
+              <span className="font-normal text-slate-400">
+                (Optional — default {getUnitWeightKg({}, formData.unit)} kg; used for India Post weight slab)
+              </span>
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder={String(getUnitWeightKg({}, formData.unit))}
+              value={formData.shippingWeightKg}
+              onChange={(e) => setFormData({ ...formData, shippingWeightKg: e.target.value })}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">

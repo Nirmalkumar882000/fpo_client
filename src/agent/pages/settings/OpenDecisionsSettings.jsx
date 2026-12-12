@@ -9,7 +9,8 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { DEFAULT_COURIER_SLABS, resolveLocationCoords } from '../../../shared/utils/courierCalculator';
+import { normalizeCourierConfig, pincodeToState } from '../../../shared/utils/indiaPostTariff';
+import { IndiaPostTariffEditor } from '../../components/courier/IndiaPostTariffEditor';
 
 export const OpenDecisionsSettings = () => {
   const { settings, updateSettings, showToast } = useApp();
@@ -269,22 +270,12 @@ export const OpenDecisionsSettings = () => {
     },
     {
       id: 'd10_courierPricing',
-      label: 'D10: DIGIPIN & Distance-Based Courier Pricing',
-      desc: 'Set Agent/FPO Hub DIGIPIN and distance-range courier charges (e.g. 100-400 km = ₹52, 400-1000 km = ₹100).',
+      label: 'D10: India Post Courier Tariff (Weight × Zone)',
+      desc: 'Speed Post / India Post Parcel contractual rates by parcel weight and zone (Local, Within State, Zone / Metro, Other States) from the Hub PIN.',
       render: () => {
-        const cfg = localSettings.d10_courierPricing || {};
-        const slabs = cfg.slabs?.length ? cfg.slabs : DEFAULT_COURIER_SLABS;
-        const agentDigipin = cfg.agentDigipin ?? '';
-        const agentPincode = cfg.agentPincode ?? '642126';
-        const resolved = resolveLocationCoords({ digipin: agentDigipin, pincode: agentPincode, district: 'Udumalpet' });
-
-        const updateSlab = (idx, field, val) => {
-          const nextSlabs = slabs.map((s, i) => (i === idx ? { ...s, [field]: Number(val) || 0 } : s));
-          setLocalSettings(prev => ({
-            ...prev,
-            d10_courierPricing: { ...cfg, slabs: nextSlabs }
-          }));
-        };
+        const cfg = normalizeCourierConfig(localSettings.d10_courierPricing || {});
+        const hubState = pincodeToState(cfg.agentPincode);
+        const setCfg = (next) => setLocalSettings(prev => ({ ...prev, d10_courierPricing: next }));
 
         return (
           <div className="space-y-3 text-xs">
@@ -294,98 +285,26 @@ export const OpenDecisionsSettings = () => {
                 <input
                   type="text"
                   placeholder="e.g. 39J-49L-L8T4"
-                  value={agentDigipin}
-                  onChange={(e) => handleSelectChange('d10_courierPricing', 'agentDigipin', e.target.value.toUpperCase())}
+                  value={cfg.agentDigipin}
+                  onChange={(e) => setCfg({ ...cfg, agentDigipin: e.target.value.toUpperCase() })}
                   className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono uppercase"
                 />
               </div>
               <div>
-                <label className="text-slate-600 font-semibold block mb-1">Fallback Hub Pincode</label>
+                <label className="text-slate-600 font-semibold block mb-1">Dispatch Hub Pincode (decides tariff zone)</label>
                 <input
                   type="text"
                   placeholder="642126"
-                  value={agentPincode}
-                  onChange={(e) => handleSelectChange('d10_courierPricing', 'agentPincode', e.target.value)}
+                  value={cfg.agentPincode}
+                  onChange={(e) => setCfg({ ...cfg, agentPincode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
                   className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
                 />
+                <span className={`text-[11px] font-semibold ${hubState ? 'text-emerald-700' : 'text-rose-600'}`}>
+                  {hubState ? `Hub state: ${hubState}` : 'Invalid PIN — parcels will be charged at Other States rate'}
+                </span>
               </div>
             </div>
-            {resolved && (
-              <p className="text-[11px] text-emerald-700 font-semibold">
-                Resolved Hub Coordinates ({resolved.source}): {resolved.lat.toFixed(4)}, {resolved.lng.toFixed(4)}
-              </p>
-            )}
-
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-700">Distance Slabs (KM → Courier ₹)</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lastMax = slabs[slabs.length - 1]?.maxKm || 1000;
-                    const next = [...slabs, { id: `slab-${Date.now()}`, minKm: lastMax, maxKm: lastMax + 500, price: 150 }];
-                    setLocalSettings(prev => ({
-                      ...prev,
-                      d10_courierPricing: { ...cfg, slabs: next }
-                    }));
-                  }}
-                  className="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-bold text-[10px] hover:bg-emerald-100"
-                >
-                  + Add Range
-                </button>
-              </div>
-              {slabs.map((slab, idx) => (
-                <div key={slab.id || idx} className="grid grid-cols-4 gap-2 items-center bg-slate-50 p-2 rounded-lg border border-slate-200">
-                  <div>
-                    <label className="text-[10px] text-slate-500 block">Min KM</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={slab.minKm}
-                      onChange={(e) => updateSlab(idx, 'minKm', e.target.value)}
-                      className="w-full p-1.5 bg-white border rounded font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-slate-500 block">Max KM</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={slab.maxKm}
-                      onChange={(e) => updateSlab(idx, 'maxKm', e.target.value)}
-                      className="w-full p-1.5 bg-white border rounded font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-slate-500 block">Courier (₹)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={slab.price}
-                      onChange={(e) => updateSlab(idx, 'price', e.target.value)}
-                      className="w-full p-1.5 bg-white border border-emerald-300 rounded font-mono font-bold text-emerald-800 text-xs"
-                    />
-                  </div>
-                  <div className="flex justify-end pt-3">
-                    {slabs.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = slabs.filter((_, i) => i !== idx);
-                          setLocalSettings(prev => ({
-                            ...prev,
-                            d10_courierPricing: { ...cfg, slabs: next }
-                          }));
-                        }}
-                        className="text-rose-600 hover:text-rose-800 text-[11px] font-bold"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <IndiaPostTariffEditor config={cfg} onChange={setCfg} compact />
           </div>
         );
       }

@@ -5,6 +5,7 @@ import { unifiedStorageService } from '../../shared/services/unifiedStorageServi
 import { initialFpoProfile, initialClients } from '../../shared/data/initialData';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 import { buildBuyerListings, catalogueIdOf, lockLotStock, deriveProductFromLots } from '../../shared/utils/inventoryStock';
+import { getScenarioACommissionPercent, scenarioASupplierRate, isScenarioAValue } from '../../shared/utils/commission';
 
 const INVENTORY_KEY = 'vb_platform_inventory';
 
@@ -205,8 +206,14 @@ export const BuyerProvider = ({ children }) => {
         price: unitPrice,
         subtotal: subtotal,
         total: subtotal,
-        supplierPrice: Number(prod.agreedSupplierPrice || prod.supplierPrice || prod.purchasePrice || (unitPrice > 40 ? unitPrice - 40 : unitPrice)),
-        commission: Number(prod.fpoCommission || prod.commissionOrMargin || 40),
+        // Scenario A: supplier is paid (100 − commission %) of the price the buyer actually paid
+        supplierPrice: isScenarioAValue(scenario)
+          ? scenarioASupplierRate(unitPrice, getScenarioACommissionPercent(fpo))
+          : Number(prod.purchasePrice || prod.agreedSupplierPrice || prod.supplierPrice || (unitPrice > 40 ? unitPrice - 40 : unitPrice)),
+        commissionPercent: isScenarioAValue(scenario) ? getScenarioACommissionPercent(fpo) : undefined,
+        commission: isScenarioAValue(scenario)
+          ? Number((unitPrice - scenarioASupplierRate(unitPrice, getScenarioACommissionPercent(fpo))).toFixed(2))
+          : Number(prod.fpoCommission || prod.commissionOrMargin || 40),
         fpoMargin: Number(prod.fpoMargin || 10),
         scenario: scenario,
         image: item.image || prod.images?.[0] || ''

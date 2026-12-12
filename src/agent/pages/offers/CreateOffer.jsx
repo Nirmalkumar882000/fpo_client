@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Info, AlertCircle, Package } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PRODUCT_CATEGORIES, getEffectiveMrp } from '../../../shared/data/productCatalogue';
+import { getScenarioACommissionPercent, scenarioASupplierRate, scenarioACommissionPerUnit } from '../../../shared/utils/commission';
 
 const inputCls = 'w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500';
 
@@ -11,7 +12,8 @@ export const CreateOffer = () => {
   const [searchParams] = useSearchParams();
   const preselectedSupplierId = searchParams.get('supplierId');
 
-  const { suppliers = [], products = [], createOffer, showToast } = useApp();
+  const { suppliers = [], products = [], createOffer, showToast, fpo } = useApp();
+  const commissionPct = getScenarioACommissionPercent(fpo);
 
   // Every field starts empty — the user picks the supplier and a catalogue product.
   const [formData, setFormData] = useState({
@@ -54,8 +56,12 @@ export const CreateOffer = () => {
   const sellingPrice = Number(selectedProduct?.salesPrice ?? selectedProduct?.price ?? 0);
   const mrp = selectedProduct ? getEffectiveMrp(selectedProduct) : 0;
   const quantity = Number(formData.quantity) || 0;
-  const agreedPrice = Number(formData.agreedPrice) || 0;
   const isScenarioA = formData.scenario === 'Scenario A';
+  // Scenario A: supplier price is auto-calculated = Selling Price − FPO commission % (FPO Profile)
+  const agreedPrice = isScenarioA
+    ? scenarioASupplierRate(sellingPrice, commissionPct)
+    : (Number(formData.agreedPrice) || 0);
+  const commissionPerUnit = isScenarioA ? scenarioACommissionPerUnit(sellingPrice, commissionPct) : 0;
   // Scenario B (FPO-owned stock) can sell each batch at its own price; blank = catalogue price.
   const batchSellingPrice = !isScenarioA && Number(formData.batchSalesPrice) > 0
     ? Number(formData.batchSalesPrice)
@@ -79,7 +85,7 @@ export const CreateOffer = () => {
       return;
     }
     if (quantity <= 0 || agreedPrice <= 0) {
-      showToast('Enter a valid quantity and agreed price.', 'error');
+      showToast(isScenarioA ? 'Enter a valid quantity (the product needs a Selling Price in the catalogue).' : 'Enter a valid quantity and agreed price.', 'error');
       return;
     }
     if (priceError) {
@@ -175,7 +181,7 @@ export const CreateOffer = () => {
                   />
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Fixed price with commission. Goods remain stored at the <strong>Supplier Site</strong>. FPO conducts on-farm QC before sale and earns a commission.
+                  Fixed price with commission. Goods remain stored at the <strong>Supplier Site</strong>. FPO conducts on-farm QC before sale and earns a <strong>{commissionPct}% commission</strong> per {unit} (supplier gets {100 - commissionPct}% of the Selling Price).
                 </p>
               </div>
               <span className="text-[11px] font-semibold text-emerald-800 mt-3 inline-block">
@@ -328,9 +334,33 @@ export const CreateOffer = () => {
               />
             </div>
 
+            {isScenarioA ? (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Agreed Supplier Price (₹ per {unit}) <span className="font-normal text-slate-400">— auto @ {commissionPct}% commission</span>
+                </label>
+                <div className="relative">
+                  <div className={`${inputCls} pr-16 font-mono font-bold text-emerald-900 bg-emerald-50 border-emerald-300`}>
+                    {selectedProduct ? `₹${agreedPrice.toLocaleString('en-IN')}` : '—'}
+                  </div>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#0f766e]">
+                    / {unit}
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-500 mt-1 block font-mono">
+                  {selectedProduct
+                    ? <>Selling ₹{sellingPrice.toLocaleString('en-IN')} − {commissionPct}% FPO commission ₹{commissionPerUnit.toLocaleString('en-IN')} = Supplier ₹{agreedPrice.toLocaleString('en-IN')}/{unit}</>
+                    : 'Select a product to calculate the supplier price.'}
+                </span>
+                <span className="text-[10px] text-slate-400 mt-0.5 block font-mono">
+                  Total Batch Value (supplier): ₹{(quantity * agreedPrice).toLocaleString('en-IN')} •{' '}
+                  <Link to="/agent/fpo-profile" className="text-emerald-700 font-semibold hover:underline">Change % in FPO Profile</Link>
+                </span>
+              </div>
+            ) : (
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Agreed Supplier Price (₹ per {unit}) *
+                FPO Purchase Price (₹ per {unit}) *
               </label>
               <div className="relative">
                 <input
@@ -355,11 +385,12 @@ export const CreateOffer = () => {
                 <span className="text-[10px] text-slate-400 mt-1 block font-mono">
                   Total Batch Value: ₹{(quantity * agreedPrice).toLocaleString('en-IN')}
                   {selectedProduct && agreedPrice > 0 && (
-                    <> • FPO {isScenarioA ? 'Commission' : 'Margin'}: ₹{marginPerUnit.toLocaleString('en-IN')}/{unit}</>
+                    <> • FPO Margin: ₹{marginPerUnit.toLocaleString('en-IN')}/{unit}</>
                   )}
                 </span>
               )}
             </div>
+            )}
 
             {!isScenarioA && (
               <div>

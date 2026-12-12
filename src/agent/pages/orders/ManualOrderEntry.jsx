@@ -4,6 +4,7 @@ import { ArrowLeft, ShoppingCart, UserPlus, Save, Building2, Truck } from 'lucid
 import { useApp } from '../../context/AppContext';
 import { calculateOrderGstSummary, getItemGstRate } from '../../../shared/utils/gstCalculator';
 import { getWholesaleTierPricing, isWholesaleClient, computeClientCreditSummary } from '../../../shared/utils/wholesaleEngine';
+import { getScenarioACommissionPercent, scenarioASupplierRate } from '../../../shared/utils/commission';
 
 // Numbered section heading used by each form step.
 const StepTitle = ({ n, icon: Icon, title, hint, right }) => (
@@ -150,7 +151,10 @@ export const ManualOrderEntry = () => {
           supplierId: selectedProduct.supplierId,
           supplierName: selectedProduct.sellerName,
           unitPrice: effectiveUnitRate,
-          supplierPrice: selectedProduct.supplierPrice || selectedProduct.purchasePrice,
+          supplierPrice: selectedProduct.scenario === 'Scenario A'
+            ? scenarioASupplierRate(effectiveUnitRate, getScenarioACommissionPercent(fpo))
+            : (selectedProduct.purchasePrice || selectedProduct.supplierPrice),
+          commissionPercent: selectedProduct.scenario === 'Scenario A' ? getScenarioACommissionPercent(fpo) : undefined,
           quantity: Number(quantity),
           unit: selectedProduct.unit,
           wholesaleSlabBadge: orderCategory === 'Wholesale B2B' && applyWholesaleSlab ? tierPricing.slabBadge : null,

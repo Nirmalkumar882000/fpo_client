@@ -667,6 +667,36 @@ export const OrderDetail = () => {
                 <dt className="text-slate-500">Charges</dt>
                 <dd className="font-semibold text-slate-800">{Number(order.deliveryCharges) === 0 ? 'Free' : money(order.deliveryCharges)}</dd>
               </div>
+              {order.courierDetails && (
+                <>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-slate-500">India Post Service</dt>
+                    <dd className="font-semibold text-slate-800 text-right">{order.courierDetails.serviceLabel}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-slate-500">Zone</dt>
+                    <dd className="font-semibold text-slate-800 text-right">
+                      {order.courierDetails.zoneLabel}
+                      <span className="block text-[10px] font-normal text-slate-500">
+                        PIN {order.courierDetails.originPincode} → {order.courierDetails.destPincode || '—'} · {order.courierDetails.zoneReason}
+                      </span>
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-slate-500">Parcel Weight</dt>
+                    <dd className="font-semibold text-slate-800 text-right">
+                      {(order.courierDetails.chargeableWeightGrams / 1000).toFixed(2)} kg
+                      <span className="block text-[10px] font-normal text-slate-500">{order.courierDetails.slabLabel}</span>
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-slate-500">Tariff + GST</dt>
+                    <dd className="font-mono font-semibold text-slate-800">
+                      {money(order.courierDetails.tariffAmount)} + {money(order.courierDetails.gstAmount)}
+                    </dd>
+                  </div>
+                </>
+              )}
               {deliveryChallan && (
                 <>
                   <div className="flex justify-between gap-3">

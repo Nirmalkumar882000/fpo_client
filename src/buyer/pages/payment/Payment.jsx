@@ -331,7 +331,8 @@ export const Payment = () => {
             </div>
             {isCourier && (
               <span className="text-[11px] font-bold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
-                Includes Courier ₹{Number(draft.deliveryCharges || 0).toLocaleString('en-IN')} + GST
+                Includes {draft.courierDetails?.serviceLabel || 'Courier'} ₹{Number(draft.deliveryCharges || 0).toLocaleString('en-IN')}
+                {draft.courierDetails ? ` (${draft.courierDetails.zoneLabel}, ${(draft.courierDetails.chargeableWeightGrams / 1000).toFixed(2)} kg)` : ''} + item GST
               </span>
             )}
           </div>

@@ -77,25 +77,25 @@ const SEED = [
     supply: { supplierId: 'SUP-001', scenario: 'Scenario A', variety: 'Crystal Grade', cost: 410, qty: 300, locked: 0, harvestDate: '2026-11-12' }
   },
   {
-    id: 'CAT-003', name: 'Palmyra Ice Apple (Nungu)', category: 'Palmyra Products', unit: 'Piece',
+    id: 'CAT-003', name: 'Palmyra Ice Apple (Nungu)', category: 'Palmyra Products', unit: 'Piece', shippingWeightKg: 0.25,
     salesPrice: 15, mrp: 20, image: AUTHENTIC_PRODUCE_IMAGES.NUNGU, giTag: false,
     description: 'Tender 3-eye nungu harvested at dawn and delivered in insulated crates.',
     supply: { supplierId: 'SUP-001', scenario: 'Scenario A', variety: 'Tender 3-Eye', cost: 11, qty: 400, locked: 0, harvestDate: '2026-12-05' }
   },
   {
-    id: 'CAT-004', name: 'Palm Neera Syrup', category: 'Natural Sweeteners', unit: 'Litre',
+    id: 'CAT-004', name: 'Palm Neera Syrup', category: 'Natural Sweeteners', unit: 'Litre', shippingWeightKg: 1.3,
     salesPrice: 260, mrp: 310, image: AUTHENTIC_PRODUCE_IMAGES.NEERA_SYRUP, giTag: false,
     description: 'Clarified, slow-reduced palm neera syrup for beverages, sweets and health mixes.',
     supply: { supplierId: 'SUP-001', scenario: 'Scenario B', variety: 'Concentrated', cost: 200, qty: 150, locked: 0, harvestDate: '2026-11-25' }
   },
   {
-    id: 'CAT-005', name: 'Pollachi Tender Coconut', category: 'Coconut & Cold Pressed Oils', unit: 'Piece',
+    id: 'CAT-005', name: 'Pollachi Tender Coconut', category: 'Coconut & Cold Pressed Oils', unit: 'Piece', shippingWeightKg: 1.5,
     salesPrice: 50, mrp: 65, image: AUTHENTIC_PRODUCE_IMAGES.TENDER_COCONUT, giTag: true,
     description: 'Pollachi GI tender coconut with 450–550 ml of naturally sweet water.',
     supply: { supplierId: 'SUP-002', scenario: 'Scenario B', variety: 'Chowghat Orange Dwarf', cost: 40, qty: 700, locked: 0, harvestDate: '2026-12-02' }
   },
   {
-    id: 'CAT-006', name: 'Cold-Pressed Virgin Coconut Oil', category: 'Coconut & Cold Pressed Oils', unit: 'Litre',
+    id: 'CAT-006', name: 'Cold-Pressed Virgin Coconut Oil', category: 'Coconut & Cold Pressed Oils', unit: 'Litre', shippingWeightKg: 1,
     salesPrice: 320, mrp: 380, image: AUTHENTIC_PRODUCE_IMAGES.COCONUT_OIL, giTag: false,
     description: 'Marachekku wood-pressed virgin coconut oil, unrefined and unbleached.',
     supply: { supplierId: 'SUP-002', scenario: 'Scenario B', variety: 'Wood-Pressed', cost: 250, qty: 200, locked: 0, harvestDate: '2026-11-20' }
@@ -125,7 +125,7 @@ const SEED = [
     supply: { supplierId: 'SUP-004', scenario: 'Scenario B', variety: 'Desi Country', cost: 52, qty: 900, locked: 0, harvestDate: '2026-10-30' }
   },
   {
-    id: 'CAT-011', name: 'Palm Leaf Storage Basket (Set of 3)', category: 'Handicrafts & Eco-Pack', unit: 'Set',
+    id: 'CAT-011', name: 'Palm Leaf Storage Basket (Set of 3)', category: 'Handicrafts & Eco-Pack', unit: 'Set', shippingWeightKg: 0.8,
     salesPrice: 350, mrp: 440, image: AUTHENTIC_PRODUCE_IMAGES.PALM_BASKET, giTag: false,
     description: 'Handwoven sun-cured palmyra frond baskets made by rural artisan groups.',
     supply: { supplierId: 'SUP-001', scenario: 'Scenario B', variety: 'Handwoven', cost: 280, qty: 120, locked: 0, harvestDate: '2026-11-08' }
@@ -148,6 +148,7 @@ export const buildSeedCatalogueProducts = () =>
       category: item.category,
       variety: s.variety,
       unit: item.unit,
+      shippingWeightKg: item.shippingWeightKg ?? null,
       salesPrice: item.salesPrice,
       price: item.salesPrice,
       mrp: item.mrp,

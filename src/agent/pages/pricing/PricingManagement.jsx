@@ -15,6 +15,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getScenarioACommissionPercent, scenarioASupplierRate } from '../../../shared/utils/commission';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
@@ -32,7 +33,15 @@ const getProduceThumbnail = (name = '', cat = '', existingImg = '') => {
 };
 
 export const PricingManagement = () => {
-  const { products, updateProductPricing } = useApp();
+  const { products, updateProductPricing, fpo } = useApp();
+  const commissionPct = getScenarioACommissionPercent(fpo);
+  // Scenario A base cost always follows the Selling Price at the FPO commission %
+  const baseCostOf = (p, sell) => {
+    const isA = p?.scenario === 'Scenario A' || p?.scenario === 'A';
+    return Number(isA
+      ? scenarioASupplierRate(sell ?? p?.salesPrice ?? p?.price ?? 0, commissionPct)
+      : (p?.purchasePrice ?? p?.agreedSupplierPrice ?? 0));
+  };
 
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [salesPrice, setSalesPrice] = useState(0);
@@ -55,11 +64,7 @@ export const PricingManagement = () => {
     if (!selectedProduct) return;
 
     const isScenarioA = selectedProduct.scenario === 'Scenario A' || selectedProduct.scenario === 'A';
-    const basePrice = Number(
-      isScenarioA
-        ? (selectedProduct.supplierPrice ?? selectedProduct.agreedSupplierPrice ?? 0)
-        : (selectedProduct.purchasePrice ?? selectedProduct.agreedSupplierPrice ?? 0)
-    );
+    const basePrice = baseCostOf(selectedProduct, Number(salesPrice));
 
     // Hard Decision Check D08: Scenario A sales price must be strictly above agreed supplier price
     if (isScenarioA && status === 'Published' && Number(salesPrice) <= basePrice) {
@@ -117,16 +122,12 @@ export const PricingManagement = () => {
       accessor: 'supplierPrice',
       render: (row) => {
         const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
-        const base = Number(
-          isScenarioA
-            ? (row.supplierPrice ?? row.agreedSupplierPrice ?? 0)
-            : (row.purchasePrice ?? row.agreedSupplierPrice ?? 0)
-        );
+        const base = baseCostOf(row);
         return (
           <div className="text-xs">
             <span className="font-semibold text-slate-700">₹{base.toLocaleString('en-IN')}/{row.unit}</span>
             <p className="text-[10px] text-slate-400">
-              {isScenarioA ? 'Agreed Supplier Price' : 'FPO Purchase Price'}
+              {isScenarioA ? `Agreed Supplier Price (−${commissionPct}%)` : 'FPO Purchase Price'}
             </p>
           </div>
         );
@@ -146,21 +147,19 @@ export const PricingManagement = () => {
       accessor: 'commissionOrMargin',
       render: (row) => {
         const isScenarioA = row.scenario === 'Scenario A' || row.scenario === 'A';
-        const base = Number(
-          isScenarioA
-            ? (row.supplierPrice ?? row.agreedSupplierPrice ?? 0)
-            : (row.purchasePrice ?? row.agreedSupplierPrice ?? 0)
-        );
+        const base = baseCostOf(row);
         const sell = Number(row.salesPrice ?? row.price ?? 0);
         const diff = sell - base;
-        const percent = base > 0 ? Math.round((diff / base) * 100) : 0;
+        const percent = isScenarioA
+          ? commissionPct
+          : (base > 0 ? Math.round((diff / base) * 100) : 0);
 
         return (
           <div className="text-xs">
             <span className={`font-bold ${diff >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
               ₹{diff.toLocaleString('en-IN')}/{row.unit}
             </span>
-            <span className="text-[10px] text-slate-400 block font-semibold">({percent}% on cost)</span>
+            <span className="text-[10px] text-slate-400 block font-semibold">({percent}% {isScenarioA ? 'of selling price' : 'on cost'})</span>
           </div>
         );
       }
@@ -209,7 +208,7 @@ export const PricingManagement = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Review margins against the catalogue Selling Price (set in Product Catalogue). Scenario A: Sales Price = Agreed Supplier Price + Commission. Scenario B: Sales Price = Purchase Price + Margin.
+            Review margins against the catalogue Selling Price (set in Product Catalogue). Scenario A: FPO Commission = {commissionPct}% of Sales Price (set in FPO Profile); Agreed Supplier Price = Sales Price − Commission. Scenario B: Sales Price = Purchase Price + Margin.
           </p>
         </div>
       </div>
@@ -243,7 +242,8 @@ export const PricingManagement = () => {
             <div className="flex justify-between">
               <span className="text-slate-500">Base Cost Price:</span>
               <span className="font-bold text-slate-800">
-                ₹{selectedProduct?.scenario === 'Scenario A' ? selectedProduct?.supplierPrice : selectedProduct?.purchasePrice}/{selectedProduct?.unit}
+                ₹{baseCostOf(selectedProduct, Number(salesPrice))}/{selectedProduct?.unit}
+                {selectedProduct?.scenario === 'Scenario A' && <span className="font-normal text-slate-500"> (Selling − {commissionPct}%)</span>}
               </span>
             </div>
             <div className="flex justify-between">
@@ -271,7 +271,7 @@ export const PricingManagement = () => {
                 Calculated {selectedProduct?.scenario === 'Scenario A' ? 'Commission' : 'Margin'}:
               </span>
               <span className="font-bold text-emerald-700">
-                ₹{salesPrice - (selectedProduct?.scenario === 'Scenario A' ? selectedProduct?.supplierPrice : selectedProduct?.purchasePrice)}/{selectedProduct?.unit}
+                ₹{(Number(salesPrice || 0) - baseCostOf(selectedProduct, Number(salesPrice))).toFixed(2)}/{selectedProduct?.unit}
               </span>
             </div>
           </div>

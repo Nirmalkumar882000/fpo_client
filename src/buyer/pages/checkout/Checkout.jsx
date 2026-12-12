@@ -7,13 +7,19 @@ import {
   ArrowRight,
   ShieldCheck,
   AlertCircle,
-  QrCode
+  QrCode,
+  Package
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
 import { useBuyer } from '../../context/BuyerContext';
 import { calculateOrderGstSummary } from '../../../shared/utils/gstCalculator';
-import { calculateCourierCharge } from '../../../shared/utils/courierCalculator';
+import {
+  calculateIndiaPostCourier,
+  normalizeCourierConfig,
+  COURIER_SERVICES,
+  formatGrams
+} from '../../../shared/utils/indiaPostTariff';
 import { unifiedStorageService } from '../../../shared/services/unifiedStorageService';
 import { isWholesaleClient } from '../../../shared/utils/wholesaleEngine';
 
@@ -32,7 +38,7 @@ export const Checkout = () => {
   const navigate = useNavigate();
   const { cartItems, enrichedCartItems = [], isWholesaleAccount, wholesaleSavings = 0, subtotal, finalSubtotal, discountAmount = 0, appliedCoupon } = useCart();
   const { user } = useBuyerAuth();
-  const { addresses, saveAddress, activeClient, fpo } = useBuyer();
+  const { addresses, saveAddress, activeClient, fpo, products: liveProducts = [] } = useBuyer();
 
   // Detect dominant scenario
   const primaryScenario = cartItems[0]?.product?.scenario || 'Scenario A';
@@ -50,7 +56,8 @@ export const Checkout = () => {
       email: activeClient?.email || user?.email || '',
       address: fromSaved.address || activeClient?.billingAddress || '',
       district: fromSaved.district || activeClient?.district || activeClient?.city || '',
-      pincode: fromSaved.pincode || activeClient?.pincode || ''
+      pincode: fromSaved.pincode || activeClient?.pincode || '',
+      digipin: fromSaved.digipin || ''
     };
   });
 
@@ -76,24 +83,29 @@ export const Checkout = () => {
   // Delivery Option: Show ONLY Courier Delivery or Self Pickup
   const [deliveryOption, setDeliveryOption] = useState('Courier Delivery');
 
-  // Decision D10: Distance & DIGIPIN-based Courier Delivery vs Self Pickup (₹0)
+  // Decision D10: India Post contractual tariff (weight slab × zone) vs Self Pickup (₹0)
   const platformSettings = unifiedStorageService.get('vb_platform_settings') || {};
-  const courierCfg = platformSettings.d10_courierPricing || {};
-  const courierCalc = calculateCourierCharge({
-    agentLocation: {
-      digipin: courierCfg.agentDigipin || '',
-      pincode: courierCfg.agentPincode || '642126',
-      district: 'Udumalpet',
-      address: fpo?.address || ''
-    },
-    buyerLocation: {
-      digipin: deliveryInfo.digipin || '',
-      pincode: deliveryInfo.pincode || '',
-      district: deliveryInfo.district || '',
-      address: deliveryInfo.address || ''
-    },
-    slabs: courierCfg.slabs
+  const courierCfg = normalizeCourierConfig(platformSettings.d10_courierPricing || {});
+  const enabledServices = Object.values(COURIER_SERVICES).filter(s => courierCfg.enabledServices[s.key]);
+  const [courierService, setCourierService] = useState(courierCfg.defaultService);
+
+  // Shipping weight comes from the live catalogue (cart snapshots may predate the weight field)
+  const shipmentItems = cartItems.map(item => {
+    const live = liveProducts.find(p => p.id === item.product.id);
+    return {
+      product: { ...item.product, shippingWeightKg: live?.shippingWeightKg ?? item.product.shippingWeightKg },
+      quantity: item.quantity
+    };
   });
+  const quoteFor = (service) => calculateIndiaPostCourier({
+    config: courierCfg,
+    service,
+    destPincode: deliveryInfo.pincode,
+    destAddress: deliveryInfo.address,
+    items: shipmentItems
+  });
+  const serviceQuotes = Object.fromEntries(enabledServices.map(s => [s.key, quoteFor(s.key)]));
+  const courierCalc = serviceQuotes[courierService] || quoteFor(courierService);
   const deliveryCharge = deliveryOption === 'Buyer Pickup from Supplier Site' ? 0 : courierCalc.charge;
   const netSubtotal = finalSubtotal !== undefined ? finalSubtotal : subtotal;
 
@@ -163,6 +175,30 @@ export const Checkout = () => {
       finalSubtotal: netSubtotal,
       deliveryMode: deliveryOption,
       deliveryCharges: deliveryCharge,
+      courierDetails: deliveryOption === 'Courier Delivery'
+        ? {
+            service: courierCalc.service,
+            serviceLabel: courierCalc.serviceLabel,
+            zoneKey: courierCalc.zoneKey,
+            zoneLabel: courierCalc.zoneLabel,
+            zoneReason: courierCalc.zoneReason,
+            originPincode: courierCalc.originPincode,
+            destPincode: courierCalc.destPincode,
+            originState: courierCalc.originState,
+            destState: courierCalc.destState,
+            netWeightGrams: courierCalc.weight.netGrams,
+            packagingGrams: courierCalc.weight.packagingGrams,
+            chargeableWeightGrams: courierCalc.weight.totalGrams,
+            slabLabel: courierCalc.slabLabel,
+            baseRate: courierCalc.baseRate,
+            additionalKg: courierCalc.additionalKg,
+            additionalRate: courierCalc.additionalRate,
+            tariffAmount: courierCalc.tariffAmount,
+            gstPercent: courierCalc.gstPercent,
+            gstAmount: courierCalc.gstAmount,
+            totalCharge: courierCalc.charge
+          }
+        : null,
       gstRate: gstSummary.gstRate,
       gstAmount: gstSummary.gstAmount,
       cgst: gstSummary.cgst,
@@ -386,6 +422,94 @@ export const Checkout = () => {
                       FPO coordinates with the seller / dispatch partner to send your produce via courier to your address.
                     </p>
                     {deliveryOption === 'Courier Delivery' && (
+                      <div className="mt-3 space-y-2">
+                        {enabledServices.length > 1 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {enabledServices.map(s => {
+                              const q = serviceQuotes[s.key];
+                              const active = courierService === s.key;
+                              return (
+                                <button
+                                  key={s.key}
+                                  type="button"
+                                  onClick={(e) => { e.preventDefault(); setCourierService(s.key); }}
+                                  className={`text-left p-2.5 rounded-xl border-2 transition ${active ? 'border-emerald-600 bg-white' : 'border-slate-200 bg-white/60 hover:border-slate-300'}`}
+                                >
+                                  <span className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-slate-900">{s.label}</span>
+                                    <span className="text-xs font-extrabold text-slate-900">₹{q.charge}</span>
+                                  </span>
+                                  <span className="block text-[10px] text-slate-500">{s.tagline} · approx. {s.eta}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="bg-white border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-600 space-y-1">
+                          <p className="font-bold text-slate-800 flex items-center gap-1.5">
+                            <Package size={12} className="text-emerald-700" />
+                            {courierCalc.serviceLabel} — India Post contractual tariff
+                          </p>
+                          <div className="flex justify-between gap-2">
+                            <span>Route</span>
+                            <span className="font-semibold text-slate-800 text-right">
+                              PIN {courierCalc.originPincode || '—'}{courierCalc.originState ? ` (${courierCalc.originState})` : ''} → PIN {courierCalc.destPincode || '—'}{courierCalc.destState ? ` (${courierCalc.destState})` : ''}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span>Zone</span>
+                            <span className="font-semibold text-slate-800 text-right">{courierCalc.zoneLabel} <span className="font-normal text-slate-500">· {courierCalc.zoneReason}</span></span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span>Parcel weight</span>
+                            <span className="font-semibold text-slate-800 text-right">
+                              {formatGrams(courierCalc.weight.totalGrams)}
+                              {courierCalc.weight.packagingGrams > 0 && <span className="font-normal text-slate-500"> (incl. {courierCalc.weight.packagingGrams} g packing)</span>}
+                              {' '}→ {courierCalc.slabLabel}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span>Tariff</span>
+                            <span className="font-mono font-semibold text-slate-800">
+                              ₹{courierCalc.baseRate}
+                              {courierCalc.additionalKg > 0 && ` + ${courierCalc.additionalKg} kg × ₹${courierCalc.additionalRate}`}
+                              {' '}= ₹{courierCalc.tariffAmount}
+                            </span>
+                          </div>
+                          {courierCalc.gstAmount > 0 && (
+                            <div className="flex justify-between gap-2">
+                              <span>GST on courier ({courierCalc.gstPercent}%)</span>
+                              <span className="font-mono font-semibold text-slate-800">₹{courierCalc.gstAmount}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 text-slate-900 font-bold">
+                            <span>Courier charge</span>
+                            <span className="font-mono">₹{courierCalc.charge}</span>
+                          </div>
+                          {courierCalc.weight.lines.length > 1 && (
+                            <details className="pt-1">
+                              <summary className="cursor-pointer text-emerald-700 font-semibold">Weight by item</summary>
+                              <ul className="mt-1 space-y-0.5">
+                                {courierCalc.weight.lines.map((l, i) => (
+                                  <li key={i} className="flex justify-between gap-2">
+                                    <span>{l.name} — {l.quantity} {l.unit} × {l.unitWeightKg} kg</span>
+                                    <span className="font-mono">{formatGrams(l.grams)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                          {!courierCalc.resolved && (
+                            <p className="text-amber-700 font-semibold flex items-start gap-1">
+                              <AlertCircle size={12} className="shrink-0 mt-0.5" />
+                              <span>Add a 6-digit PIN to this delivery address for an exact zone rate. Other States rate applied for now.</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {deliveryOption === 'Courier Delivery' && (
                       <p className="mt-2 text-[11px] text-emerald-900 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
                         <QrCode size={13} className="shrink-0 mt-0.5" />
                         <span>
@@ -397,11 +521,9 @@ export const Checkout = () => {
                 </div>
                 <div className="text-right shrink-0">
                   <span className="font-bold text-slate-900 text-xs block">+₹{courierCalc.charge}</span>
-                  {courierCalc.distanceKm !== null && (
-                    <span className="text-[10px] text-emerald-700 font-semibold block">
-                      ~{courierCalc.distanceKm} km ({courierCalc.source})
-                    </span>
-                  )}
+                  <span className="text-[10px] text-emerald-700 font-semibold block">
+                    {courierCalc.zoneLabel} · {formatGrams(courierCalc.weight.totalGrams)}
+                  </span>
                 </div>
               </label>
 
@@ -492,7 +614,11 @@ export const Checkout = () => {
             )}
 
             <div className="flex justify-between text-slate-600">
-              <span>Delivery Fee ({deliveryOption}):</span>
+              <span>
+                {deliveryOption === 'Courier Delivery'
+                  ? `Courier (${courierCalc.serviceLabel} · ${courierCalc.zoneLabel} · ${formatGrams(courierCalc.weight.totalGrams)}${courierCalc.gstAmount > 0 ? ' · incl. GST' : ''}):`
+                  : `Delivery Fee (${deliveryOption}):`}
+              </span>
               <span className="font-semibold text-slate-800">
                 {deliveryCharge === 0 ? '₹0 (Free Pickup)' : `₹${deliveryCharge}`}
               </span>

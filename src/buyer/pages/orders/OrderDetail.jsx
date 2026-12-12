@@ -235,6 +235,17 @@ export const OrderDetail = () => {
                 <span>Delivery Charge ({order.deliveryMode || order.deliveryType || 'Standard'}):</span>
                 <span className="font-semibold text-slate-800">₹{deliveryCharge.toLocaleString()}</span>
               </div>
+              {order.courierDetails && (
+                <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1.5 space-y-0.5">
+                  <p className="font-semibold text-slate-700">
+                    {order.courierDetails.serviceLabel} · {order.courierDetails.zoneLabel} · {(order.courierDetails.chargeableWeightGrams / 1000).toFixed(2)} kg ({order.courierDetails.slabLabel})
+                  </p>
+                  <p>
+                    PIN {order.courierDetails.originPincode} → {order.courierDetails.destPincode || '—'} · Tariff ₹{order.courierDetails.tariffAmount}
+                    {order.courierDetails.gstAmount > 0 && ` + GST ₹${order.courierDetails.gstAmount}`}
+                  </p>
+                </div>
+              )}
               <div className="flex justify-between text-slate-600">
                 <span>Applicable GST ({order.gstRate || 0}%):</span>
                 <span className="font-semibold text-slate-800">₹{(order.gstAmount || 0).toLocaleString()}</span>

@@ -6,6 +6,11 @@ import { findDuplicateProduct, cleanProductName } from '../../shared/data/produc
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
 import { calculateOrderGstSummary } from '../../shared/utils/gstCalculator';
 import {
+  getScenarioACommissionPercent,
+  scenarioASupplierRate,
+  DEFAULT_SCENARIO_A_COMMISSION_PERCENT
+} from '../../shared/utils/commission';
+import {
   applyLotsToProducts,
   deriveProductFromLots,
   lockLotStock,
@@ -431,8 +436,58 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   // FPO Profile Update (Dynamic across Agent and Buyer Portals)
+  // Scenario A: re-price every live Scenario A product, its unsold supplier-site lots and
+  // their offers at the given commission %. Placed orders keep the rate they were sold at.
+  const applyScenarioACommission = (percent) => {
+    const pct = getScenarioACommissionPercent({ scenarioACommissionPercent: percent });
+    const products = storageService.getData(STORAGE_KEYS.PRODUCTS) || [];
+    const priceOf = new Map(products.map(pr => [pr.id, Number(pr.salesPrice ?? pr.price ?? 0)]));
+
+    const nextProducts = products.map(pr => {
+      if (pr.scenario !== 'Scenario A') return pr;
+      const sell = priceOf.get(pr.id) || 0;
+      const rate = scenarioASupplierRate(sell, pct);
+      return { ...pr, supplierPrice: rate, agreedSupplierPrice: rate, commissionOrMargin: Number((sell - rate).toFixed(2)), commissionPercent: pct };
+    });
+    storageService.setData(STORAGE_KEYS.PRODUCTS, nextProducts);
+
+    const touchedOffers = new Map();
+    const lots = storageService.getData(STORAGE_KEYS.INVENTORY) || [];
+    const nextLots = lots.map(l => {
+      if (isScenarioB(l.scenario)) return l;
+      const open = (Number(l.availableQuantity) || 0) + (Number(l.lockedQuantity) || 0);
+      if (open <= 0) return l;
+      const sell = priceOf.get(l.productId) || 0;
+      if (!sell) return l;
+      const rate = scenarioASupplierRate(sell, pct);
+      if (l.offerId) touchedOffers.set(l.offerId, { rate, sell });
+      return { ...l, agreedSupplierPrice: rate, supplierPrice: rate, commissionPercent: pct };
+    });
+    storageService.setData(STORAGE_KEYS.INVENTORY, nextLots);
+
+    const offersList = storageService.getData(STORAGE_KEYS.OFFERS) || [];
+    storageService.setData(STORAGE_KEYS.OFFERS, offersList.map(o => {
+      const t = touchedOffers.get(o.id);
+      if (!t) return o;
+      return { ...o, agreedPrice: t.rate, negotiatedPrice: t.rate, salesPrice: t.sell, commissionOrMargin: Number((t.sell - t.rate).toFixed(2)), commissionPercent: pct };
+    }));
+  };
+
+  // One-time default: FPOs without a configured % get the 10% Scenario A commission.
+  useEffect(() => {
+    const current = storageService.getData(STORAGE_KEYS.FPO);
+    if (!current || current.scenarioACommissionPercent !== undefined) return;
+    const updated = { ...current, scenarioACommissionPercent: DEFAULT_SCENARIO_A_COMMISSION_PERCENT };
+    storageService.setData(STORAGE_KEYS.FPO, updated);
+    try { localStorage.setItem('vb_platform_profile', JSON.stringify(updated)); } catch (e) {}
+    applyScenarioACommission(DEFAULT_SCENARIO_A_COMMISSION_PERCENT);
+    reloadAll();
+  }, []);
+
   const updateFpoProfile = (updates) => {
     const updated = { ...fpo, ...updates };
+    const commissionChanged = updates.scenarioACommissionPercent !== undefined &&
+      Number(updates.scenarioACommissionPercent) !== Number(fpo?.scenarioACommissionPercent);
     storageService.setData(STORAGE_KEYS.FPO, updated);
     try {
       localStorage.setItem('vb_platform_profile', JSON.stringify(updated));
@@ -441,6 +496,12 @@ export const AppProvider = ({ children }) => {
     window.dispatchEvent(new CustomEvent('velaan_storage_update', { detail: { key: 'vb_platform_fpo' } }));
     window.dispatchEvent(new CustomEvent('velaan_buyer_storage_update', { detail: { key: 'vb_platform_fpo' } }));
     window.dispatchEvent(new CustomEvent('velaan_platform_sync', { detail: { key: 'vb_platform_fpo', value: updated } }));
+    if (commissionChanged) {
+      applyScenarioACommission(updated.scenarioACommissionPercent);
+      reloadAll();
+      showToast(`Scenario A commission set to ${getScenarioACommissionPercent(updated)}% — supplier prices updated for all Scenario A products & open stock.`);
+      return;
+    }
     showToast('FPO Profile & Organization details updated dynamically.');
   };
 
@@ -596,9 +657,13 @@ export const AppProvider = ({ children }) => {
     }
 
     const qty = Number(offerData.quantity || 0);
-    const unitPrice = Number(offerData.agreedPrice || offerData.negotiatedPrice || offerData.supplierExpectedPrice || 0);
     const salesPrice = Number(catalogueProduct.salesPrice ?? catalogueProduct.price ?? 0);
     const isScenarioA = offerData.scenario === 'Scenario A';
+    const commissionPct = getScenarioACommissionPercent(fpo);
+    // Scenario A: supplier gets (100 − commission %) of the catalogue Selling Price per unit
+    const unitPrice = isScenarioA
+      ? scenarioASupplierRate(salesPrice, commissionPct)
+      : Number(offerData.agreedPrice || offerData.negotiatedPrice || offerData.supplierExpectedPrice || 0);
 
     if (isScenarioA && salesPrice <= unitPrice) {
       showToast(`Scenario A: agreed price (₹${unitPrice}) must be below the catalogue Selling Price (₹${salesPrice}).`, 'error');
@@ -614,10 +679,13 @@ export const AppProvider = ({ children }) => {
       category: catalogueProduct.category,
       unit: catalogueProduct.unit,
       salesPrice,
-      commissionOrMargin: salesPrice - unitPrice,
+      commissionOrMargin: Number((salesPrice - unitPrice).toFixed(2)),
+      commissionPercent: isScenarioA ? commissionPct : undefined,
       createdAt: new Date().toISOString(),
       status: 'Added to Inventory',
       qcStatus: 'Bypassed (Direct to Inventory)',
+      supplierExpectedPrice: isScenarioA ? unitPrice : offerData.supplierExpectedPrice,
+      negotiatedPrice: isScenarioA ? unitPrice : offerData.negotiatedPrice,
       agreedPrice: unitPrice
     };
     storageService.addRecord(STORAGE_KEYS.OFFERS, newOffer);
@@ -646,6 +714,7 @@ export const AppProvider = ({ children }) => {
             id: `INV-SUP-${ts}`,
             location: offerData.farmLocation || `${offerData.supplierName} Site`,
             agreedSupplierPrice: unitPrice,
+            commissionPercent: commissionPct,
             qcAcceptedQuantity: qty,
             ownership: 'Supplier',
             supplierLockStatus: 'Pending Supplier Confirm (D07)',
@@ -718,8 +787,11 @@ export const AppProvider = ({ children }) => {
       return;
     }
 
-    const marginOrComm = (salesPrice || (agreedPrice * 1.25)) - agreedPrice;
     const isScenarioA = offer.scenario === 'Scenario A' || offer.scenario === 'A';
+    if (isScenarioA && Number(salesPrice) > 0) {
+      agreedPrice = scenarioASupplierRate(salesPrice, getScenarioACommissionPercent(fpo));
+    }
+    const marginOrComm = Number(((salesPrice || (agreedPrice * 1.25)) - agreedPrice).toFixed(2));
     const nextFlow = isScenarioA ? 'F04 (Supplier-Site QC)' : 'F16 (Choose Sourcing Route)';
 
     const updatedOffer = {
@@ -1031,9 +1103,10 @@ export const AppProvider = ({ children }) => {
     if (!product) return;
 
     const isScenarioA = product.scenario === 'Scenario A' || product.scenario === 'A';
+    const commissionPct = getScenarioACommissionPercent(fpo);
     const basePrice = Number(
       isScenarioA
-        ? (product.supplierPrice ?? product.agreedSupplierPrice ?? 0)
+        ? scenarioASupplierRate(salesPrice, commissionPct)
         : (product.purchasePrice ?? product.agreedSupplierPrice ?? 0)
     );
 
@@ -1048,11 +1121,13 @@ export const AppProvider = ({ children }) => {
     storageService.updateRecord(STORAGE_KEYS.PRODUCTS, productId, {
       salesPrice: Number(salesPrice),
       price: Number(salesPrice),
-      commissionOrMargin: Number(marginOrComm),
+      ...(isScenarioA ? { supplierPrice: basePrice, agreedSupplierPrice: basePrice, commissionPercent: commissionPct } : {}),
+      commissionOrMargin: Number(marginOrComm.toFixed(2)),
       status: status || product.status,
       description: description || product.description
     });
 
+    if (isScenarioA) applyScenarioACommission(commissionPct);
     reloadAll();
     const finalStatus = status || product.status;
     showToast(
@@ -1069,8 +1144,10 @@ export const AppProvider = ({ children }) => {
   // Stock arrives later through Supply Proposals (createOffer), so a new product starts at 0.
   const addProduct = (productData) => {
     const scenario = productData.scenario === 'Scenario B' ? 'Scenario B' : 'Scenario A';
-    const baseCost = Number(productData.baseCost ?? productData.supplierPrice ?? productData.purchasePrice ?? 0);
     const salesPrice = Number(productData.salesPrice ?? productData.price ?? 0);
+    const baseCost = scenario === 'Scenario A'
+      ? scenarioASupplierRate(salesPrice, getScenarioACommissionPercent(fpo))
+      : Number(productData.baseCost ?? productData.supplierPrice ?? productData.purchasePrice ?? 0);
     const trimmedName = cleanProductName(productData.name);
 
     if (!trimmedName) {
@@ -1114,6 +1191,8 @@ export const AppProvider = ({ children }) => {
         : (fpo?.address || 'Central Warehouse, Udumalpet'),
       pickupAddress: productData.pickupAddress || (scenario === 'Scenario A' ? sup?.farmLocation : fpo?.address) || 'Udumalpet Central Hub',
       unit: productData.unit || 'KG',
+      // Courier weight per selling unit (kg) for the India Post tariff; blank = unit default
+      shippingWeightKg: Number(productData.shippingWeightKg) > 0 ? Number(productData.shippingWeightKg) : null,
       supplierPrice: scenario === 'Scenario A' && baseCost > 0 ? baseCost : undefined,
       agreedSupplierPrice: scenario === 'Scenario A' && baseCost > 0 ? baseCost : undefined,
       purchasePrice: scenario === 'Scenario B' && baseCost > 0 ? baseCost : undefined,
@@ -1178,8 +1257,10 @@ export const AppProvider = ({ children }) => {
     }
 
     const scenario = updates.scenario || existing.scenario;
-    const baseCost = Number(updates.baseCost ?? existing.supplierPrice ?? existing.agreedSupplierPrice ?? existing.purchasePrice ?? 0);
     const salesPrice = Number(updates.salesPrice ?? updates.price ?? existing.salesPrice ?? existing.price ?? 0);
+    const baseCost = scenario === 'Scenario A'
+      ? scenarioASupplierRate(salesPrice, getScenarioACommissionPercent(fpo))
+      : Number(updates.baseCost ?? existing.supplierPrice ?? existing.agreedSupplierPrice ?? existing.purchasePrice ?? 0);
 
     if (scenario === 'Scenario A' && baseCost > 0 && salesPrice <= baseCost) {
       showToast(`Scenario A validation: Selling Price (₹${salesPrice}) must exceed Agreed Supplier Price (₹${baseCost}).`, 'error');
@@ -1209,6 +1290,9 @@ export const AppProvider = ({ children }) => {
       sellerName: sellerDisplay,
       pickupAddress: updates.pickupAddress ?? existing.pickupAddress,
       unit: updates.unit ?? existing.unit,
+      shippingWeightKg: updates.shippingWeightKg !== undefined
+        ? (Number(updates.shippingWeightKg) > 0 ? Number(updates.shippingWeightKg) : null)
+        : (existing.shippingWeightKg ?? null),
       supplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
       agreedSupplierPrice: scenario === 'Scenario A' ? baseCost : undefined,
       purchasePrice: scenario === 'Scenario B' ? baseCost : undefined,
@@ -1257,6 +1341,10 @@ export const AppProvider = ({ children }) => {
       };
     });
     storageService.setData(STORAGE_KEYS.INVENTORY, updatedInv);
+    // Scenario A supplier price follows the Selling Price at the FPO commission %
+    if (salesPrice !== Number(existing.salesPrice ?? existing.price ?? 0) || scenario === 'Scenario A') {
+      applyScenarioACommission(getScenarioACommissionPercent(fpo));
+    }
     syncProductStockFromLots(productId);
 
     if (payload.name !== existing.name) {

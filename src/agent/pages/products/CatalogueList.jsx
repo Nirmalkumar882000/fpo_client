@@ -20,6 +20,7 @@ import {
   User
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getScenarioACommissionPercent, scenarioASupplierRate } from '../../../shared/utils/commission';
 import { Modal } from '../../components/common/Modal';
 import { GiBadge } from '../../../shared/components/GiBadge';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
@@ -238,7 +239,12 @@ export const CatalogueList = () => {
   };
 
   const previewImg = formData.imageUrl || resolveProduceImage({ name: formData.name || 'karupatti', category: formData.category }, formData.category);
-  const computedMargin = Number(formData.salesPrice || 0) - Number(formData.baseCost || 0);
+  const commissionPct = getScenarioACommissionPercent(fpo);
+  const isFormScenarioA = formData.scenario === 'Scenario A';
+  const effectiveBaseCost = isFormScenarioA
+    ? scenarioASupplierRate(formData.salesPrice, commissionPct)
+    : Number(formData.baseCost || 0);
+  const computedMargin = Number((Number(formData.salesPrice || 0) - effectiveBaseCost).toFixed(2));
 
   const renderActions = (prod) => (
     <div className="flex items-center space-x-1">
@@ -784,16 +790,22 @@ export const CatalogueList = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                {formData.scenario === 'Scenario A' ? 'Agreed Supplier Price (₹)' : 'FPO Purchase Price (₹)'}
+                {isFormScenarioA ? `Agreed Supplier Price (₹) — auto @ ${commissionPct}%` : 'FPO Purchase Price (₹)'}
               </label>
-              <input
-                type="number"
-                min="0"
-                required
-                value={formData.baseCost}
-                onChange={(e) => setFormData(prev => ({ ...prev, baseCost: e.target.value }))}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono font-bold"
-              />
+              {isFormScenarioA ? (
+                <div className="w-full px-3 py-2 bg-white/70 border border-emerald-200 rounded-xl font-mono font-bold text-emerald-900">
+                  ₹{effectiveBaseCost.toLocaleString()}
+                </div>
+              ) : (
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={formData.baseCost}
+                  onChange={(e) => setFormData(prev => ({ ...prev, baseCost: e.target.value }))}
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono font-bold"
+                />
+              )}
             </div>
             <div>
               <label className="block font-bold text-emerald-950 mb-1">Buyer Selling Price (₹)</label>

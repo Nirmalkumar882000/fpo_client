@@ -13,6 +13,7 @@ import {
   Eye
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getScenarioACommissionPercent, scenarioASupplierRate } from '../../../shared/utils/commission';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
@@ -42,6 +43,7 @@ export const OffersList = () => {
     assignScenarioBSourcingRoute,
     showToast
   } = useApp();
+  const commissionPct = getScenarioACommissionPercent(fpo);
   const findSent = useCommLookup();
   const commViewer = useCommViewer();
   const navigate = useNavigate();
@@ -98,7 +100,12 @@ export const OffersList = () => {
     const matchedProd = (products || []).find(
       p => p.name?.trim().toLowerCase() === offer.productName?.trim().toLowerCase()
     );
-    setSalesPrice(Number(offer.salesPrice || matchedProd?.salesPrice || 0));
+    const sell = Number(offer.salesPrice || matchedProd?.salesPrice || 0);
+    setSalesPrice(sell);
+    // Scenario A: agreed price is the Selling Price minus the FPO commission %
+    if ((offer.scenario === 'Scenario A' || offer.scenario === 'A') && sell > 0) {
+      setNegotiatedPrice(scenarioASupplierRate(sell, commissionPct));
+    }
     setNotes(offer.negotiationNotes || '');
     setRejectionReason(offer.rejectionReason || '');
     setIsNegotiateModalOpen(true);
@@ -476,14 +483,22 @@ export const OffersList = () => {
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Agreed Supplier Price (₹/{selectedOffer?.unit})
               </label>
-              <input
-                type="number"
-                value={negotiatedPrice}
-                onChange={(e) => setNegotiatedPrice(Number(e.target.value))}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+              {selectedOffer?.scenario === 'Scenario A' && salesPrice > 0 ? (
+                <div className="w-full px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-sm font-bold text-emerald-900 font-mono">
+                  ₹{negotiatedPrice}
+                </div>
+              ) : (
+                <input
+                  type="number"
+                  value={negotiatedPrice}
+                  onChange={(e) => setNegotiatedPrice(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              )}
               <span className="text-[10px] text-slate-400 mt-1 block">
-                {selectedOffer?.scenario === 'Scenario A' ? 'Agreed Supplier Price (F03 Step 3)' : 'FPO Purchase Price (F03 Step 3)'}
+                {selectedOffer?.scenario === 'Scenario A'
+                  ? (salesPrice > 0 ? `Auto: Selling ₹${salesPrice} − ${commissionPct}% commission (FPO Profile)` : 'Agreed Supplier Price (F03 Step 3)')
+                  : 'FPO Purchase Price (F03 Step 3)'}
               </span>
             </div>
 
@@ -496,7 +511,7 @@ export const OffersList = () => {
               </div>
               <span className="text-[10px] text-slate-400 mt-1 block">
                 {salesPrice > 0
-                  ? `FPO Margin vs Agreed Rate: ₹${salesPrice - negotiatedPrice}/${selectedOffer?.unit}`
+                  ? `FPO ${selectedOffer?.scenario === 'Scenario A' ? `Commission (${commissionPct}%)` : 'Margin'}: ₹${(salesPrice - negotiatedPrice).toFixed(2)}/${selectedOffer?.unit}`
                   : 'Configured later in Pricing & Margins (F06 / F20)'}
               </span>
             </div>

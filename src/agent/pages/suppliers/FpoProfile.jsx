@@ -11,23 +11,24 @@ import {
   ShieldCheck,
   Truck,
   MapPin,
-  Plus,
-  Trash2
+  Percent
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { DEFAULT_COURIER_SLABS, resolveLocationCoords } from '../../../shared/utils/courierCalculator';
+import { resolveLocationCoords } from '../../../shared/utils/courierCalculator';
+import { normalizeCourierConfig, pincodeToState } from '../../../shared/utils/indiaPostTariff';
+import { IndiaPostTariffEditor } from '../../components/courier/IndiaPostTariffEditor';
+import { getScenarioACommissionPercent, scenarioASupplierRate, scenarioACommissionPerUnit } from '../../../shared/utils/commission';
 import { DigipinMapPicker } from '../../../shared/components/DigipinMapPicker';
 
 export const FpoProfile = () => {
-  const { fpo, updateFpoProfile, settings, updateSettings, showToast } = useApp();
+  const { fpo, updateFpoProfile, settings, updateSettings, showToast, products = [] } = useApp();
+  const [commissionPercent, setCommissionPercent] = useState(() => getScenarioACommissionPercent(fpo));
+  const pctNum = Number(commissionPercent);
+  const pctValid = Number.isFinite(pctNum) && pctNum > 0 && pctNum < 100;
+  const scenarioAProducts = products.filter(p => p.scenario === 'Scenario A');
   const [activeTab, setActiveTab] = useState('legal'); // 'legal' | 'banking' | 'courier' | 'alerts'
 
-  const existingCourier = settings?.d10_courierPricing || {};
-  const [courierConfig, setCourierConfig] = useState({
-    agentDigipin: existingCourier.agentDigipin || '',
-    agentPincode: existingCourier.agentPincode || '642126',
-    slabs: existingCourier.slabs?.length ? existingCourier.slabs : DEFAULT_COURIER_SLABS
-  });
+  const [courierConfig, setCourierConfig] = useState(() => normalizeCourierConfig(settings?.d10_courierPricing || {}));
 
   const [formData, setFormData] = useState({
     name: fpo?.name || '',
@@ -60,7 +61,13 @@ export const FpoProfile = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!pctValid) {
+      if (showToast) showToast('Scenario A commission must be between 0 and 100%.', 'error');
+      setActiveTab('commission');
+      return;
+    }
     updateFpoProfile({
+      scenarioACommissionPercent: pctNum,
       name: formData.name,
       shortTitle: formData.shortTitle,
       logo: formData.logo,
@@ -88,7 +95,7 @@ export const FpoProfile = () => {
       }
     });
     updateSettings('d10_courierPricing', courierConfig);
-    if (showToast) showToast('FPO Profile & Distance Courier Pricing saved.');
+    if (showToast) showToast('FPO Profile, Scenario A commission & India Post Courier Tariff saved.');
   };
 
   return (
@@ -114,6 +121,7 @@ export const FpoProfile = () => {
           { id: 'legal', label: 'Legal Entity & Profile', icon: Building2 },
           { id: 'banking', label: 'Banking & Agent QR', icon: CreditCard },
           { id: 'courier', label: 'Courier & DIGIPIN Pricing', icon: Truck },
+          { id: 'commission', label: 'Scenario A Commission', icon: Percent },
           { id: 'alerts', label: 'GI Tags & Alerts', icon: Bell }
         ].map((tab) => {
           const Icon = tab.icon;
@@ -364,6 +372,80 @@ export const FpoProfile = () => {
         )}
 
         {/* Courier & DIGIPIN Distance Pricing Tab */}
+        {activeTab === 'commission' && (
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div className="flex items-center space-x-2 pb-3 border-b border-slate-100">
+              <Percent className="text-emerald-700" size={18} />
+              <div>
+                <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                  Scenario A — Commission Model (% per unit)
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  The FPO keeps this % of the buyer Selling Price on every Scenario A unit (per KG / piece / litre). The supplier is paid the rest.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">FPO Commission (%) *</label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0.5"
+                    max="99"
+                    step="0.5"
+                    value={commissionPercent}
+                    onChange={(e) => setCommissionPercent(e.target.value)}
+                    className={`w-full pl-3 pr-9 py-2 border rounded-xl text-lg font-mono font-bold focus:outline-none focus:ring-2 ${pctValid ? 'border-emerald-300 text-emerald-900 focus:ring-emerald-500' : 'border-rose-400 text-rose-700 focus:ring-rose-400'}`}
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-slate-500">%</span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">Default 10%. Saved with "Save FPO Configuration".</span>
+              </div>
+              <div className="md:col-span-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-1">
+                <p className="font-bold">How it is applied</p>
+                <p>Agreed Supplier Price = Selling Price × (100 − {pctValid ? pctNum : '?'})% — e.g. ₹480/KG → supplier ₹{pctValid ? scenarioASupplierRate(480, pctNum) : '—'}/KG, FPO ₹{pctValid ? scenarioACommissionPerUnit(480, pctNum) : '—'}/KG.</p>
+                <p>On save, every Scenario A product, its unsold supplier-site stock and the linked offers are re-priced. New offers, catalogue / pricing edits and new orders use this %. Orders already placed keep their rate.</p>
+                <p>Buyer orders: the % is applied to the price the buyer actually paid (after wholesale slab pricing).</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="p-2.5 text-left">Scenario A Product</th>
+                    <th className="p-2.5 text-right">Selling Price</th>
+                    <th className="p-2.5 text-right">Supplier Price (now)</th>
+                    <th className="p-2.5 text-right">Supplier Price @ {pctValid ? pctNum : '?'}%</th>
+                    <th className="p-2.5 text-right">FPO Commission</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {scenarioAProducts.length === 0 && (
+                    <tr><td colSpan={5} className="p-3 text-center text-slate-400">No Scenario A products yet.</td></tr>
+                  )}
+                  {scenarioAProducts.map(p => {
+                    const sell = Number(p.salesPrice ?? p.price ?? 0);
+                    const current = Number(p.agreedSupplierPrice ?? p.supplierPrice ?? 0);
+                    const next = pctValid ? scenarioASupplierRate(sell, pctNum) : current;
+                    return (
+                      <tr key={p.id}>
+                        <td className="p-2.5 font-semibold text-slate-800">{p.name}</td>
+                        <td className="p-2.5 text-right font-mono">₹{sell}/{p.unit}</td>
+                        <td className="p-2.5 text-right font-mono text-slate-500">₹{current}</td>
+                        <td className={`p-2.5 text-right font-mono font-bold ${next !== current ? 'text-amber-700' : 'text-emerald-800'}`}>₹{next}</td>
+                        <td className="p-2.5 text-right font-mono text-emerald-700">₹{(sell - next).toFixed(2)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'courier' && (
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -371,10 +453,10 @@ export const FpoProfile = () => {
                 <Truck className="text-emerald-700" size={18} />
                 <div>
                   <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    DIGIPIN & Distance-Based Courier Pricing
+                    India Post Courier Tariff (Weight × Zone)
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Set Agent Hub DIGIPIN and distance ranges (e.g. 100–400 km = ₹52, 400–1000 km = ₹100) for Buyer Checkout.
+                    Buyer checkout charges Speed Post / India Post Parcel contractual rates by parcel weight and destination zone (Local, Within State, Zone / Metro, Other States) from your Hub PIN.
                   </p>
                 </div>
               </div>
@@ -401,17 +483,23 @@ export const FpoProfile = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Fallback Hub Pincode
+                  Dispatch Hub Pincode <span className="text-rose-600">*</span>
+                  <span className="font-normal text-slate-400"> (decides the tariff zone)</span>
                 </label>
                 <input
                   type="text"
                   placeholder="642126"
                   value={courierConfig.agentPincode}
                   onChange={(e) =>
-                    setCourierConfig((prev) => ({ ...prev, agentPincode: e.target.value }))
+                    setCourierConfig((prev) => ({ ...prev, agentPincode: e.target.value.replace(/\D/g, '').slice(0, 6) }))
                   }
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                <span className={`text-[11px] font-semibold ${pincodeToState(courierConfig.agentPincode) ? 'text-emerald-700' : 'text-rose-600'}`}>
+                  {pincodeToState(courierConfig.agentPincode)
+                    ? `Hub state: ${pincodeToState(courierConfig.agentPincode)}`
+                    : 'Enter a valid 6-digit PIN — otherwise every parcel is charged at Other States rate'}
+                </span>
               </div>
             </div>
 
@@ -441,103 +529,10 @@ export const FpoProfile = () => {
             />
 
             <div className="space-y-3 pt-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Distance Range Slabs (KM → Courier ₹)
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lastMax = courierConfig.slabs[courierConfig.slabs.length - 1]?.maxKm || 1000;
-                    setCourierConfig((prev) => ({
-                      ...prev,
-                      slabs: [
-                        ...prev.slabs,
-                        { id: `slab-${Date.now()}`, minKm: lastMax, maxKm: lastMax + 500, price: 150 }
-                      ]
-                    }));
-                  }}
-                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center space-x-1 transition"
-                >
-                  <Plus size={13} />
-                  <span>Add Range</span>
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                {courierConfig.slabs.map((slab, idx) => (
-                  <div
-                    key={slab.id || idx}
-                    className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-center p-3 bg-slate-50 border border-slate-200 rounded-xl"
-                  >
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Min Distance (km)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={slab.minKm}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
-                          setCourierConfig((prev) => ({
-                            ...prev,
-                            slabs: prev.slabs.map((s, i) => (i === idx ? { ...s, minKm: val } : s))
-                          }));
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Max Distance (km)</label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={slab.maxKm}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
-                          setCourierConfig((prev) => ({
-                            ...prev,
-                            slabs: prev.slabs.map((s, i) => (i === idx ? { ...s, maxKm: val } : s))
-                          }));
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-emerald-800 mb-1">Courier Price (₹)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={slab.price}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
-                          setCourierConfig((prev) => ({
-                            ...prev,
-                            slabs: prev.slabs.map((s, i) => (i === idx ? { ...s, price: val } : s))
-                          }));
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-sm font-mono font-bold text-emerald-900"
-                      />
-                    </div>
-                    <div className="flex justify-end pt-4">
-                      {courierConfig.slabs.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCourierConfig((prev) => ({
-                              ...prev,
-                              slabs: prev.slabs.filter((_, i) => i !== idx)
-                            }))
-                          }
-                          className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold flex items-center space-x-1 transition"
-                        >
-                          <Trash2 size={12} />
-                          <span>Remove</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                India Post Contractual Tariff (Weight Slab × Zone → Courier ₹)
+              </h3>
+              <IndiaPostTariffEditor config={courierConfig} onChange={setCourierConfig} />
             </div>
           </div>
         )}
