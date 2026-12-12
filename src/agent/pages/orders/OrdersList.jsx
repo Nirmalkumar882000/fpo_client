@@ -16,6 +16,7 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { formatDate } from '../../../shared/utils/dateFormat';
 import {
   buildWholesaleOrderConfirmationMessage,
@@ -37,6 +38,8 @@ export const OrdersList = () => {
     markOrderDelivered,
     settleWholesaleCreditOrder
   } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
   const navigate = useNavigate();
 
   const [channelFilter, setChannelFilter] = useState('All'); // 'All' | 'Wholesale B2B' | 'Retail' | 'Credit Due'
@@ -363,22 +366,34 @@ export const OrdersList = () => {
                 >
                   <PhoneCall size={14} />
                 </a>
-                <button
-                  type="button"
-                  onClick={() => openSellerCourierComms(row)}
-                  className={`${iconBtn} text-slate-500 hover:text-[#075E54] hover:bg-emerald-50`}
-                  title="Ask seller to send the courier (SMS / WhatsApp)"
+                <CommSendButton
+                  sent={findSent(row.id, { flowTag: 'Seller Courier Dispatch' })}
+                  onView={(rec) => commViewer.open(rec, () => openSellerCourierComms(row))}
+                  label="Seller"
                 >
-                  <Truck size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendBuyerCourierSms(row)}
-                  className={`${iconBtn} text-slate-500 hover:text-sky-700 hover:bg-sky-50`}
-                  title="Send courier details to buyer (SMS)"
+                  <button
+                    type="button"
+                    onClick={() => openSellerCourierComms(row)}
+                    className={`${iconBtn} text-slate-500 hover:text-[#075E54] hover:bg-emerald-50`}
+                    title="Ask seller to send the courier (SMS / WhatsApp)"
+                  >
+                    <Truck size={14} />
+                  </button>
+                </CommSendButton>
+                <CommSendButton
+                  sent={findSent(row.id, { flowTag: 'Buyer Courier SMS' })}
+                  onView={(rec) => commViewer.open(rec, () => sendBuyerCourierSms(row))}
+                  label="Buyer"
                 >
-                  <MessageSquare size={14} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => sendBuyerCourierSms(row)}
+                    className={`${iconBtn} text-slate-500 hover:text-sky-700 hover:bg-sky-50`}
+                    title="Send courier details to buyer (SMS)"
+                  >
+                    <MessageSquare size={14} />
+                  </button>
+                </CommSendButton>
                 <button
                   type="button"
                   onClick={() => printAddressLabel(row)}
@@ -467,13 +482,18 @@ export const OrdersList = () => {
             >
               <Eye size={15} />
             </button>
-            <button
-              onClick={() => sendOrderConfirmation(row)}
-              className={`${iconBtn} text-slate-500 hover:text-indigo-700 hover:bg-indigo-50`}
-              title="Send order confirmation (SMS / WhatsApp)"
+            <CommSendButton
+              sent={findSent(row.id, { flowTag: 'Wholesale Order Confirmation' })}
+              onView={(rec) => commViewer.open(rec, () => sendOrderConfirmation(row))}
             >
-              <Send size={14} />
-            </button>
+              <button
+                onClick={() => sendOrderConfirmation(row)}
+                className={`${iconBtn} text-slate-500 hover:text-indigo-700 hover:bg-indigo-50`}
+                title="Send order confirmation (SMS / WhatsApp)"
+              >
+                <Send size={14} />
+              </button>
+            </CommSendButton>
             {row.orderStatus !== 'Delivered' && row.orderStatus !== 'Cancelled' && (
               <button
                 onClick={() => {
@@ -743,6 +763,8 @@ export const OrdersList = () => {
           </div>
         </form>
       </Modal>
+
+      {commViewer.modal}
 
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { storageService, STORAGE_KEYS } from '../services/storageService';
+import { buildDemoCommLog } from '../data/demoCommLog';
 import { initialClients, initialSuppliers } from '../../shared/data/initialData';
 import { findDuplicateProduct, cleanProductName } from '../../shared/data/productCatalogue';
 import { sanitizeProduceCatalog } from '../../shared/utils/produceImageResolver';
@@ -181,6 +182,63 @@ const sanitizeOrdersList = (rawOrders, allProducts = []) => {
   return sanitized;
 };
 
+// ---------- SMS / WhatsApp communication register ----------
+const COMM_LOG_LIMIT = 2000;
+const DUPLICATE_WINDOW_MS = 5000;
+
+const isMessagingChannel = (channel = '') => /sms|whatsapp/i.test(String(channel));
+
+const isSameDispatch = (a, b) =>
+  a.channel === b.channel &&
+  String(a.recipientPhone || '') === String(b.recipientPhone || '') &&
+  a.message === b.message &&
+  Math.abs(new Date(a.timestamp) - new Date(b.timestamp)) < DUPLICATE_WINDOW_MS;
+
+const getCurrentAgentName = () => {
+  const auth = storageService.getData(STORAGE_KEYS.AUTH);
+  return auth?.user?.name || 'FPO Agent';
+};
+
+const toCommLogRecord = (entry, extra = {}) => ({
+  id: entry.id,
+  timestamp: entry.timestamp,
+  channel: entry.channel,
+  recipientRole: entry.recipientRole || 'Supplier',
+  recipientName: entry.recipientName || '',
+  recipientPhone: entry.recipientPhone || '',
+  message: entry.message || '',
+  flowTag: entry.flowTag || 'General',
+  entityId: entry.entityId || '',
+  route: entry.route || '',
+  status: 'Sent',
+  source: 'System',
+  sentBy: 'FPO Agent',
+  ...extra,
+  statusHistory: [{ status: 'Sent', time: entry.timestamp, by: extra.sentBy || 'FPO Agent' }]
+});
+
+// First run: seed the register from SMS / WhatsApp entries already in the notification feed,
+// then (once) add the demo records so the log is populated for demos.
+const COMM_LOG_DEMO_FLAG = 'vb_platform_comm_log_demo_seeded';
+
+const loadCommLog = () => {
+  let records = storageService.getData(STORAGE_KEYS.COMM_LOG);
+  if (!Array.isArray(records)) {
+    records = (storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || [])
+      .filter(n => isMessagingChannel(n.channel))
+      .map(n => toCommLogRecord(n, { source: 'Migrated' }));
+  }
+  if (!localStorage.getItem(COMM_LOG_DEMO_FLAG)) {
+    const ids = new Set(records.map(r => r.id));
+    records = [...records, ...buildDemoCommLog().filter(d => !ids.has(d.id))].sort(
+      (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
+    );
+    localStorage.setItem(COMM_LOG_DEMO_FLAG, '1');
+  }
+  storageService.setData(STORAGE_KEYS.COMM_LOG, records);
+  return records;
+};
+
 export const AppProvider = ({ children }) => {
   // State variables for all entities
   const [fpo, setFpo] = useState(() => storageService.getData(STORAGE_KEYS.FPO));
@@ -206,6 +264,7 @@ export const AppProvider = ({ children }) => {
   const [ledgers, setLedgers] = useState(() => storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] });
   const [settings, setSettings] = useState(() => storageService.getData(STORAGE_KEYS.SETTINGS) || {});
   const [notifications, setNotifications] = useState(() => storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
+  const [commLog, setCommLog] = useState(() => loadCommLog());
   const [stockRequests, setStockRequests] = useState(() => storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
   const [wholesaleRfqs, setWholesaleRfqs] = useState(() => storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
   const [discounts, setDiscounts] = useState(() => {
@@ -246,6 +305,7 @@ export const AppProvider = ({ children }) => {
     setLedgers(storageService.getData(STORAGE_KEYS.LEDGERS) || { supplierLedger: [], fpoCommissionLedger: [] });
     setSettings(storageService.getData(STORAGE_KEYS.SETTINGS) || {});
     setNotifications(storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || []);
+    setCommLog(storageService.getData(STORAGE_KEYS.COMM_LOG) || []);
     setStockRequests(storageService.getData(STORAGE_KEYS.STOCK_REQUESTS) || []);
     setWholesaleRfqs(storageService.getData(STORAGE_KEYS.WHOLESALE_RFQS) || []);
     const storedDiscounts = storageService.getData(STORAGE_KEYS.DISCOUNTS);
@@ -262,7 +322,8 @@ export const AppProvider = ({ children }) => {
     flowTag = 'General',
     entityId = '',
     route = '',
-    buyerRoute = ''
+    buyerRoute = '',
+    source = 'System'
   }) => {
     const entry = {
       id: `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
@@ -281,10 +342,57 @@ export const AppProvider = ({ children }) => {
       status: 'Dispatched'
     };
     const current = storageService.getData(STORAGE_KEYS.NOTIFICATIONS) || [];
+    // The dispatch modal and some workflows (e.g. DC sharing) both log the same send — keep one.
+    const duplicate = current.find(n => isSameDispatch(n, entry));
+    if (duplicate) {
+      appendCommLog({ ...entry, id: duplicate.id }, source);
+      return duplicate;
+    }
     const updated = [entry, ...current].slice(0, 100);
     storageService.setData(STORAGE_KEYS.NOTIFICATIONS, updated);
     setNotifications(updated);
+    appendCommLog(entry, source);
     return entry;
+  };
+
+  // Permanent SMS / WhatsApp send register (separate from the 100-item notification bell feed)
+  const appendCommLog = (entry, source = 'System') => {
+    if (!isMessagingChannel(entry.channel)) return null;
+    const current = storageService.getData(STORAGE_KEYS.COMM_LOG) || [];
+    const existing = current.find(r => r.id === entry.id || isSameDispatch(r, entry));
+    if (existing) return existing;
+    const record = toCommLogRecord(entry, {
+      source,
+      sentBy: getCurrentAgentName()
+    });
+    const updated = [record, ...current].slice(0, COMM_LOG_LIMIT);
+    storageService.setData(STORAGE_KEYS.COMM_LOG, updated);
+    setCommLog(updated);
+    return record;
+  };
+
+  const updateCommLogStatus = (id, status, note = '') => {
+    const current = storageService.getData(STORAGE_KEYS.COMM_LOG) || [];
+    const updated = current.map(r =>
+      r.id === id
+        ? {
+            ...r,
+            status,
+            statusHistory: [
+              ...(r.statusHistory || []),
+              { status, note, time: new Date().toISOString(), by: getCurrentAgentName() }
+            ]
+          }
+        : r
+    );
+    storageService.setData(STORAGE_KEYS.COMM_LOG, updated);
+    setCommLog(updated);
+  };
+
+  const deleteCommLogRecord = (id) => {
+    const updated = (storageService.getData(STORAGE_KEYS.COMM_LOG) || []).filter(r => r.id !== id);
+    storageService.setData(STORAGE_KEYS.COMM_LOG, updated);
+    setCommLog(updated);
   };
 
   const markAgentNotificationsRead = (id = null) => {
@@ -2703,6 +2811,9 @@ export const AppProvider = ({ children }) => {
         updateSettings,
         notifications,
         logCommunication,
+        commLog,
+        updateCommLogStatus,
+        deleteCommLogRecord,
         markAgentNotificationsRead,
         stockRequests,
         fulfillStockRequestAndRestock,

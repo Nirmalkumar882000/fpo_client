@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   MessageSquare,
   Smartphone,
@@ -7,11 +7,15 @@ import {
   Check,
   ExternalLink,
   User,
-  Phone
+  Phone,
+  CheckCircle2,
+  History,
+  ChevronRight
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { buildWhatsAppWebUrl, buildSmsUri } from '../../../shared/utils/communicationService';
 import { useApp } from '../../context/AppContext';
+import { CommDetailModal, ChannelBadge, StatusBadge, formatCommTime } from './CommDetailModal';
 
 /**
  * Reusable Communication Dispatch Modal for sending workflow notifications
@@ -30,17 +34,29 @@ export const CommsDispatchModal = ({
   entityId = '',
   onDispatched
 }) => {
-  const { logCommunication, showToast } = useApp();
+  const { logCommunication, showToast, commLog = [] } = useApp();
 
   const [phone, setPhone] = useState(recipientPhone || '');
   const [message, setMessage] = useState(defaultMessage || '');
   const [copied, setCopied] = useState(false);
+  const [lastSent, setLastSent] = useState(null);
+  const [viewing, setViewing] = useState(null);
+
+  // Earlier sends for this record (or, if no record id, to this number)
+  const sendHistory = useMemo(() => {
+    const digits = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+    const target = digits(phone);
+    return commLog
+      .filter(r => (entityId ? r.entityId === entityId : target && digits(r.recipientPhone) === target))
+      .slice(0, 20);
+  }, [commLog, entityId, phone]);
 
   useEffect(() => {
     if (isOpen) {
       setPhone(recipientPhone || '+91 94431 82740');
       setMessage(defaultMessage || '');
       setCopied(false);
+      setLastSent(null);
     }
   }, [isOpen, recipientPhone, defaultMessage]);
 
@@ -60,9 +76,11 @@ export const CommsDispatchModal = ({
       recipientPhone: phone,
       message,
       flowTag,
-      entityId
+      entityId,
+      source: 'Manual (WhatsApp Web)'
     });
     onDispatched?.({ channel: 'WhatsApp Web', recipientRole, recipientName, phone, message });
+    setLastSent({ channel: 'WhatsApp', time: new Date().toISOString() });
     window.open(url, '_blank', 'noopener,noreferrer');
     showToast(`WhatsApp Web opened & logged for ${recipientName || recipientRole}.`);
   };
@@ -76,9 +94,11 @@ export const CommsDispatchModal = ({
       recipientPhone: phone,
       message,
       flowTag,
-      entityId
+      entityId,
+      source: 'Manual (SMS App)'
     });
     onDispatched?.({ channel: 'SMS', recipientRole, recipientName, phone, message });
+    setLastSent({ channel: 'SMS', time: new Date().toISOString() });
     window.open(uri, '_self');
     showToast(`SMS dispatch triggered & logged for ${recipientName || recipientRole}.`);
   };
@@ -91,7 +111,8 @@ export const CommsDispatchModal = ({
       recipientPhone: phone,
       message,
       flowTag,
-      entityId
+      entityId,
+      source: 'Auto-Dispatch Gateway'
     });
     onDispatched?.({ channel: 'SMS + WhatsApp Gateway', recipientRole, recipientName, phone, message });
     showToast(`Automated alert logged for ${recipientName || recipientRole} (${phone}).`);
@@ -99,14 +120,40 @@ export const CommsDispatchModal = ({
   };
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={title}
       subtitle={subtitle || `Dispatch official FPO communication to ${recipientRole}`}
-      maxWidth="max-w-xl"
+      maxWidth="max-w-5xl"
     >
-      <div className="space-y-4 text-xs">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 text-xs">
+      <div className="space-y-4 lg:col-span-3 min-w-0">
+        {!lastSent && entityId && sendHistory.length > 0 && (
+          <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800">
+            <History size={16} className="shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">
+                Already sent {sendHistory.length} time{sendHistory.length > 1 ? 's' : ''} for {entityId}
+              </p>
+              <p className="text-[11px] text-amber-700">
+                Last via {sendHistory[0].channel} on {formatCommTime(sendHistory[0].timestamp)}. Send again only if needed.
+              </p>
+            </div>
+          </div>
+        )}
+        {lastSent && (
+          <div className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800">
+            <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Sent via {lastSent.channel} • {formatCommTime(lastSent.time)}</p>
+              <p className="text-[11px] text-emerald-700">
+                Recorded in the SMS &amp; WhatsApp Log. You can send on the other channel too, or close this window.
+              </p>
+            </div>
+          </div>
+        )}
         {/* Recipient Info */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
           <div>
@@ -195,6 +242,54 @@ export const CommsDispatchModal = ({
           </button>
         </div>
       </div>
+
+      {/* Side panel: send history for this record */}
+      <aside className="lg:col-span-2 lg:border-l lg:border-slate-100 lg:pl-5 min-w-0">
+        <div className="flex items-center justify-between mb-2">
+          <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+            <History size={13} /> Send History
+          </h4>
+          <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+            {sendHistory.length}
+          </span>
+        </div>
+        <p className="text-[10px] text-slate-400 mb-3">
+          {entityId ? `Messages already sent for ${entityId}` : 'Messages already sent to this number'}
+        </p>
+        {sendHistory.length === 0 ? (
+          <div className="p-4 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            Nothing sent yet.
+          </div>
+        ) : (
+          <ul className="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+            {sendHistory.map(r => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => setViewing(r)}
+                  className="w-full text-left p-2.5 bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 rounded-xl transition group"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <ChannelBadge channel={r.channel} />
+                      <StatusBadge status={r.status} />
+                    </div>
+                    <ChevronRight size={13} className="text-slate-300 group-hover:text-emerald-600 shrink-0" />
+                  </div>
+                  <p className="mt-1.5 font-semibold text-slate-800 truncate">
+                    {r.recipientName || r.recipientRole} <span className="font-mono font-normal text-slate-500">{r.recipientPhone}</span>
+                  </p>
+                  <p className="text-[10px] text-slate-500">{formatCommTime(r.timestamp)} • {r.flowTag}</p>
+                  <p className="mt-1 text-[11px] text-slate-600 line-clamp-2">{(r.message || '').replace(/\n/g, ' ')}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+      </div>
     </Modal>
+    <CommDetailModal record={viewing} onClose={() => setViewing(null)} />
+    </>
   );
 };

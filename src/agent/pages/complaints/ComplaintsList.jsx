@@ -10,10 +10,13 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { buildComplaintNoticeMessage } from '../../../shared/utils/communicationService';
 
 export const ComplaintsList = () => {
   const { complaints, suppliers, orders, fpo, resolveComplaint } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
 
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
@@ -186,14 +189,20 @@ export const ComplaintsList = () => {
       className: 'text-right',
       render: (row) => (
         <div className="flex items-center justify-end space-x-1.5">
-          <button
-            onClick={() => openComplaintComms(row, 'supplier')}
-            className="px-2 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
-            title="Notify Supplier via SMS or WhatsApp Web"
+          <CommSendButton
+            sent={findSent(row.id, { role: 'Supplier' })}
+            onView={(rec) => commViewer.open(rec, () => openComplaintComms(row, 'supplier'))}
+            label="Supplier"
           >
-            <MessageSquare size={12} />
-            <span>SMS / WA</span>
-          </button>
+            <button
+              onClick={() => openComplaintComms(row, 'supplier')}
+              className="px-2 py-1 bg-[#128C7E]/10 hover:bg-[#128C7E]/20 text-[#075E54] font-semibold text-xs rounded-lg transition flex items-center space-x-1"
+              title="Notify Supplier via SMS or WhatsApp Web"
+            >
+              <MessageSquare size={12} />
+              <span>SMS / WA</span>
+            </button>
+          </CommSendButton>
           <button
             onClick={() => handleOpenResolve(row)}
             className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
@@ -349,6 +358,8 @@ export const ComplaintsList = () => {
           </div>
         </form>
       </Modal>
+
+      {commViewer.modal}
 
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}

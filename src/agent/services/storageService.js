@@ -3,6 +3,7 @@ import {
   initialUsers,
   initialOpenDecisionsSettings
 } from '../data/initialData';
+import { buildDemoCommLog } from '../data/demoCommLog';
 
 export const STORAGE_KEYS = {
   AUTH: 'vb_platform_auth_agent',
@@ -22,6 +23,7 @@ export const STORAGE_KEYS = {
   LEDGERS: 'vb_platform_ledgers',
   SETTINGS: 'vb_platform_settings',
   NOTIFICATIONS: 'vb_platform_notifications',
+  COMM_LOG: 'vb_platform_comm_log',
   STOCK_REQUESTS: 'vb_platform_stock_requests',
   WHOLESALE_RFQS: 'vb_platform_wholesale_rfqs',
   DISCOUNTS: 'vb_platform_discounts',
@@ -120,6 +122,8 @@ class StorageService {
       localStorage.setItem(STORAGE_KEYS.LEDGERS, JSON.stringify({ supplierLedger: [], fpoCommissionLedger: [] }));
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialOpenDecisionsSettings));
       localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEYS.COMM_LOG, JSON.stringify(buildDemoCommLog()));
+      localStorage.setItem('vb_platform_comm_log_demo_seeded', '1');
       localStorage.setItem(STORAGE_KEYS.STOCK_REQUESTS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.WHOLESALE_RFQS, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEYS.DISCOUNTS, JSON.stringify([]));

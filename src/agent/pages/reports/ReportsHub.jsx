@@ -14,6 +14,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { CommunicationLogPanel } from './CommunicationLog';
 
 export const ReportsHub = () => {
   const { suppliers, products, orders, inventory, ledgers, complaints } = useApp();
@@ -81,7 +82,8 @@ export const ReportsHub = () => {
           { id: 'products', label: 'Sales & Margin Report' },
           { id: 'scenarios', label: 'Scenario A vs B Audit' },
           { id: 'commission', label: 'Commission Realization' },
-          { id: 'complaints', label: 'Complaints & Tag Penalties' }
+          { id: 'complaints', label: 'Complaints & Tag Penalties' },
+          { id: 'communications', label: 'SMS & WhatsApp Log' }
         ].map(tab => (
           <button
             key={tab.id}
@@ -97,7 +99,10 @@ export const ReportsHub = () => {
         ))}
       </div>
 
+      {activeReport === 'communications' && <CommunicationLogPanel />}
+
       {/* Report Tables Container */}
+      {activeReport !== 'communications' && (
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 print-container">
         {/* Supplier Performance Report */}
         {activeReport === 'supplier' && (
@@ -317,6 +322,7 @@ export const ReportsHub = () => {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

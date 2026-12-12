@@ -25,6 +25,7 @@ import { InvoiceList } from '../pages/invoices/InvoiceList';
 import { AccountsLedger } from '../pages/payments/AccountsLedger';
 import { ComplaintsList } from '../pages/complaints/ComplaintsList';
 import { ReportsHub } from '../pages/reports/ReportsHub';
+import { CommunicationLog } from '../pages/reports/CommunicationLog';
 import { OpenDecisionsSettings } from '../pages/settings/OpenDecisionsSettings';
 import { DataManagement } from '../pages/settings/DataManagement';
 
@@ -96,6 +97,7 @@ export const AppRoutes = () => {
 
         {/* Reports & Governance */}
         <Route path="reports" element={<ReportsHub />} />
+        <Route path="communications" element={<CommunicationLog />} />
         <Route path="settings" element={<OpenDecisionsSettings />} />
         <Route path="data-management" element={<DataManagement />} />
       </Route>

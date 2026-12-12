@@ -28,7 +28,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Menu,
-  X
+  X,
+  MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
@@ -130,7 +131,8 @@ export const STAGES = [
     nextTo: '/agent/dashboard',
     icon: ClipboardList,
     items: [
-      { to: '/agent/reports', label: 'Business Reports', icon: BarChart3, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] }
+      { to: '/agent/reports', label: 'Business Reports', icon: BarChart3, roles: ['FPO Admin', 'Super Admin', 'Accounts Staff'] },
+      { to: '/agent/communications', label: 'SMS & WhatsApp Log', icon: MessageSquare, roles: ['FPO Admin', 'Super Admin', 'Sales Staff', 'Accounts Staff', 'Field Staff'] }
     ]
   }
 ];

@@ -24,6 +24,7 @@ import { useApp } from '../../context/AppContext';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { resolveProduceImage } from '../../../shared/utils/produceImageResolver';
 import { getOrderDisplayStatus } from '../../../shared/utils/supplierPayables';
 import { buildDeliveryChallanMessage, buildSellerCourierDispatchMessage } from '../../../shared/utils/communicationService';
@@ -47,6 +48,8 @@ export const OrderDetail = () => {
     complaints,
     fpo
   } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
 
   // Active Order & Linked Records
   const order = orders.find(o => o.id === id);
@@ -701,29 +704,37 @@ export const OrderDetail = () => {
                   >
                     <PhoneCall size={13} /> Call Seller
                   </a>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCommsConfig({
-                        isOpen: true,
-                        title: `Ask Seller to Send Courier (${order.id})`,
-                        subtitle: `Seller: ${sellerName} • ${sellerPhone}`,
-                        recipientName: sellerName,
-                        recipientPhone: sellerPhone,
-                        recipientRole: 'Supplier',
-                        defaultMessage: buildSellerCourierDispatchMessage({
-                          order,
-                          supplier: seller,
-                          fpoName: fpo?.shortTitle || fpo?.name
-                        }),
-                        dcId: deliveryChallan?.id || '',
-                        entityId: order.id
-                      })
-                    }
-                    className="py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                  <CommSendButton
+                    sent={findSent(order.id, { flowTag: 'Seller Courier Dispatch' })}
+                    onView={(rec) => commViewer.open(rec)}
+                    label="Seller"
+                    className="py-2 rounded-xl"
                   >
-                    <MessageSquare size={13} /> Message Seller
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCommsConfig({
+                          isOpen: true,
+                          title: `Ask Seller to Send Courier (${order.id})`,
+                          subtitle: `Seller: ${sellerName} • ${sellerPhone}`,
+                          recipientName: sellerName,
+                          recipientPhone: sellerPhone,
+                          recipientRole: 'Supplier',
+                          defaultMessage: buildSellerCourierDispatchMessage({
+                            order,
+                            supplier: seller,
+                            fpoName: fpo?.shortTitle || fpo?.name
+                          }),
+                          dcId: deliveryChallan?.id || '',
+                          flowTag: 'Seller Courier Dispatch',
+                          entityId: order.id
+                        })
+                      }
+                      className="py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <MessageSquare size={13} /> Message Seller
+                    </button>
+                  </CommSendButton>
                 </div>
               </div>
             )}
@@ -734,18 +745,32 @@ export const OrderDetail = () => {
               <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
                 <p className="text-xs font-semibold text-slate-700">Share delivery challan</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => openShareDcModal('buyer')}
-                    className="py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                  <CommSendButton
+                    sent={findSent(deliveryChallan?.challanNumber || order.id, { role: 'Buyer' })}
+                    onView={(rec) => commViewer.open(rec, () => openShareDcModal('buyer'))}
+                    label="DC to Buyer"
+                    className="py-2 rounded-xl"
                   >
-                    <MessageSquare size={13} /> To Buyer
-                  </button>
-                  <button
-                    onClick={() => openShareDcModal('supplier')}
-                    className="py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                    <button
+                      onClick={() => openShareDcModal('buyer')}
+                      className="py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <MessageSquare size={13} /> To Buyer
+                    </button>
+                  </CommSendButton>
+                  <CommSendButton
+                    sent={findSent(deliveryChallan?.challanNumber || order.id, { role: 'Supplier' })}
+                    onView={(rec) => commViewer.open(rec, () => openShareDcModal('supplier'))}
+                    label="DC to Supplier"
+                    className="py-2 rounded-xl"
                   >
-                    <MessageSquare size={13} /> To Supplier
-                  </button>
+                    <button
+                      onClick={() => openShareDcModal('supplier')}
+                      className="py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <MessageSquare size={13} /> To Supplier
+                    </button>
+                  </CommSendButton>
                 </div>
                 {deliveryChallan?.shareHistory?.length > 0 && (
                   <p className="text-[11px] text-emerald-700 font-semibold text-center">
@@ -1151,22 +1176,36 @@ export const OrderDetail = () => {
 
           <div className="flex flex-wrap justify-between items-center gap-2 pt-4">
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => openShareDcModal('buyer')}
-                className="px-3.5 py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
+              <CommSendButton
+                sent={findSent(deliveryChallan?.challanNumber || order.id, { role: 'Buyer' })}
+                onView={(rec) => commViewer.open(rec, () => openShareDcModal('buyer'))}
+                label="DC to Buyer"
+                className="py-2 rounded-xl"
               >
-                <MessageSquare size={13} />
-                <span>Send to Buyer (SMS / WhatsApp Web)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openShareDcModal('supplier')}
-                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
+                <button
+                  type="button"
+                  onClick={() => openShareDcModal('buyer')}
+                  className="px-3.5 py-2 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
+                >
+                  <MessageSquare size={13} />
+                  <span>Send to Buyer (SMS / WhatsApp Web)</span>
+                </button>
+              </CommSendButton>
+              <CommSendButton
+                sent={findSent(deliveryChallan?.challanNumber || order.id, { role: 'Supplier' })}
+                onView={(rec) => commViewer.open(rec, () => openShareDcModal('supplier'))}
+                label="DC to Supplier"
+                className="py-2 rounded-xl"
               >
-                <Send size={13} />
-                <span>Share with Supplier (SMS / WhatsApp Web)</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => openShareDcModal('supplier')}
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center space-x-1.5 shadow-xs"
+                >
+                  <Send size={13} />
+                  <span>Share with Supplier (SMS / WhatsApp Web)</span>
+                </button>
+              </CommSendButton>
             </div>
             <button
               onClick={handlePrint}
@@ -1306,6 +1345,8 @@ export const OrderDetail = () => {
         </div>
       </Modal>
 
+      {commViewer.modal}
+
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}
         onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
@@ -1315,7 +1356,7 @@ export const OrderDetail = () => {
         recipientPhone={commsConfig.recipientPhone}
         recipientRole={commsConfig.recipientRole}
         defaultMessage={commsConfig.defaultMessage}
-        flowTag="F12 DC Share"
+        flowTag={commsConfig.flowTag || 'F12 DC Share'}
         entityId={commsConfig.entityId}
         onDispatched={({ channel, recipientRole, recipientName, phone, message }) => {
           if (commsConfig.dcId) {

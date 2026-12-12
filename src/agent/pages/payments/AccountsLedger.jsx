@@ -14,6 +14,7 @@ import { formatDate } from '../../../shared/utils/dateFormat';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { buildPaymentAdviceMessage } from '../../../shared/utils/communicationService';
 import {
   resolveOrderPayables,
@@ -64,6 +65,8 @@ const computeCycleDueMeta = (receivedDate, cycleDays = 7, balance = 0, status = 
 
 export const AccountsLedger = () => {
   const { ledgers, suppliers = [], products = [], inventory = [], orders = [], fpo } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
   const [activeLedgerTab, setActiveLedgerTab] = useState('scenarioA'); // 'scenarioA' | 'scenarioB' | 'payments' | 'commission'
 
   const [payEntry, setPayEntry] = useState(null);
@@ -245,13 +248,18 @@ export const AccountsLedger = () => {
           </button>
         )}
         {hasPayments && (
-          <button
-            onClick={() => openPaymentAdviceComms(row)}
-            className={`${iconBtn} hover:bg-emerald-50 hover:text-[#075E54]`}
-            title="Send payment advice to supplier (SMS / WhatsApp)"
+          <CommSendButton
+            sent={findSent(row.id, { role: 'Supplier' })}
+            onView={(rec) => commViewer.open(rec, () => openPaymentAdviceComms(row))}
           >
-            <MessageSquare size={13} />
-          </button>
+            <button
+              onClick={() => openPaymentAdviceComms(row)}
+              className={`${iconBtn} hover:bg-emerald-50 hover:text-[#075E54]`}
+              title="Send payment advice to supplier (SMS / WhatsApp)"
+            >
+              <MessageSquare size={13} />
+            </button>
+          </CommSendButton>
         )}
       </div>
     );
@@ -489,13 +497,19 @@ export const AccountsLedger = () => {
       render: (row) => {
         const entry = allPayableRows.find(e => e.id === row.ledgerId);
         return entry ? (
-          <button
-            onClick={() => openPaymentAdviceComms(entry, row)}
-            className={`${iconBtn} px-2.5 hover:bg-emerald-50 hover:text-[#075E54]`}
-            title="Send payment advice to supplier (SMS / WhatsApp)"
+          <CommSendButton
+            sent={findSent(entry.id, { role: 'Supplier' })}
+            onView={(rec) => commViewer.open(rec, () => openPaymentAdviceComms(entry, row))}
+            label="Advice"
           >
-            <MessageSquare size={13} /> Advice
-          </button>
+            <button
+              onClick={() => openPaymentAdviceComms(entry, row)}
+              className={`${iconBtn} px-2.5 hover:bg-emerald-50 hover:text-[#075E54]`}
+              title="Send payment advice to supplier (SMS / WhatsApp)"
+            >
+              <MessageSquare size={13} /> Advice
+            </button>
+          </CommSendButton>
         ) : null;
       }
     }
@@ -659,6 +673,8 @@ export const AccountsLedger = () => {
       {/* Supplier payout (F14 / F24) */}
       <SupplierPayoutModal entry={payEntry} isOpen={Boolean(payEntry)} onClose={() => setPayEntry(null)} />
       <SupplierPayoutHistoryModal entry={historyEntry} isOpen={Boolean(historyEntry)} onClose={() => setHistoryEntry(null)} />
+
+      {commViewer.modal}
 
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}

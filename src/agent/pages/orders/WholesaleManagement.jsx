@@ -16,6 +16,7 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { computeClientCreditSummary } from '../../../shared/utils/wholesaleEngine';
 import {
   buildWholesaleQuoteApprovedMessage,
@@ -37,6 +38,8 @@ export const WholesaleManagement = () => {
     settleWholesaleCreditOrder,
     createManualOrder
   } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
 
   const [activeTab, setActiveTab] = useState('RFQs');
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
@@ -204,27 +207,32 @@ export const WholesaleManagement = () => {
             <Truck size={12} />
             <span>DC / Vehicle</span>
           </button>
-          <button
-            onClick={() =>
-              setCommsConfig({
-                isOpen: true,
-                title: `Share Wholesale Proforma (${row.id})`,
-                subtitle: `Buyer: ${row.buyer?.name}`,
-                recipientName: row.buyer?.name || 'Wholesale Partner',
-                recipientPhone: row.buyer?.phone || '+91 98432 55410',
-                defaultMessage: buildWholesaleOrderConfirmationMessage({
-                  order: row,
-                  fpoName: fpo?.shortTitle || fpo?.name
-                }),
-                flowTag: 'Wholesale Proforma Confirmation',
-                entityId: row.id
-              })
-            }
-            className="p-1.5 text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-lg"
-            title="Send Confirmation via SMS / WhatsApp Web"
+          <CommSendButton
+            sent={findSent(row.id, { flowTag: 'Wholesale Proforma Confirmation' })}
+            onView={(rec) => commViewer.open(rec)}
           >
-            <MessageSquare size={15} />
-          </button>
+            <button
+              onClick={() =>
+                setCommsConfig({
+                  isOpen: true,
+                  title: `Share Wholesale Proforma (${row.id})`,
+                  subtitle: `Buyer: ${row.buyer?.name}`,
+                  recipientName: row.buyer?.name || 'Wholesale Partner',
+                  recipientPhone: row.buyer?.phone || '+91 98432 55410',
+                  defaultMessage: buildWholesaleOrderConfirmationMessage({
+                    order: row,
+                    fpoName: fpo?.shortTitle || fpo?.name
+                  }),
+                  flowTag: 'Wholesale Proforma Confirmation',
+                  entityId: row.id
+                })
+              }
+              className="p-1.5 text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-lg"
+              title="Send Confirmation via SMS / WhatsApp Web"
+            >
+              <MessageSquare size={15} />
+            </button>
+          </CommSendButton>
           {row.paymentStatus === 'Credit Approved - Due Net 30' && (
             <button
               onClick={() => {
@@ -762,6 +770,8 @@ export const WholesaleManagement = () => {
           </div>
         </form>
       </Modal>
+
+      {commViewer.modal}
 
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}

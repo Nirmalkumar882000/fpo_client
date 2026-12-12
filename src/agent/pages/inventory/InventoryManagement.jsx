@@ -7,7 +7,6 @@ import {
   MapPin,
   CheckCircle2,
   AlertTriangle,
-  MessageSquare,
   Sliders,
   BellRing,
   PackagePlus,
@@ -21,6 +20,7 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { buildStockLockRequestMessage, buildRestockNotifyBuyerMessage } from '../../../shared/utils/communicationService';
 import { isBuyerListable, buildBuyerListings, isScenarioB, listingIdForLot, lotSellingPrice } from '../../../shared/utils/inventoryStock';
 
@@ -41,6 +41,9 @@ export const InventoryManagement = () => {
     updateLotSellingPrice,
     updateStockRequestStatus
   } = useApp();
+
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
   const pendingRequestsCount = stockRequests.filter(r => OPEN_REQUEST_STATUSES.includes(r.status)).length;
   const waitingBuyersFor = (productId) =>
     stockRequests.filter(r => r.productId === productId && OPEN_REQUEST_STATUSES.includes(r.status)).length;
@@ -371,13 +374,12 @@ export const InventoryManagement = () => {
         const isLocked = Boolean(row.isLocked);
         return (
           <div className="flex items-center justify-end gap-1.5">
-            <button
-              onClick={() => handleOpenStockCheckComms(row)}
-              className={`${iconBtn} bg-white border-slate-200 text-slate-600 hover:bg-teal-50 hover:text-[#0f766e]`}
-              title="Ask supplier to confirm stock (SMS / WhatsApp)"
-            >
-              <MessageSquare size={14} />
-            </button>
+            <CommSendButton
+              sent={findSent(row.id, { flowTag: 'F05 Stock Lock Request' })}
+              onSend={() => handleOpenStockCheckComms(row)}
+              onView={(rec) => commViewer.open(rec, () => handleOpenStockCheckComms(row))}
+              sendTitle="Ask supplier to confirm stock (SMS / WhatsApp)"
+            />
             <button
               onClick={() => toggleInventoryLock(row.id)}
               className={`${iconBtn} ${
@@ -661,14 +663,21 @@ export const InventoryManagement = () => {
                         <span>Restock & Notify Buyer (SMS/WA)</span>
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => handleSendEtaComms(req)}
-                      className="px-3 py-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold rounded-xl flex items-center space-x-1.5"
+                    <CommSendButton
+                      sent={findSent(req.id, { flowTag: ['C12 Buyer ETA Update', 'C12 Buyer Restock Alert'] })}
+                      onView={(rec) => commViewer.open(rec, () => handleSendEtaComms(req))}
+                      label="Buyer Alert"
+                      className="py-2 rounded-xl"
                     >
-                      <Send size={13} />
-                      <span>{req.status === 'Restocked & Notified' ? 'Resend Stock Alert' : 'Send ETA (SMS/WA)'}</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSendEtaComms(req)}
+                        className="px-3 py-2 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold rounded-xl flex items-center space-x-1.5"
+                      >
+                        <Send size={13} />
+                        <span>{req.status === 'Restocked & Notified' ? 'Resend Stock Alert' : 'Send ETA (SMS/WA)'}</span>
+                      </button>
+                    </CommSendButton>
                   </div>
                 </div>
               ))}
@@ -1028,6 +1037,8 @@ export const InventoryManagement = () => {
           );
         })()}
       </Modal>
+
+      {commViewer.modal}
 
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}

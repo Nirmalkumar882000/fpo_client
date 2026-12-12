@@ -10,10 +10,13 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import { buildDeliveryChallanMessage } from '../../../shared/utils/communicationService';
 
 export const DeliveryList = () => {
   const { deliveries, orders, suppliers, fpo, shareDeliveryChallan } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
   const [selectedDc, setSelectedDc] = useState(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
@@ -151,39 +154,63 @@ export const DeliveryList = () => {
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {isSupplierSend ? (
               <>
-                <button
-                  onClick={() => openShareDcModal(row, 'supplier')}
-                  className="px-2.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1 shadow-2xs"
-                  title="Share DC with Supplier via WhatsApp Web or SMS"
+                <CommSendButton
+                  sent={findSent(row.challanNumber, { role: 'Supplier' })}
+                  onView={(rec) => commViewer.open(rec, () => openShareDcModal(row, 'supplier'))}
+                  label="Supplier"
                 >
-                  <MessageSquare size={12} />
-                  <span>Share DC to Supplier</span>
-                </button>
-                <button
-                  onClick={() => openShareDcModal(row, 'buyer')}
-                  className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold text-xs rounded-lg transition"
-                  title="Also notify Buyer"
+                  <button
+                    onClick={() => openShareDcModal(row, 'supplier')}
+                    className="px-2.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1 shadow-2xs"
+                    title="Share DC with Supplier via WhatsApp Web or SMS"
+                  >
+                    <MessageSquare size={12} />
+                    <span>Share DC to Supplier</span>
+                  </button>
+                </CommSendButton>
+                <CommSendButton
+                  sent={findSent(row.challanNumber, { role: 'Buyer' })}
+                  onView={(rec) => commViewer.open(rec, () => openShareDcModal(row, 'buyer'))}
+                  label="Buyer"
                 >
-                  Buyer SMS/WA
-                </button>
+                  <button
+                    onClick={() => openShareDcModal(row, 'buyer')}
+                    className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold text-xs rounded-lg transition"
+                    title="Also notify Buyer"
+                  >
+                    Buyer SMS/WA
+                  </button>
+                </CommSendButton>
               </>
             ) : (
               <>
-                <button
-                  onClick={() => openShareDcModal(row, 'buyer')}
-                  className="px-2.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1 shadow-2xs"
-                  title="Send DC to Buyer via WhatsApp Web or SMS"
+                <CommSendButton
+                  sent={findSent(row.challanNumber, { role: 'Buyer' })}
+                  onView={(rec) => commViewer.open(rec, () => openShareDcModal(row, 'buyer'))}
+                  label="Buyer"
                 >
-                  <MessageSquare size={12} />
-                  <span>Send DC to Buyer</span>
-                </button>
-                <button
-                  onClick={() => openShareDcModal(row, 'supplier')}
-                  className="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
-                  title="Share DC with Supplier"
+                  <button
+                    onClick={() => openShareDcModal(row, 'buyer')}
+                    className="px-2.5 py-1.5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-xs rounded-lg transition flex items-center space-x-1 shadow-2xs"
+                    title="Send DC to Buyer via WhatsApp Web or SMS"
+                  >
+                    <MessageSquare size={12} />
+                    <span>Send DC to Buyer</span>
+                  </button>
+                </CommSendButton>
+                <CommSendButton
+                  sent={findSent(row.challanNumber, { role: 'Supplier' })}
+                  onView={(rec) => commViewer.open(rec, () => openShareDcModal(row, 'supplier'))}
+                  label="Supplier"
                 >
-                  Supplier SMS/WA
-                </button>
+                  <button
+                    onClick={() => openShareDcModal(row, 'supplier')}
+                    className="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition"
+                    title="Share DC with Supplier"
+                  >
+                    Supplier SMS/WA
+                  </button>
+                </CommSendButton>
               </>
             )}
 
@@ -361,6 +388,8 @@ export const DeliveryList = () => {
           </div>
         </div>
       </Modal>
+
+      {commViewer.modal}
 
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}

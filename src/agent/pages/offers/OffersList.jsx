@@ -16,6 +16,7 @@ import { useApp } from '../../context/AppContext';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { CommsDispatchModal } from '../../components/common/CommsDispatchModal';
+import { CommSendButton, useCommLookup, useCommViewer } from '../../components/common/CommDetailModal';
 import {
   buildOfferAgreedMessage,
   buildOfferRejectedMessage
@@ -41,6 +42,8 @@ export const OffersList = () => {
     assignScenarioBSourcingRoute,
     showToast
   } = useApp();
+  const findSent = useCommLookup();
+  const commViewer = useCommViewer();
   const navigate = useNavigate();
 
   // Offer View Detail Modal
@@ -326,13 +329,18 @@ export const OffersList = () => {
             )} */}
 
             {(row.status === 'Price Agreed' || row.status === 'Closed - Not Agreed') && (
-              <button
-                onClick={() => handleOpenCommsForOffer(row)}
-                className="p-2 bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 hover:text-teal-800 rounded-lg transition inline-flex items-center"
-                title="Message supplier (SMS / WhatsApp)"
+              <CommSendButton
+                sent={findSent(row.id, { role: 'Supplier' })}
+                onView={(rec) => commViewer.open(rec, () => handleOpenCommsForOffer(row))}
               >
-                <MessageSquare size={14} />
-              </button>
+                <button
+                  onClick={() => handleOpenCommsForOffer(row)}
+                  className="p-2 bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 hover:text-teal-800 rounded-lg transition inline-flex items-center"
+                  title="Message supplier (SMS / WhatsApp)"
+                >
+                  <MessageSquare size={14} />
+                </button>
+              </CommSendButton>
             )}
 
             {/* QC Actions commented out for direct-to-inventory flow
@@ -853,6 +861,7 @@ export const OffersList = () => {
       </Modal>
 
       {/* Reusable SMS / WhatsApp Web Dispatch Modal */}
+      {commViewer.modal}
       <CommsDispatchModal
         isOpen={commsConfig.isOpen}
         onClose={() => setCommsConfig(prev => ({ ...prev, isOpen: false }))}
