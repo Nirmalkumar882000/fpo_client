@@ -7,8 +7,7 @@ import {
   ArrowRight,
   ShieldCheck,
   AlertCircle,
-  QrCode,
-  Package
+  QrCode
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useBuyerAuth } from '../../context/AuthContext';
@@ -446,67 +445,14 @@ export const Checkout = () => {
                           </div>
                         )}
 
-                        <div className="bg-white border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-600 space-y-1">
-                          <p className="font-bold text-slate-800 flex items-center gap-1.5">
-                            <Package size={12} className="text-emerald-700" />
-                            {courierCalc.serviceLabel} — India Post contractual tariff
+                        {/* Courier tariff breakdown (route / zone / weight / tariff) is hidden from buyers;
+                            the charge is shown on the service buttons and in the Order Review. */}
+                        {!courierCalc.resolved && (
+                          <p className="text-[11px] text-amber-700 font-semibold flex items-start gap-1">
+                            <AlertCircle size={12} className="shrink-0 mt-0.5" />
+                            <span>Add a 6-digit PIN to this delivery address for an exact courier rate.</span>
                           </p>
-                          <div className="flex justify-between gap-2">
-                            <span>Route</span>
-                            <span className="font-semibold text-slate-800 text-right">
-                              PIN {courierCalc.originPincode || '—'}{courierCalc.originState ? ` (${courierCalc.originState})` : ''} → PIN {courierCalc.destPincode || '—'}{courierCalc.destState ? ` (${courierCalc.destState})` : ''}
-                            </span>
-                          </div>
-                          <div className="flex justify-between gap-2">
-                            <span>Zone</span>
-                            <span className="font-semibold text-slate-800 text-right">{courierCalc.zoneLabel} <span className="font-normal text-slate-500">· {courierCalc.zoneReason}</span></span>
-                          </div>
-                          <div className="flex justify-between gap-2">
-                            <span>Parcel weight</span>
-                            <span className="font-semibold text-slate-800 text-right">
-                              {formatGrams(courierCalc.weight.totalGrams)}
-                              {courierCalc.weight.packagingGrams > 0 && <span className="font-normal text-slate-500"> (incl. {courierCalc.weight.packagingGrams} g packing)</span>}
-                              {' '}→ {courierCalc.slabLabel}
-                            </span>
-                          </div>
-                          <div className="flex justify-between gap-2">
-                            <span>Tariff</span>
-                            <span className="font-mono font-semibold text-slate-800">
-                              ₹{courierCalc.baseRate}
-                              {courierCalc.additionalKg > 0 && ` + ${courierCalc.additionalKg} kg × ₹${courierCalc.additionalRate}`}
-                              {' '}= ₹{courierCalc.tariffAmount}
-                            </span>
-                          </div>
-                          {courierCalc.gstAmount > 0 && (
-                            <div className="flex justify-between gap-2">
-                              <span>GST on courier ({courierCalc.gstPercent}%)</span>
-                              <span className="font-mono font-semibold text-slate-800">₹{courierCalc.gstAmount}</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between gap-2 pt-1 border-t border-slate-100 text-slate-900 font-bold">
-                            <span>Courier charge</span>
-                            <span className="font-mono">₹{courierCalc.charge}</span>
-                          </div>
-                          {courierCalc.weight.lines.length > 1 && (
-                            <details className="pt-1">
-                              <summary className="cursor-pointer text-emerald-700 font-semibold">Weight by item</summary>
-                              <ul className="mt-1 space-y-0.5">
-                                {courierCalc.weight.lines.map((l, i) => (
-                                  <li key={i} className="flex justify-between gap-2">
-                                    <span>{l.name} — {l.quantity} {l.unit} × {l.unitWeightKg} kg</span>
-                                    <span className="font-mono">{formatGrams(l.grams)}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </details>
-                          )}
-                          {!courierCalc.resolved && (
-                            <p className="text-amber-700 font-semibold flex items-start gap-1">
-                              <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                              <span>Add a 6-digit PIN to this delivery address for an exact zone rate. Other States rate applied for now.</span>
-                            </p>
-                          )}
-                        </div>
+                        )}
                       </div>
                     )}
                     {deliveryOption === 'Courier Delivery' && (

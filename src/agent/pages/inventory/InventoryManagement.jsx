@@ -337,11 +337,26 @@ export const InventoryManagement = () => {
     {
       header: 'Price',
       accessor: 'agreedSupplierPrice',
-      render: (row) => (
-        <span className="font-semibold text-slate-900 text-sm whitespace-nowrap">
-          ₹{row.agreedSupplierPrice}<span className="text-xs text-slate-500">/{row.unit}</span>
-        </span>
-      )
+      // Show the catalogue Selling Price (what buyers pay on the Buyer Portal).
+      // The supplier's rate is shown underneath for reference.
+      render: (row) => {
+        const catalogueProduct = products.find(p => p.id === row.productId);
+        const sell = Number(catalogueProduct?.salesPrice ?? catalogueProduct?.price ?? 0);
+        const supplierRate = Number(row.agreedSupplierPrice) || 0;
+        return (
+          <div className="whitespace-nowrap">
+            <p className="font-semibold text-slate-900 text-sm">
+              {sell > 0 ? <>₹{sell}<span className="text-xs text-slate-500">/{row.unit}</span></> : '—'}
+            </p>
+            {supplierRate > 0 && (
+              <p className="text-[11px] text-slate-500">
+                Supplier ₹{supplierRate}
+                {sell > 0 && <> · <span className="text-emerald-700">Commission ₹{Number((sell - supplierRate).toFixed(2))}</span></>}
+              </p>
+            )}
+          </div>
+        );
+      }
     },
     {
       header: 'Stock',
