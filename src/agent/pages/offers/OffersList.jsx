@@ -793,6 +793,7 @@ export const OffersList = () => {
                 </p>
                 <p className="text-[11px] font-mono text-slate-500">
                   Qty: <strong className="text-slate-900">{viewOffer.quantity} {viewOffer.unit}</strong> • Harvest: {formatDate(viewOffer.harvestDate)}
+                  {viewOffer.receivedDate && <> • Received: {formatDate(viewOffer.receivedDate)}</>}
                 </p>
               </div>
             </div>
@@ -837,6 +838,12 @@ export const OffersList = () => {
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500 shrink-0">Quality Spec:</span>
                   <span className="font-medium text-slate-800 text-right">{viewOffer.expectedQuality}</span>
+                </div>
+              )}
+              {viewOffer.notes && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">Notes:</span>
+                  <span className="font-medium text-slate-800 text-right whitespace-pre-line">{viewOffer.notes}</span>
                 </div>
               )}
               {viewOffer.assignedQcStaff && (

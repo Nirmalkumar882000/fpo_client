@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Info, AlertCircle, Package } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PRODUCT_CATEGORIES, getEffectiveMrp } from '../../../shared/data/productCatalogue';
-import { getScenarioACommissionPercent, scenarioASupplierRate, scenarioACommissionPerUnit } from '../../../shared/utils/commission';
+import { getScenarioACommissionPercent, scenarioASupplierRate } from '../../../shared/utils/commission';
 
 const inputCls = 'w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500';
 
@@ -26,7 +26,8 @@ export const CreateOffer = () => {
     agreedPrice: '',
     batchSalesPrice: '', // Scenario B only: selling price for this warehouse batch
     harvestDate: '',
-    expectedQuality: ''
+    receivedDate: new Date().toISOString().split('T')[0], // date the produce was received (defaults to today)
+    notes: ''
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,7 +62,6 @@ export const CreateOffer = () => {
   const agreedPrice = isScenarioA
     ? scenarioASupplierRate(sellingPrice, commissionPct)
     : (Number(formData.agreedPrice) || 0);
-  const commissionPerUnit = isScenarioA ? scenarioACommissionPerUnit(sellingPrice, commissionPct) : 0;
   // Scenario B (FPO-owned stock) can sell each batch at its own price; blank = catalogue price.
   const batchSellingPrice = !isScenarioA && Number(formData.batchSalesPrice) > 0
     ? Number(formData.batchSalesPrice)
@@ -92,6 +92,14 @@ export const CreateOffer = () => {
       showToast(priceError, 'error');
       return;
     }
+    if (!formData.receivedDate) {
+      showToast('Please enter the Received Date.', 'error');
+      return;
+    }
+    if (formData.harvestDate && formData.receivedDate < formData.harvestDate) {
+      showToast('Received Date cannot be before the Harvest / Production Date.', 'error');
+      return;
+    }
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -108,8 +116,9 @@ export const CreateOffer = () => {
         scenario: formData.scenario,
         quantity,
         unit,
-        expectedQuality: formData.expectedQuality.trim(),
+        notes: formData.notes.trim(),
         harvestDate: formData.harvestDate,
+        receivedDate: formData.receivedDate,
         farmLocation: selectedSupplier.farmLocation || '',
         supplierExpectedPrice: agreedPrice,
         negotiatedPrice: agreedPrice,
@@ -130,7 +139,7 @@ export const CreateOffer = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
       <div>
         <button
@@ -142,25 +151,25 @@ export const CreateOffer = () => {
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Create Supplier Offer (F02)</h1>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl text-slate-800">Create Supplier Offer (F02)</h1>
           <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
             Flow F02
           </span>
         </div>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="mt-1 text-xs text-slate-500">
           Record supplier produce availability and select Scenario A (Commission) or Scenario B (FPO Direct Purchase).
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Scenario Selection Card (F02 / Decision D02) */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
+        <div className="p-6 space-y-4 bg-white border shadow-sm rounded-2xl border-slate-200">
+          <h2 className="flex items-center space-x-2 text-sm font-bold tracking-wider uppercase text-slate-800">
             <Info size={16} className="text-emerald-700" />
             <span>Step 1: Select Supplier Deal Type (F02)</span>
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label
               className={`p-4 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between ${
                 formData.scenario === 'Scenario A'
@@ -170,7 +179,7 @@ export const CreateOffer = () => {
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-emerald-950 text-sm">Scenario A – Commission Model</span>
+                  <span className="text-sm font-bold text-emerald-950">Scenario A – Commission Model</span>
                   <input
                     type="radio"
                     name="scenario"
@@ -180,7 +189,7 @@ export const CreateOffer = () => {
                     className="text-emerald-600 focus:ring-emerald-500"
                   />
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs leading-relaxed text-slate-600">
                   Fixed price with commission. Goods remain stored at the <strong>Supplier Site</strong>. FPO conducts on-farm QC before sale and earns a <strong>{commissionPct}% commission</strong> per {unit} (supplier gets {100 - commissionPct}% of the Selling Price).
                 </p>
               </div>
@@ -198,7 +207,7 @@ export const CreateOffer = () => {
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-sky-950 text-sm">Scenario B – Direct Procurement</span>
+                  <span className="text-sm font-bold text-sky-950">Scenario B – Direct Procurement</span>
                   <input
                     type="radio"
                     name="scenario"
@@ -208,7 +217,7 @@ export const CreateOffer = () => {
                     className="text-sky-600 focus:ring-sky-500"
                   />
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs leading-relaxed text-slate-600">
                   Fixed price without commission. <strong>FPO buys and owns goods</strong>, transporting them to the FPO central warehouse and selling with a profit margin.
                 </p>
               </div>
@@ -220,24 +229,24 @@ export const CreateOffer = () => {
         </div>
 
         {/* Produce & Supplier Details */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+        <div className="p-6 space-y-4 bg-white border shadow-sm rounded-2xl border-slate-200">
+          <h2 className="text-sm font-bold tracking-wider uppercase text-slate-800">
             Step 2: Produce & Supplier Details
           </h2>
 
           {products.length === 0 ? (
-            <div className="p-6 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50 space-y-2">
+            <div className="p-6 space-y-2 text-center border border-dashed rounded-xl border-slate-300 bg-slate-50">
               <Package size={26} className="mx-auto text-slate-400" />
               <p className="text-sm font-bold text-slate-700">No products in the Product Catalogue yet</p>
               <p className="text-xs text-slate-500">Add the product with its Selling Price & MRP first, then record supply here.</p>
-              <Link to="/agent/product-details" className="inline-block mt-1 px-4 py-2 bg-emerald-700 text-white text-xs font-bold rounded-xl">
+              <Link to="/agent/product-details" className="inline-block px-4 py-2 mt-1 text-xs font-bold text-white bg-emerald-700 rounded-xl">
                 Go to Product Catalogue
               </Link>
             </div>
           ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Supplier *</label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Supplier *</label>
               <select
                 required
                 value={formData.supplierId}
@@ -254,7 +263,7 @@ export const CreateOffer = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Category *</label>
               <select
                 required
                 value={formData.category}
@@ -269,7 +278,7 @@ export const CreateOffer = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Product * <span className="font-normal text-slate-400">(from Product Catalogue)</span></label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Product * <span className="font-normal text-slate-400">(from Product Catalogue)</span></label>
               <select
                 required
                 disabled={!formData.category}
@@ -285,7 +294,7 @@ export const CreateOffer = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Variety / Grade <span className="font-normal text-slate-400">(Optional)</span></label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Variety / Grade <span className="font-normal text-slate-400">(Optional)</span></label>
               <input
                 type="text"
                 value={formData.variety}
@@ -322,7 +331,7 @@ export const CreateOffer = () => {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Available Quantity ({unit}) *</label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Available Quantity ({unit}) *</label>
               <input
                 type="number"
                 required
@@ -334,32 +343,11 @@ export const CreateOffer = () => {
               />
             </div>
 
-            {isScenarioA ? (
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Agreed Supplier Price (₹ per {unit}) <span className="font-normal text-slate-400">— auto @ {commissionPct}% commission</span>
-                </label>
-                <div className="relative">
-                  <div className={`${inputCls} pr-16 font-mono font-bold text-emerald-900 bg-emerald-50 border-emerald-300`}>
-                    {selectedProduct ? `₹${agreedPrice.toLocaleString('en-IN')}` : '—'}
-                  </div>
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#0f766e]">
-                    / {unit}
-                  </span>
-                </div>
-                <span className="text-[10px] text-slate-500 mt-1 block font-mono">
-                  {selectedProduct
-                    ? <>Selling ₹{sellingPrice.toLocaleString('en-IN')} − {commissionPct}% FPO commission ₹{commissionPerUnit.toLocaleString('en-IN')} = Supplier ₹{agreedPrice.toLocaleString('en-IN')}/{unit}</>
-                    : 'Select a product to calculate the supplier price.'}
-                </span>
-                <span className="text-[10px] text-slate-400 mt-0.5 block font-mono">
-                  Total Batch Value (supplier): ₹{(quantity * agreedPrice).toLocaleString('en-IN')} •{' '}
-                  <Link to="/agent/fpo-profile" className="text-emerald-700 font-semibold hover:underline">Change % in FPO Profile</Link>
-                </span>
-              </div>
-            ) : (
+            {/* Scenario A: Agreed Supplier Price is auto-calculated in the background
+                (Selling Price − FPO commission %) and is not shown on this page. */}
+            {!isScenarioA && (
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block mb-1 text-xs font-semibold text-slate-600">
                 FPO Purchase Price (₹ per {unit}) *
               </label>
               <div className="relative">
@@ -394,7 +382,7 @@ export const CreateOffer = () => {
 
             {!isScenarioA && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label className="block mb-1 text-xs font-semibold text-slate-600">
                   Batch Selling Price (₹ per {unit}) <span className="font-normal text-slate-400">(Scenario B)</span>
                 </label>
                 <div className="relative">
@@ -420,31 +408,48 @@ export const CreateOffer = () => {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Harvest / Production Date <span className="font-normal text-slate-400">(Optional)</span></label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Harvest / Production Date <span className="font-normal text-slate-400">(Optional)</span></label>
               <input
                 type="date"
                 value={formData.harvestDate}
                 onChange={(e) => set({ harvestDate: e.target.value })}
+                max={formData.receivedDate || undefined}
                 className={inputCls}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Quality Specification <span className="font-normal text-slate-400">(Optional)</span></label>
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Received Date *</label>
               <input
-                type="text"
-                value={formData.expectedQuality}
-                onChange={(e) => set({ expectedQuality: e.target.value })}
+                type="date"
+                required
+                value={formData.receivedDate}
+                onChange={(e) => set({ receivedDate: e.target.value })}
+                min={formData.harvestDate || undefined}
                 className={inputCls}
-                placeholder="e.g. Moisture < 10%, no additives"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block mb-1 text-xs font-semibold text-slate-600">Notes <span className="font-normal text-slate-400">(Optional)</span></label>
+              <textarea
+                rows={3}
+                maxLength={500}
+                value={formData.notes}
+                onChange={(e) => set({ notes: e.target.value })}
+                className={`${inputCls} resize-y`}
+                placeholder="Any remarks about this supply — quality, packing, transport, etc."
+              />
+              <span className="text-[10px] text-slate-400 mt-1 block text-right font-mono">
+                {formData.notes.length}/500
+              </span>
             </div>
           </div>
           )}
         </div>
 
         {/* Submit */}
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
+        <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row sm:gap-3">
           <button
             type="button"
             onClick={() => navigate('/agent/offers')}
